@@ -168,7 +168,7 @@ drawPips();
 // ---------- Player and camera ----------
 
 const player = { pos: new THREE.Vector3(), facing: Math.PI, move: 0, region: null };
-const orbit = { yaw: 0, pitch: 0.32, dist: 7 };
+const orbit = { yaw: 0, pitch: 0.32, dist: 8.5 };
 const camPos = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 let mode = "play";
@@ -604,7 +604,10 @@ const FACES = {
 };
 for (const src of Object.values(FACES)) new Image().src = src;
 
+// A line stays at least this long: mashing a key (or the taps left over from a challenge) cannot skip the story
+let lineAt = 0;
 function showLine() {
+	lineAt = performance.now();
 	const [who, text] = dialog.lines[dialog.i];
 	speak(text);
 	// The next line's clip is fetched while this one plays
@@ -624,6 +627,7 @@ function showLine() {
 	dialogEl.classList.toggle("alkebu", who === "Alkebu");
 }
 function advance() {
+	if (performance.now() - lineAt < 450) return;
 	dialog.i++;
 	if (dialog.i < dialog.lines.length) return showLine();
 	hush();
@@ -907,7 +911,9 @@ function updatePlay(dt, inp) {
 	orbit.yaw -= inp.dragX * 0.006;
 	orbit.pitch = Math.min(1.1, Math.max(0.06, orbit.pitch + inp.dragY * 0.004));
 	orbit.dist = Math.min(16, Math.max(3.5, orbit.dist + inp.wheel * 0.01));
+	if (inp.dragX || inp.dragY) lookedAt = performance.now();
 	walk(dt, orbit.yaw);
+	followCamera(dt);
 
 	const here = world.regionAt(player.pos.x, player.pos.z);
 	if (here && here !== player.region) {
@@ -919,6 +925,21 @@ function updatePlay(dt, inp) {
 	const near = a && a.spot.distanceTo(player.pos) < 4.2;
 	showPrompt(near ? (a.def.id === "saintlouis" ? "Réveiller la statue" : "Écouter le griot") : null);
 	if (near && (inp.pressed.has("KeyE") || inp.pressed.has("Enter"))) openDialog(a);
+}
+
+// While she walks, the camera swings back behind her on its own. Turning it by hand (mouse, finger)
+// wins: the follow waits a moment after the last look before it takes over again.
+let lookedAt = -Infinity;
+function followCamera(dt) {
+	if (player.move < 0.05 || performance.now() - lookedAt < 1500) return;
+	let diff = player.facing + Math.PI - orbit.yaw;
+	diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+	// Walking towards the camera: let her come rather than spin around her
+	if (Math.abs(diff) > 2.3) return;
+	// Quick to settle when she heads away from the camera, slow when she walks sideways (or she circles)
+	const k = Math.min(1, dt * (0.25 + 1.2 * Math.max(0, Math.cos(diff))) * Math.min(1, player.move));
+	orbit.yaw += diff * k;
+	orbit.pitch += (0.32 - orbit.pitch) * k * 0.5;
 }
 
 // Walking relative to the camera: yaw is the way the camera looks
