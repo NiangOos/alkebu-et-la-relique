@@ -14,7 +14,7 @@ import { createTapestryChallenge } from "./tapestry.js";
 import { INTRO as POET_INTRO, WIN as POET_WIN, LOSE as POET_LOSE } from "./riddles.js";
 import { createBackdrops } from "./backdrop.js";
 import { getEngine } from "./audio.js";
-import { VOICES } from "./voices.js";
+import { speak, hush, prefetch } from "./speech.js";
 import { startSharing } from "./share.js";
 import { REGIONS, CHALLENGES, ORDER } from "./regions.js";
 
@@ -578,36 +578,12 @@ const FACES = {
 };
 for (const src of Object.values(FACES)) new Image().src = src;
 
-// Each line is spoken by its character. One element is reused for every clip,
-// so iOS keeps the permission the first tap gave it.
-const voiceEl = new Audio();
-voiceEl.preload = "auto";
-const voiceSrc = (text) => VOICES[text] && `assets/voice/${VOICES[text]}.mp3`;
-// The game's own sounds step back while someone speaks
-function duck(on) {
-	const e = getEngine();
-	e.bus.gain.setTargetAtTime(on ? 0.35 : 0.85, e.ctx.currentTime, on ? 0.12 : 0.5);
-}
-voiceEl.addEventListener("ended", () => duck(false));
-function speak(text) {
-	voiceEl.pause();
-	const src = voiceSrc(text);
-	if (!src) return duck(false);
-	voiceEl.src = src;
-	duck(true);
-	voiceEl.play().catch(() => duck(false));
-	// Warm the cache with the next clip so a quick tap does not wait for it
-	const next = dialog.lines[dialog.i + 1];
-	const nextSrc = next && voiceSrc(next[1]);
-	if (nextSrc) fetch(nextSrc).catch(() => {});
-}
-function hush() {
-	voiceEl.pause();
-	duck(false);
-}
 function showLine() {
 	const [who, text] = dialog.lines[dialog.i];
 	speak(text);
+	// The next line's clip is fetched while this one plays
+	const next = dialog.lines[dialog.i + 1];
+	if (next) prefetch(next[1]);
 	const face = dialogEl.querySelector(".face");
 	const src = FACES[who];
 	dialogEl.classList.toggle("has-face", !!src);

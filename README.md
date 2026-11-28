@@ -26,7 +26,7 @@ Sur l'écran titre d'un ordinateur, un QR code donne l'adresse du jeu en ligne (
 
 Entrée ou un clic sur l'écran titre lance le film d'intro (`assets/intro.mp4`, 26 s), sans paroles, porté par une musique épique aux tambours calée sur les images : Dakar, la relique, le vortex, les héros de pierre, puis la plongée vers le jeu. Sa dernière image est la vue de départ du jeu, donc le film se fond dans la partie. Quand Alkebu a posé le pied, un court silence, puis son grand-père l'accueille en wolof (`assets/welcome-wolof.mp3`, sous-titré en français) pendant que les sons du jeu baissent. Échap, Entrée ou le bouton « Passer l'intro » coupent le film.
 
-Chaque réplique des dialogues est dite par son personnage, avec une voix par personnage (Alkebu, le griot, les héros de pierre, la lissière, le pêcheur), et les sons du jeu baissent pendant qu'il parle. Une réplique dont on change le texte s'affiche sans voix tant qu'elle n'est pas réenregistrée.
+Chaque réplique des dialogues est dite par son personnage, avec une voix par personnage (Alkebu, le griot, les héros de pierre, la lissière, le pêcheur), et les sons du jeu baissent pendant qu'il parle. L'apprenti du car rapide crie lui aussi la destination, puis « Aytcha niou dem ! » au décollage, chaque réplique attendant la fin de la précédente. Une réplique dont on change le texte s'affiche sans voix tant qu'elle n'est pas réenregistrée.
 
 ## Mettre le jeu en ligne
 
@@ -81,7 +81,7 @@ Sur téléphone ou tablette (debout ou couché) :
 | `js/music.js`, `js/song.js` | Le défi du sabar et sa partition |
 | `js/strategy.js`, `js/board-logic.js`, `js/figures.js` | Le plateau de Louga, ses règles et ses pièces |
 | `js/riddles.js`, `js/poet.js` | Les énigmes du Baol et leurs règles, la scène des tablettes et du tableau |
-| `js/voices.js` | Le lien entre chaque réplique et son fichier de voix dans `assets/voice/` |
+| `js/voices.js`, `js/speech.js` | Le lien entre chaque réplique et son fichier de voix dans `assets/voice/`, et la lecture de ces voix |
 | `js/pirogue.js` | La barre de Yoff : la course à trois voies, la pirogue lébou, les rochers, les filets et les vagues |
 | `js/tapestry.js` | La tapisserie de Thiès : le métier à tisser, les six bandes à remettre en ordre |
 | `js/car.js`, `js/flight.js` | Le car rapide et les vols entre régions |

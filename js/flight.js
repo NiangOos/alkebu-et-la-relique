@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { createCarRapide } from "./car.js";
 import { getEngine, engineHum, horn } from "./audio.js";
+import { speak, speaking, prefetch } from "./speech.js";
 
 const HEIGHT = 26;
 const SIDE = 2.7;
@@ -28,11 +29,26 @@ export function createFlight({ scene, world, alkebu, camera }) {
 	const _dest = new THREE.Vector3();
 	const state = { yaw: 0, pitch: 0, roll: 0, fly: 0, thrust: 0 };
 
+	// The apprentice's lines wait for the one he is still shouting, so none is cut off
+	const queue = [];
 	function say(text, seconds = 2.6) {
+		if (speaking()) queue.push([text, seconds]);
+		else show(text, seconds);
+	}
+	function show(text, seconds) {
 		bubble.textContent = text;
 		bubble.classList.add("on");
 		bubbleUntil = time + seconds;
+		// A recorded line keeps its bubble up until he stops talking
+		if (speak(text, nextLine)) bubbleUntil = Infinity;
 	}
+	function nextLine() {
+		bubbleUntil = time + 0.4;
+		const line = queue.shift();
+		if (line) show(...line);
+	}
+
+	const boardLine = (region) => `${region.def.name} ! ${region.def.name} ! Montez, il reste une place !`;
 
 	// A place for the car next to a point: clear of trees, roofs and rocks when there is one,
 	// beside her first, then further around; on an island at least
@@ -79,6 +95,8 @@ export function createFlight({ scene, world, alkebu, camera }) {
 		trip = { from: from.clone(), dest, region, arrival, onDone, h, land1, land2, A, B, C, timeline, t: 0, phase: null, done: false, engine: getEngine() };
 		trip.hum = engineHum(trip.engine);
 		car.group.visible = true;
+		queue.length = 0;
+		prefetch(boardLine(region));
 	}
 
 	function bezier(u) {
@@ -91,15 +109,16 @@ export function createFlight({ scene, world, alkebu, camera }) {
 
 	function enter(name) {
 		const r = trip;
-		const name0 = r.region.def.name;
 		if (name === "board") {
 			horn(r.engine);
-			say(`${name0} ! ${name0} ! Montez, il reste une place !`);
+			say(boardLine(r.region));
 		} else if (name === "takeoff") {
 			car.body.attach(alkebu.group);
 			alkebu.group.position.copy(car.seat);
 			alkebu.group.rotation.set(0, 0, 0);
 			alkebu.setSit(true);
+			// "Let's go" in Wolof, as every apprentice shouts when the car rapide sets off
+			say("Aytcha niou dem !", 1.6);
 		} else if (name === "cruise") {
 			say("Accroche-toi, petite, on survole la relique !", 3);
 		} else if (name === "land") {

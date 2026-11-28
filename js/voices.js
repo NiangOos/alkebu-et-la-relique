@@ -68,4 +68,13 @@ export const VOICES = {
 	"Reviens quand tu veux. Je te poserai d'autres énigmes.": "6fea951a86",
 	"Mes lettres brillent de nouveau. Va, et écris ta propre histoire.": "5bdcf5423e",
 	"Te revoilà, petite. Écoute bien, voici d'autres énigmes.": "b2f9762b2c",
+	// The car rapide apprentice, said from the bubble during a trip
+	"Aytcha niou dem !": "95a7a22bd8",
+	"Waalo ! Waalo ! Montez, il reste une place !": "003413e28c",
+	"Cayor ! Cayor ! Montez, il reste une place !": "d68fbcd4f0",
+	"Baol ! Baol ! Montez, il reste une place !": "4740dc836b",
+	"Diander ! Diander ! Montez, il reste une place !": "8abd43e81c",
+	"Pays lébou ! Pays lébou ! Montez, il reste une place !": "f4acfd17d3",
+	"Accroche-toi, petite, on survole la relique !": "319150cb15",
+	"Terminus ! Va doucement, hein.": "59e83fd2d1",
 };
