@@ -158,7 +158,9 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		root.classList.add("on");
 		document.body.classList.remove("paused");
 		resize();
-		setMessage("Appuie sur <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> ou <kbd>K</kbd> pour lancer le sabar");
+		setMessage(document.body.classList.contains("touchscreen")
+			? "Tape sur un bouton du tambour pour lancer le sabar"
+			: "Appuie sur <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> ou <kbd>K</kbd> pour lancer le sabar");
 		drawProgress();
 	}
 
@@ -356,10 +358,10 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		const H = canvas.height;
 		const d = dpr;
 		const rx = W / 2 - 10 * d;
-		// Four buttons side by side inside the skin
-		const br = Math.min((rx * 1.7) / 8 - 4 * d, 42 * d);
-		const ry = br + 42 * d;
-		const skinY = H - ry - 50 * d;
+		// Four buttons side by side inside the skin, smaller on a short screen so the lanes keep room
+		const br = Math.min((rx * 1.7) / 8 - 4 * d, 42 * d, H * 0.12);
+		const ry = br + Math.min(42 * d, H * 0.07);
+		const skinY = H - ry - Math.min(50 * d, H * 0.08);
 		const laneW = 2 * br + 10 * d;
 		const buttonX = (i) => W / 2 + (i - 1.5) * laneW;
 		return { W, H, d, br, rx, ry, skinY, hitY: skinY, laneW, buttonX, top: 10 * d };
@@ -368,7 +370,8 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 	function draw() {
 		const L = layout();
 		const { W, H, d, br, hitY, laneW, buttonX, top } = L;
-		const px = SPEED * d;
+		// Short lanes (a phone on its side) slow the notes down, so each one still shows for over a second
+		const px = Math.min(SPEED * d, (hitY - top) / 1.3);
 		g.clearRect(0, 0, W, H);
 		g.textAlign = "center";
 		g.textBaseline = "middle";

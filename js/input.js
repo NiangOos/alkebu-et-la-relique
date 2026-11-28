@@ -1,5 +1,6 @@
-// Keyboard and pointer, read once per frame.
+// Keyboard, pointer and touch, read once per frame.
 // Keys use e.code, so ZQSD on an AZERTY keyboard and WASD on a QWERTY one are the same physical keys.
+// On a phone, on-screen buttons send the same key codes and a thumb stick stands in for the arrows.
 
 const BLOCK = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]);
 
@@ -12,6 +13,7 @@ export function createInput(target) {
 	let click = null;
 	let down = null;
 	const pointer = { x: innerWidth / 2, y: innerHeight / 2, inside: false };
+	const stick = { x: 0, y: 0 };
 
 	addEventListener("keydown", (e) => {
 		if (BLOCK.has(e.code)) e.preventDefault();
@@ -55,6 +57,44 @@ export function createInput(target) {
 	return {
 		held,
 		pointer,
+		// An on-screen button acts like a key press
+		press(code) {
+			pressed.add(code);
+		},
+		// The thumb stick: drag inside the base, the knob follows up to its rim
+		attachStick(base) {
+			const knob = base.firstElementChild;
+			let id = null;
+			const move = (e) => {
+				const r = base.getBoundingClientRect();
+				const max = r.width / 2;
+				let dx = e.clientX - (r.left + max);
+				let dy = e.clientY - (r.top + max);
+				const len = Math.hypot(dx, dy);
+				if (len > max) {
+					dx *= max / len;
+					dy *= max / len;
+				}
+				stick.x = dx / max;
+				stick.y = -dy / max;
+				knob.style.transform = `translate(${dx}px, ${dy}px)`;
+			};
+			const end = () => {
+				id = null;
+				stick.x = stick.y = 0;
+				knob.style.transform = "";
+				base.classList.remove("on");
+			};
+			base.addEventListener("pointerdown", (e) => {
+				id = e.pointerId;
+				base.setPointerCapture(id);
+				base.classList.add("on");
+				move(e);
+			});
+			base.addEventListener("pointermove", (e) => e.pointerId === id && move(e));
+			base.addEventListener("pointerup", end);
+			base.addEventListener("pointercancel", end);
+		},
 		get dragging() {
 			return !!down;
 		},
@@ -68,10 +108,15 @@ export function createInput(target) {
 		},
 		axis() {
 			const k = (...codes) => (codes.some((c) => held.has(c)) ? 1 : 0);
+			const clamp = (v) => Math.max(-1, Math.min(1, v));
+			// A small dead zone, so a resting thumb does not drift
+			const sx = Math.abs(stick.x) > 0.15 ? stick.x : 0;
+			const sy = Math.abs(stick.y) > 0.15 ? stick.y : 0;
 			return {
-				x: k("KeyD", "ArrowRight") - k("KeyA", "ArrowLeft"),
-				y: k("KeyW", "ArrowUp") - k("KeyS", "ArrowDown"),
-				run: k("ShiftLeft", "ShiftRight") === 1,
+				x: clamp(k("KeyD", "ArrowRight") - k("KeyA", "ArrowLeft") + sx),
+				y: clamp(k("KeyW", "ArrowUp") - k("KeyS", "ArrowDown") + sy),
+				// Pushing the stick to the rim runs
+				run: k("ShiftLeft", "ShiftRight") === 1 || Math.hypot(stick.x, stick.y) > 0.92,
 			};
 		},
 	};

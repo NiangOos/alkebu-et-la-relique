@@ -431,7 +431,10 @@ export function createStrategy({ alkebu, camera, onWin, onQuit }) {
 	// Above the board from Alkebu's side; on the statue for the finale and the story
 	function cameraTarget(pos, look) {
 		if (mode === "play" || mode === "wait") {
-			const size = Math.max(level.w * TILE, level.h * TILE * 1.35);
+			let size = Math.max(level.w * TILE, level.h * TILE * 1.35);
+			// On a narrow screen (a phone held upright) back off until the whole width of the board fits
+			const halfWide = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+			size = Math.max(size, ((level.w * TILE) / 2 / Math.tan(halfWide)) * 1.25 / 1.13);
 			look.copy(center).add(new THREE.Vector3(0, 0, 1.2));
 			pos.copy(center).add(new THREE.Vector3(0, size * 0.95, size * 0.62));
 		} else {

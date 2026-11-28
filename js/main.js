@@ -21,8 +21,11 @@ const flags = new URLSearchParams(location.hash.slice(1));
 // ---------- Renderers ----------
 
 const app = $("app");
+// Phones and tablets: touch controls, and a lighter picture to keep the frame rate up
+const touch = matchMedia("(pointer: coarse)").matches;
+document.body.classList.toggle("touchscreen", touch);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -38,11 +41,19 @@ const effect = new OutlineEffect(renderer, { defaultThickness: 0.0032, defaultCo
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog("#f3a565", 260, 720);
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 1600);
+// A phone held upright keeps about the side view of a square screen, so the scene is not cropped to a slit
+function fitCamera() {
+	camera.aspect = innerWidth / innerHeight;
+	const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) / Math.min(1, camera.aspect));
+	camera.fov = Math.min(72, THREE.MathUtils.radToDeg(half * 2));
+	camera.updateProjectionMatrix();
+}
+fitCamera();
 
 scene.add(new THREE.HemisphereLight("#fff0d8", "#5a4a7a", 1.7));
 const sun = new THREE.DirectionalLight("#ffe2b0", 2.6);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.setScalar(touch ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 140 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
@@ -53,6 +64,27 @@ const world = buildWorld(scene);
 const alkebu = createAlkebu();
 scene.add(alkebu.group);
 const input = createInput(renderer.domElement);
+input.attachStick($("stick"));
+// Every on-screen button sends the key it stands for
+for (const el of document.querySelectorAll("[data-key]")) {
+	el.addEventListener("click", (e) => {
+		e.stopPropagation();
+		input.press(el.dataset.key);
+	});
+}
+// Tapping the dialog box or the title card moves on, like Enter
+$("dialog").addEventListener("click", () => input.press("Enter"));
+$("title-screen").addEventListener("click", (e) => !e.target.closest(".join") && input.press("Enter"));
+// iOS only lets sound start inside a tap or a key press, so wake the audio on the first one
+const wakeAudio = () => {
+	if (getEngine().ctx.state !== "running") return;
+	for (const ev of ["pointerdown", "touchend", "keydown"]) removeEventListener(ev, wakeAudio, true);
+};
+for (const ev of ["pointerdown", "touchend", "keydown"]) addEventListener(ev, wakeAudio, true);
+if (touch) {
+	$("title-screen").querySelector(".start").textContent = "Touche l'écran pour entrer dans la relique";
+	$("dialog").querySelector(".next").textContent = "Touche pour continuer";
+}
 const backdrops = createBackdrops(world);
 // Each painting takes its colours with the statue's last stage
 for (const id of ORDER) {
@@ -495,9 +527,12 @@ function frame(now) {
 	else if (dialog?.stage) dialog.stage(desiredPos, desiredLook);
 	else (mode === "map" ? mapCamera : playCamera)(desiredPos, desiredLook);
 	const k = 1 - Math.exp(-dt * (mode === "map" ? 2.6 : mode === "music" || mode === "strategy" ? 3 : mode === "fly" ? 5 : 9));
-	// During the sabar the picture slides right, to leave room for the lanes
-	viewShift += ((mode === "music" ? 0.2 : mode === "strategy" ? 0.13 : 0) - viewShift) * Math.min(1, dt * 3);
-	if (viewShift > 0.002) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * viewShift, 0, innerWidth, innerHeight);
+	// During the challenges the picture slides away from the panel: right of it on a wide screen,
+	// above it on a phone held upright, where the panel sits at the bottom
+	const upright = innerWidth < innerHeight;
+	const shift = mode === "music" ? (upright ? 0.27 : 0.2) : mode === "strategy" ? (upright ? 0.2 : 0.13) : 0;
+	viewShift += (shift - viewShift) * Math.min(1, dt * 3);
+	if (viewShift > 0.002) camera.setViewOffset(innerWidth, innerHeight, upright ? 0 : -innerWidth * viewShift, upright ? innerHeight * viewShift : 0, innerWidth, innerHeight);
 	else if (camera.view?.enabled) camera.clearViewOffset();
 	camPos.lerp(desiredPos, k);
 	camLook.lerp(desiredLook, k);
@@ -515,8 +550,7 @@ function frame(now) {
 }
 
 addEventListener("resize", () => {
-	camera.aspect = innerWidth / innerHeight;
-	camera.updateProjectionMatrix();
+	fitCamera();
 	renderer.setSize(innerWidth, innerHeight);
 	labels.setSize(innerWidth, innerHeight);
 });
@@ -554,4 +588,4 @@ requestAnimationFrame((now) => {
 });
 
 // Handy from the console while building
-window.alkebu = { world, player, orbit, completeActive, challenge, strategy, backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
+window.alkebu = { world, player, orbit, camera, completeActive, challenge, strategy, backdrops, travel: (id) => travel(world.regions.get(id)), setMode };

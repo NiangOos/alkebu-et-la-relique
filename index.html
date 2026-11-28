@@ -2,7 +2,8 @@
 <html lang="fr">
 <head>
 	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+	<meta name="theme-color" content="#1d1b4a">
 	<title>Alkebu et la relique</title>
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,7 +28,7 @@
 	</header>
 
 	<div class="toast" id="toast" aria-live="polite"></div>
-	<div class="prompt" id="prompt"><kbd>E</kbd><span></span></div>
+	<button class="prompt" id="prompt" type="button" data-key="KeyE"><kbd>E</kbd><span></span></button>
 	<div class="card" id="card"></div>
 	<div class="bubble" id="bubble"></div>
 
@@ -40,7 +41,7 @@
 
 	<section class="music" id="music" aria-label="Défi du sabar">
 		<header>
-			<div class="title"><h2>Le sabar de Ndaté Yalla</h2><img class="griot" src="assets/portrait-griot.webp" alt="" title="Le griot mène le sabar"></div>
+			<div class="title"><h2>Le sabar de Ndaté Yalla</h2><img class="griot" src="assets/portrait-griot.webp" alt="" title="Le griot mène le sabar"><button class="close" type="button" data-key="Escape" aria-label="Quitter le défi">×</button></div>
 			<div class="progress"><span><i></i><em></em><em></em><em></em></span><b>0 %</b></div>
 		</header>
 		<canvas></canvas>
@@ -48,7 +49,7 @@
 	</section>
 
 	<section class="strategy" id="strategy" aria-label="Défi de stratégie">
-		<h2>Le chemin de Malaw</h2>
+		<div class="title"><h2>Le chemin de Malaw</h2><button class="close" type="button" data-key="Escape" aria-label="Quitter le défi">×</button></div>
 		<div class="level"><b></b><span></span></div>
 		<p class="tip"></p>
 		<ul class="legend">
@@ -57,11 +58,19 @@
 			<li><i class="light"></i>Où Malaw peut aller</li>
 		</ul>
 		<div class="moves">Coups joués : <b>0</b></div>
+		<div class="actions">
+			<button type="button" data-key="Space"><kbd>Espace</kbd>Attendre</button>
+			<button type="button" data-key="KeyR"><kbd>R</kbd>Recommencer</button>
+		</div>
 		<div class="msg"></div>
 	</section>
 
 	<button class="dev-skip" id="dev-skip" type="button"><kbd>N</kbd>Passer le défi<small>dev</small></button>
 	<footer class="hint" id="hint"></footer>
+	<div class="touch-ui" id="touch">
+		<div class="stick" id="stick" aria-label="Marcher"><i></i></div>
+		<button class="map-btn" type="button" data-key="KeyM">Carte</button>
+	</div>
 	<div class="fade" id="fade"></div>
 	<div class="title-screen" id="title-screen">
 		<h1><b>Alkebu</b> et la relique</h1>

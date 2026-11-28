@@ -45,6 +45,14 @@ Les options se combinent : `#dev&map`.
 - Sabar : D F J K (ou clic sur les boutons du tambour)
 - Plateau de Louga : ZQSD ou clic sur une case voisine, Espace pour attendre, R pour recommencer
 
+Sur téléphone ou tablette (debout ou couché) :
+
+- Joystick en bas à gauche pour marcher (au bord pour courir), glisser ailleurs pour regarder
+- Toucher le bouton qui apparaît près d'une statue pour parler, toucher la boîte de dialogue pour continuer, bouton « Carte »
+- Sabar : taper sur les boutons du tambour
+- Plateau de Louga : toucher une case voisine, boutons « Attendre » et « Recommencer »
+- La croix du panneau quitte le défi
+
 ## Organisation du code
 
 | Fichier | Rôle |
