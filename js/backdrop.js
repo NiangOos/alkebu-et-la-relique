@@ -7,6 +7,7 @@ const FILES = {
 	saintlouis: "assets/backdrop-saintlouis.webp",
 	louga: "assets/backdrop-louga.webp",
 	diourbel: "assets/backdrop-diourbel.webp",
+	thies: "assets/backdrop-thies.webp",
 	dakar: "assets/backdrop-dakar.webp",
 };
 const HEIGHT = 6;

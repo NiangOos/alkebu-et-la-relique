@@ -350,7 +350,7 @@ body[data-mode="dialog"] .hint { opacity: 0; }
 	font-size: 11px;
 	text-transform: uppercase;
 }
-body[data-mode="music"] .dev-skip, body[data-mode="strategy"] .dev-skip, body[data-mode="puzzle"] .dev-skip, body[data-mode="skill"] .dev-skip { display: flex; }
+body[data-mode="music"] .dev-skip, body[data-mode="strategy"] .dev-skip, body[data-mode="puzzle"] .dev-skip, body[data-mode="skill"] .dev-skip, body[data-mode="weave"] .dev-skip { display: flex; }
 /* On the map only: a switch that lets any built challenge be played straight away */
 body .dev-skip.dev-jump { display: none; top: 60px; bottom: auto; left: 20px; right: auto; }
 body[data-mode="map"] .dev-skip.dev-jump { display: flex; }
@@ -358,7 +358,7 @@ body[data-mode="map"] .dev-skip.dev-jump { display: flex; }
 .dev-jump.on { border-style: solid; }
 .dev-jump.on b { background: var(--gold); color: var(--ink); }
 /* The pirogue panel sits on the right, so the skip button moves left */
-body[data-mode="skill"] .dev-skip { right: auto; left: 20px; }
+body[data-mode="skill"] .dev-skip, body[data-mode="weave"] .dev-skip { right: auto; left: 20px; }
 
 /* Intro film, between the title card and the first step on the relic */
 .intro {
@@ -765,6 +765,13 @@ body[data-mode="puzzle"] .hint { left: auto; right: 20px; }
 }
 .pirogue .strip-legend { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #f3c9a0; }
 .pirogue .stats { margin-top: 10px; display: flex; justify-content: space-between; font-size: 14px; }
+/* The Thiès tapestry: the panel stands on the right with the painter's cartoon */
+.strategy.tapestry { left: auto; right: max(16px, 3vw); transform: translateX(30px); }
+.strategy.tapestry.on { transform: none; }
+.tapestry .row { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.tapestry .carton { width: 100%; max-width: 230px; aspect-ratio: 1; border-radius: 6px; border: 3px solid #6b4326; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); }
+.tapestry .tip { margin-top: 0; }
+.tapestry .stats { margin-top: 8px; display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
 /* The wave is close: a big cue in the middle of the sea */
 .jump-cue {
 	position: fixed;
@@ -975,12 +982,19 @@ body[data-mode="play"] .map-btn, body[data-mode="map"] .map-btn { display: block
 	.pirogue .strip { height: 22px; margin-top: 8px; }
 	.pirogue .stats { margin-top: 6px; font-size: 13px; }
 	body[data-mode="skill"] .dev-skip { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); left: auto; right: 12px; }
+	/* The tapestry panel is a slim band at the top too: the cartoon small beside the tip */
+	.strategy.tapestry { top: calc(8px + env(safe-area-inset-top)); bottom: auto; left: 8px; right: 8px; max-height: none; padding: 10px 12px; transform: translateY(-30px); }
+	.tapestry .level span { display: none; }
+	.tapestry .row { flex-direction: row; align-items: center; margin-top: 6px; }
+	.tapestry .carton { width: 84px; flex: none; }
+	.tapestry .stats { font-size: 13px; }
+	body[data-mode="weave"] .dev-skip { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); left: auto; right: 12px; }
 	.dialog .line { font-size: 17px; }
 }
 
 /* Phone on its side: little height, so the panels use all of it and the top bar steps aside */
 @media (max-height: 520px) and (orientation: landscape) {
-	body[data-mode="music"] .hud-top, body[data-mode="strategy"] .hud-top, body[data-mode="puzzle"] .hud-top, body[data-mode="skill"] .hud-top { display: none; }
+	body[data-mode="music"] .hud-top, body[data-mode="strategy"] .hud-top, body[data-mode="puzzle"] .hud-top, body[data-mode="skill"] .hud-top, body[data-mode="weave"] .hud-top { display: none; }
 	.music { top: 8px; bottom: 8px; left: calc(8px + env(safe-area-inset-left)); width: min(360px, 46vw); }
 	.music header { padding: 8px 12px 6px; }
 	.music h2 { font-size: 17px; }

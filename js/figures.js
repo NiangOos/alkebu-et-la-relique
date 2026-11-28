@@ -7,6 +7,7 @@ export const HORSE = { coat: "#8a4a22", dark: "#5e3216", mane: "#1b1410", blaze:
 export const KING = { robe: "#2f3f8f", trim: "#e9b730", skin: "#4a2c1c", hat: "#b8282a", sash: "#f1e6cc", beard: "#15110d", leather: "#6b3d22", lips: "#3a1a12", white: "#f4efe4", eye: "#15110d" };
 export const QUEEN = { robe: "#2d3a8c", trim: "#e9b730", skin: "#5a3624", wrap: "#2f4fa8", dots: "#f4efe4", gold: "#e9b730", amber: "#d9701e", lips: "#4a2018", brow: "#15110d", white: "#f4efe4", pipe: "#6b3d22", bowl: "#8a5a2e", eye: "#15110d" };
 export const POET = { robe: "#f0e4c8", band: "#2e5aa8", skin: "#5a3624", turban: "#fbf7ee", beard: "#d9d3c8", lips: "#3a1a12", white: "#f4efe4", board: "#8a5a2e", ink: "#1d1712", pen: "#c9a36a", beads: "#6b3d22", eye: "#15110d" };
+export const SENGHOR = { suit: "#2b3140", shirt: "#f4efe4", tie: "#8a1f2a", shoes: "#15110d", skin: "#4a2c1c", hair: "#d6d0c6", glasses: "#15110d", book: "#7a2a22", pages: "#f6f1e4", lips: "#3a1a12", white: "#f4efe4", eye: "#15110d" };
 export const SOLDIER = { coat: "#4a5a7a", belt: "#2a2320", skin: "#c99a76", kepi: "#a8322a", top: "#2a2320", eye: "#15110d" };
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -419,6 +420,71 @@ export function buildPoet(mat) {
 	add.ball("turban", V(0, 2.65, -0.05), 0.18, 1.05, 0.6, 1.05);
 	add.tube("turban", [V(-0.15, 2.53, 0.13), V(0, 2.48, 0.19), V(0.15, 2.55, 0.12)], 0.032, 10);
 	add.tube("turban", [V(0.06, 2.5, -0.22), V(0.1, 2.18, -0.3), V(0.12, 1.78, -0.36)], 0.05, 14);
+	return g;
+}
+
+// Léopold Sédar Senghor standing, about 2.1 high: a dark three-piece suit, white shirt and tie,
+// round glasses, short grey hair, an open book of poems held up in his left hand
+export function buildSenghor(mat) {
+	const g = new THREE.Group();
+	const add = builder(g, mat);
+	const hip = 0.95;
+	// Trousers and shoes
+	for (const s of [-1, 1]) {
+		const ankle = V(0.12 * s, 0.1, 0.01);
+		add.seg("suit", V(0.11 * s, hip, 0), ankle, 0.105, 0.085);
+		add(new THREE.BoxGeometry(0.13, 0.08, 0.27), "shoes", ankle.x, 0.04, ankle.z + 0.05);
+	}
+	// The jacket, closed, from below the hips up to the shoulders
+	const base = hip - 0.22;
+	add.lathe("suit", [[0, 0], [0.29, 0], [0.3, 0.2], [0.31, 0.5], [0.33, 0.74], [0.31, 0.86], [0.2, 0.95], [0.09, 0.98], [0, 0.98]], base);
+	const neckY = base + 0.97;
+	// White shirt in the V of the lapels, the tie down the middle, lapels as two rolls of cloth
+	const v = add(new THREE.BoxGeometry(0.17, 0.3, 0.02), "shirt", 0, neckY - 0.17, 0.27);
+	v.rotation.x = -0.32;
+	add.seg("tie", V(0, neckY - 0.06, 0.25), V(0, neckY - 0.36, 0.33), 0.03, 0.04, 6);
+	for (const s of [-1, 1]) add.tube("suit", [V(0.06 * s, neckY - 0.02, 0.22), V(0.11 * s, neckY - 0.18, 0.3), V(0.04 * s, neckY - 0.4, 0.34)], 0.025, 10);
+	for (let i = 0; i < 2; i++) add.ball("shoes", V(0, neckY - 0.48 - i * 0.14, 0.33), 0.018);
+	// Arms: the right one down by his side, the left one holding the book up in front of him
+	const arms = [
+		[V(-0.29, neckY - 0.08, 0), V(-0.36, hip + 0.22, 0.04), V(-0.33, hip - 0.12, 0.1)],
+		[V(0.29, neckY - 0.08, 0), V(0.37, hip + 0.22, 0.14), V(0.14, hip + 0.4, 0.42)],
+	];
+	for (const [sh, el, ha] of arms) {
+		add.ball("suit", sh, 0.1);
+		add.seg("suit", sh, el, 0.085, 0.075);
+		add.ball("suit", el, 0.075);
+		add.seg("suit", el, ha, 0.07, 0.06);
+		add.ball("shirt", ha.clone().lerp(el, 0.12), 0.055, 1, 0.5, 1);
+		add.ball("skin", ha, 0.055);
+	}
+	// The open book: two covers in a shallow V, a block of pages on each
+	const book = new THREE.Group();
+	book.position.set(0.02, hip + 0.48, 0.46);
+	book.rotation.x = -0.55;
+	g.add(book);
+	for (const s of [-1, 1]) {
+		add(new THREE.BoxGeometry(0.22, 0.3, 0.02), "book", 0.11 * s, 0, 0, 0, -0.22 * s, 0, book);
+		add(new THREE.BoxGeometry(0.2, 0.28, 0.03), "pages", 0.105 * s, 0, 0.022, 0, -0.22 * s, 0, book);
+	}
+	// Head: a calm face, short grey hair, round glasses
+	add.seg("skin", V(0, neckY - 0.04, 0), V(0, neckY + 0.1, 0.01), 0.07, 0.07);
+	const head = V(0, neckY + 0.25, 0.02);
+	const R = 0.17;
+	const sc = V(0.92, 1.08, 1);
+	add.ball("skin", head, R, sc.x, sc.y, sc.z);
+	add.face(head, R, sc, { brow: "hair", lipsOut: 0.012 });
+	const hair = add(new THREE.SphereGeometry(R * 1.05, 28, 14, 0, Math.PI * 2, 0, 1.05), "hair", head.x, head.y, head.z - 0.01);
+	hair.scale.copy(sc);
+	hair.rotation.x = -0.45;
+	const on = (yaw, pitch, out) => {
+		const d = V(Math.sin(yaw) * Math.cos(pitch) * sc.x, Math.sin(pitch) * sc.y, Math.cos(yaw) * Math.cos(pitch) * sc.z);
+		return head.clone().addScaledVector(d, R + out);
+	};
+	const lens = [-1, 1].map((s) => on(0.36 * s, 0.1, 0.035));
+	for (const p of lens) add.ring("glasses", p, 0.05, 0.008, V(p.x * 0.3, 0, 1));
+	add.seg("glasses", lens[0].clone().add(V(0.05, 0, 0)), lens[1].clone().add(V(-0.05, 0, 0)), 0.007, 0.007, 6);
+	for (const s of [-1, 1]) add.seg("glasses", lens[s < 0 ? 0 : 1].clone().add(V(0.05 * s, 0, -0.01)), on(1.45 * s, 0.1, 0.01), 0.006, 0.006, 6);
 	return g;
 }
 
