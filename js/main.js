@@ -639,7 +639,7 @@ function frame(now) {
 
 	if (inp.pressed.has("KeyM") && (mode === "play" || mode === "map")) toggleMap();
 	if (flags.has("debug") && inp.pressed.has("KeyP")) completeActive();
-	if (dev && inp.pressed.has("KeyN")) skipChallenge();
+	if (inp.pressed.has("KeyN")) skipChallenge();
 
 	if (mode === "play") updatePlay(dt, inp);
 	else if (mode === "map") updateMap(inp);
@@ -695,9 +695,7 @@ addEventListener("resize", () => {
 	labels.setSize(innerWidth, innerHeight);
 });
 
-// Dev mode (#dev): a button wins the running challenge, so testers can reach the next step quickly
-const dev = flags.has("dev");
-document.body.classList.toggle("dev", dev);
+// A button always wins the running challenge, so testers and live demos reach the next step quickly
 function skipChallenge() {
 	if (mode === "music") challenge.skip();
 	else if (mode === "strategy") strategy.skip();

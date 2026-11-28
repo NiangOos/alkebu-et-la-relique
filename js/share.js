@@ -63,9 +63,9 @@ function watchVersion(first) {
 export async function startSharing(titleScreen) {
 	const info = await fetchInfo();
 	const computer = matchMedia("(hover: hover) and (pointer: fine)").matches;
-	// #lan on the host: teammates on the same wifi join the code being edited, with the dev shortcuts
+	// #lan on the host: teammates on the same wifi join the code being edited
 	if (computer && info && isHost && location.hash.includes("lan") && info.ip !== "127.0.0.1") {
-		showJoinCard(`http://${info.ip}:${info.port}/#dev`, "Scanne ou tape cette adresse, sur le même wifi :", titleScreen);
+		showJoinCard(`http://${info.ip}:${info.port}/`, "Scanne ou tape cette adresse, sur le même wifi :", titleScreen);
 	} else if (computer) {
 		showJoinCard(PUBLIC_URL, "Scanne avec ton téléphone, ou tape cette adresse :", titleScreen);
 	}

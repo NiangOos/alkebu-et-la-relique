@@ -323,7 +323,7 @@ body[data-mode="dialog"] .hint { opacity: 0; }
 }
 .fade.on { opacity: 1; }
 
-/* Dev mode: win the running challenge in one click */
+/* Win the running challenge in one click, for testers and live demos */
 .dev-skip {
 	position: fixed;
 	top: 60px;
@@ -350,7 +350,7 @@ body[data-mode="dialog"] .hint { opacity: 0; }
 	font-size: 11px;
 	text-transform: uppercase;
 }
-body.dev[data-mode="music"] .dev-skip, body.dev[data-mode="strategy"] .dev-skip { display: flex; }
+body[data-mode="music"] .dev-skip, body[data-mode="strategy"] .dev-skip { display: flex; }
 
 /* Title card on the key art */
 .title-screen {

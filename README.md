@@ -29,14 +29,15 @@ Pour l'héberger sur NVIDIA Brev (nginx dans Docker + lien public), voir [deploy
 
 | Option | Effet |
 | --- | --- |
-| `#dev` | Bouton « Passer le défi » (ou touche N) : le défi compte comme gagné, l'animation et l'histoire restent |
 | `#debug` | Pas d'écran titre, touche P pour réveiller la région active d'un coup |
 | `#debug&title` | Mode debug avec l'écran titre |
 | `#map` | Démarre sur la vue de la carte |
 | `#lan` | Le QR code de l'écran titre donne l'adresse wifi de `serve.py` au lieu du lien en ligne |
 | `#unlock=all` | Ouvre les 14 régions |
 
-Les options se combinent : `#dev&map`.
+Les options se combinent : `#debug&map`.
+
+Pendant un défi, le bouton « Passer le défi » (ou la touche N) le compte comme gagné : l'animation de la statue et la suite de l'histoire restent. Il est toujours là, pour les tests comme pour la démo.
 
 ## Commandes
 
