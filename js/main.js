@@ -724,11 +724,11 @@ const introCaption = $("intro-caption");
 let introOver = false;
 // The grandfather's narration, timed on the film (seconds)
 const INTRO_LINES = [
-	[0.3, 5.6, "Dakar, aujourd'hui. Alkebu court, rit, et ne sait pas encore d'où elle vient."],
-	[5.9, 10.6, "Chez sa grand-mère dort une relique... le Sénégal, en quatorze royaumes."],
-	[10.8, 14.8, "Il suffit d'un geste... et la relique l'emporte."],
-	[15.4, 19.8, "Là-bas, les royaumes d'antan dorment. Leurs héros sont devenus pierre."],
-	[20.1, 23.5, "Réveille-les, Alkebu. Un royaume après l'autre."],
+	[0.2, 6.3, "Dakar, aujourd'hui... Alkebu court, rit... et ne sait pas encore d'où elle vient."],
+	[6.6, 11.7, "Chez sa grand-mère dort une relique... le Sénégal, en quatorze royaumes."],
+	[11.9, 15.2, "Il suffit d'un geste... et la relique l'emporte."],
+	[15.3, 20.1, "Là-bas, les royaumes d'antan dorment... Leurs héros sont devenus pierre."],
+	[20.3, 23.6, "Réveille-les, Alkebu... Un royaume après l'autre."],
 ];
 introVideo.addEventListener("timeupdate", () => {
 	const t = introVideo.currentTime;

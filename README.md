@@ -73,4 +73,4 @@ Sur téléphone ou tablette (debout ou couché) :
 | `serve.py` | Serveur local sans cache, ouvert au réseau, qui répond aux demandes par morceaux (sans quoi un iPhone ne lit pas la vidéo) |
 | `assets/` | Portraits, décors, affiche et modèle 3D d'Alkebu (`alkebu.glb`, animation d'attente dans `alkebu-idle.glb`), film d'intro (`intro.mp4`) et accueil en wolof (`welcome-wolof.mp3`) ; `assets/ref/` garde ses fiches |
 
-Les images et le modèle 3D de `assets/` ont été générés avec Higgsfield (modèle et squelette Meshy ; plans du film avec Seedance 2.5, voix du grand-père avec ElevenLabs). Les faits historiques et les phrases de sabar restent à faire vérifier par un griot ou un historien.
+Les images et le modèle 3D de `assets/` ont été générés avec Higgsfield (modèle et squelette Meshy ; plans du film avec Seedance 2.5, voix du grand-père et musique de conte à la kora avec ElevenLabs). Les faits historiques et les phrases de sabar restent à faire vérifier par un griot ou un historien.
