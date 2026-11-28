@@ -174,12 +174,16 @@ const KINDS = {
 		}
 		return parts;
 	},
+	// A round case at Alkebu's scale: the mud wall a little taller than her, a door she can walk through,
+	// and a thatched roof whose eaves pass over her head
 	hut(r) {
 		return [
-			[place(cyl(1.0, 1.05, 1.1, 10), 0, 0.55, 0), "#c7895a"],
-			[place(cone(1.45, 1.2, 10), 0, 1.7, 0), "#e2b65c"],
-			[place(new THREE.BoxGeometry(0.38, 0.62, 0.12), 0, 0.31, 1.0), "#4a2c1c"],
-			[place(cyl(0.04, 0.08, 0.35, 5), 0, 2.4, 0), "#9c6b42"],
+			[place(cyl(1.95, 2.0, 2.4, 16), 0, 1.2, 0), "#c7895a"],
+			[place(cyl(2.03, 2.06, 0.22, 16), 0, 0.11, 0), "#a8704a"],
+			[place(cone(2.75, 2.3, 16), 0, 3.55, 0), "#e2b65c"],
+			[place(cyl(2.76, 2.8, 0.14, 16), 0, 2.43, 0), "#c99a45"],
+			[place(new THREE.BoxGeometry(0.85, 2.2, 0.14), 0, 1.1, 1.97), "#4a2c1c"],
+			[place(cyl(0.07, 0.14, 0.6, 6), 0, 4.95, 0), "#9c6b42"],
 		];
 	},
 	palm(r) {
@@ -340,6 +344,9 @@ function volume(geo, out) {
 	out.push({ x, z, r, y0: box.min.y, y1: box.max.y });
 }
 
+// How much ground each kind needs around its centre when the decor is laid out
+const ROOM = { baobab: 1.5, hut: 3.05, palm: 1.4, dune: 1.7, acacia: 1.7, hill: 1.7, rock: 1.4, salt: 1.5, stones: 1.7, house: 1.5 };
+
 // Dunes are soft: she may tread on their low rim, only their body stops her
 const LOW = { dune: 0.55 };
 
@@ -352,21 +359,26 @@ function buildDecor(region, inner, ground, avoid) {
 	}
 	const area = Math.abs(signedArea(inner));
 	const count = Math.max(6, Math.min(80, Math.round(area / 22)));
+	// Each kind is chosen with its spot, so a big case keeps room around it: a path wider than Alkebu
+	// between two walls, other things kept out from under its eaves
 	const spots = [];
 	for (let tries = 0; spots.length < count && tries < count * 40; tries++) {
 		const x = minX + r() * (maxX - minX);
 		const z = minZ + r() * (maxZ - minZ);
-		if (!pointIn(inner, x, z) || edgeDist(inner, x, z) < 2) continue;
-		if (avoid.some((a) => Math.hypot(a.x - x, a.z - z) < a.r)) continue;
-		if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < 2.8)) continue;
-		spots.push({ x, z });
+		const kind = region.decor[(r() * region.decor.length) | 0];
+		const edge = kind === "hut" ? 3.2 : 2;
+		if (!pointIn(inner, x, z) || edgeDist(inner, x, z) < edge) continue;
+		if (avoid.some((a) => Math.hypot(a.x - x, a.z - z) < a.r + (kind === "hut" ? 2 : 0))) continue;
+		if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < Math.max(2.8, ROOM[s.kind] + ROOM[kind] - 0.6))) continue;
+		spots.push({ x, z, kind });
 	}
 	const byColor = new Map();
 	const colliders = [];
 	const volumes = [];
 	for (const s of spots) {
-		const kind = region.decor[(r() * region.decor.length) | 0];
-		const k = 0.8 + r() * 0.5;
+		const kind = s.kind;
+		// Cases vary less: they must stay taller than her
+		const k = kind === "hut" ? 0.95 + r() * 0.13 : 0.8 + r() * 0.5;
 		const m = new THREE.Matrix4().compose(
 			new THREE.Vector3(s.x, 0, s.z),
 			new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * Math.PI * 2, 0)),
