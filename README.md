@@ -9,7 +9,7 @@ La démo contient quatre royaumes :
 - **Le Waalo** (Saint-Louis) : le sabar de Ndaté Yalla Mbodj. Le griot joue une phrase, Alkebu la reprend sur D F J K. La jauge part de 10 % : chaque bon coup la remplit, une note ratée ou une mauvaise touche la fait baisser. Va au bout du morceau sans tomber à 0 % pour réveiller la reine, sinon il faut recommencer.
 - **Le Cayor** (Louga) : le chemin de Malaw. Un plateau au tour par tour pour ramener le cheval de Lat Dior jusqu'à lui, sans se faire voir des soldats ni écraser par le train.
 - **Le Baol** (Diourbel) : les énigmes du poète du wolofal. Le poète pose cinq questions sur l'histoire du Baol, tirées parmi dix. Chaque réponse est écrite sur une tablette en bois : Alkebu marche jusqu'au cercle de la tablette choisie. Une bonne réponse fait voler une lettre arabe sur le grand tableau du poète. Trois lettres (ك ت ب, la racine du mot « écrire ») le réveillent, trois erreurs le rendorment. Questions et règles écrites par Tafouiny.
-- **Le pays lébou** (Dakar) : la barre de Yoff. Une course sur trois voies, vue de derrière la pirogue peinte d'un pêcheur lébou, du large jusqu'à la plage de Yoff. D'abord les rochers, les filets et les pirogues qui partent en mer : changer de voie pour les éviter et attraper les poissons d'or. Puis la barre : de grosses vagues barrent toute la mer, il faut sauter par-dessus au bon moment. Pas de game over : un choc ralentit la pirogue et fait tomber un poisson. Environ 30 secondes.
+- **Le pays lébou** (Dakar) : la barre de Yoff. Une course sur trois voies, vue de derrière la pirogue peinte d'un pêcheur lébou, du large jusqu'à la plage de Yoff. D'abord les rochers, les filets et les pirogues qui partent en mer : changer de voie pour les éviter et attraper les poissons d'or. Puis la barre : de grosses vagues barrent toute la mer, il faut sauter par-dessus au bon moment. Un choc ralentit la pirogue et fait tomber un poisson. Le pêcheur ne reprend sa pirogue qu'avec au moins 8 poissons d'or à bord : en arrivant sur la plage avec moins, la course repart du large. Environ 30 secondes.
 
 ## Lancer le jeu
 
@@ -57,7 +57,7 @@ Pendant un défi, le bouton « Passer le défi » (ou la touche N) le compte com
 
 Sur téléphone ou tablette (debout ou couché) :
 
-- Joystick en bas à gauche pour marcher (au bord pour courir), glisser ailleurs pour regarder
+- Joystick en bas à gauche pour marcher : plus on le pousse, plus Alkebu va vite ; le garder au bord une seconde pour courir. Glisser ailleurs pour regarder
 - Toucher le bouton qui apparaît près d'une statue pour parler, toucher la boîte de dialogue pour continuer, bouton « Carte »
 - Sabar : taper sur les boutons du tambour
 - Plateau de Louga : toucher une case voisine, boutons « Attendre » et « Recommencer »
