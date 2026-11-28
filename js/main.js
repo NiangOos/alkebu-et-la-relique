@@ -14,6 +14,8 @@ import { startSharing } from "./share.js";
 import { REGIONS, CHALLENGES, ORDER } from "./regions.js";
 
 const $ = (id) => document.getElementById(id);
+// "le Waalo" -> "Le Waalo" at the start of a sentence
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const flags = new URLSearchParams(location.hash.slice(1));
 
 // ---------- Renderers ----------
@@ -198,7 +200,7 @@ const STORY_LOUGA = [
 	["Lat Dior", "Malaw ! Mon fidèle compagnon. Merci, petite."],
 	["Lat Dior", "Je suis Lat Dior Ngoné Latyr Diop, damel du Cayor. Au dix-neuvième siècle, j'ai défendu mon royaume."],
 	["Lat Dior", "Quand le chemin de fer a voulu traverser nos terres sans notre accord, je m'y suis opposé jusqu'au bout."],
-	["Lat Dior", "Je suis tombé à Dékheulé, ici, dans la région de Louga, en 1886. Malaw est resté dans toutes les mémoires."],
+	["Lat Dior", "Je suis tombé à Dékheulé, ici, au cœur du Cayor, en 1886. Malaw est resté dans toutes les mémoires."],
 	["Lat Dior", "Aujourd'hui, des écoles, des rues et un stade portent mon nom. Choisir son chemin, c'est aussi ça, être libre."],
 	["Alkebu", "Je comprends pourquoi la relique m'a amenée ici."],
 ];
@@ -208,11 +210,11 @@ const STORY = [
 	["Ndaté Yalla Mbodj", "Je suis Ndaté Yalla Mbodj, linguère du Waalo. Au dix-neuvième siècle, j'ai gouverné ce royaume au bord du fleuve."],
 	["Ndaté Yalla Mbodj", "Quand les troupes coloniales sont venues prendre nos terres, j'ai refusé de céder. Je n'ai pas baissé la tête."],
 	["Ndaté Yalla Mbodj", "Aujourd'hui, à Saint-Louis et partout au Sénégal, des femmes dirigent, créent et décident. Elles portent la même force."],
-	["Ndaté Yalla Mbodj", "Garde ce rythme, Alkebu. Il t'ouvrira la route de Louga."],
-	["Alkebu", "Louga... Je crois que la relique m'appelle là-bas."],
+	["Ndaté Yalla Mbodj", "Garde ce rythme, Alkebu. Il t'ouvrira la route du Cayor."],
+	["Alkebu", "Le Cayor... Je crois que la relique m'appelle là-bas."],
 ];
 const linesFor = (r) =>
-	done.has(r.def.id) ? (r.def.id === "louga" ? [["Lat Dior", "Malaw et moi veillons sur Louga. Merci, Alkebu."]] : [["Ndaté Yalla Mbodj", "Le rythme est en toi maintenant. Louga t'attend."]]) :
+	done.has(r.def.id) ? (r.def.id === "louga" ? [["Lat Dior", "Malaw et moi veillons sur le Cayor. Merci, Alkebu."]] : [["Ndaté Yalla Mbodj", "Le rythme est en toi maintenant. Le Cayor t'attend."]]) :
 	LINES[r.def.id] || [
 		["Le griot de la relique", `${r.def.figure}. ${r.def.teaser}`],
 		["Le griot de la relique", "Cette histoire s'ouvrira plus tard dans la relique."],
@@ -271,7 +273,7 @@ const challenge = createSabarChallenge({
 		orbit.pitch = 0.22;
 		openDialog(world.regions.get("saintlouis"), STORY, () => {
 			completeActive(world.regions.get("saintlouis"));
-			toast("Saint-Louis est réveillée", `${stats.perfect} parfaits sur ${stats.total} frappes`);
+			toast("Le Waalo est réveillé", `${stats.perfect} parfaits sur ${stats.total} frappes`);
 			// The relic sends the car rapide to take her on to Louga
 			setTimeout(() => mode === "play" && travel(world.regions.get("louga")), 2200);
 		}, challenge.cameraTarget);
@@ -291,7 +293,7 @@ const strategy = createStrategy({
 		const louga = world.regions.get("louga");
 		openDialog(louga, STORY_LOUGA, () => {
 			completeActive(louga);
-			toast("Louga est réveillée", "Fin de la démo : 12 régions dorment encore");
+			toast("Le Cayor est réveillé", "Fin de la démo : 12 royaumes dorment encore");
 		}, strategy.cameraTarget);
 	},
 	onQuit() {
@@ -328,7 +330,7 @@ function completeActive(r = world.active) {
 	if (next) world.setOpen(next);
 	world.setActive(nextActive());
 	drawPips();
-	toast(`${r.def.name} est réveillée`, next ? `${world.regions.get(next).def.name} s'ouvre` : "");
+	toast(`${cap(r.def.the)} est réveillé`, next ? `${cap(world.regions.get(next).def.the)} s'ouvre` : "");
 }
 
 // ---------- Map overview ----------
@@ -345,7 +347,7 @@ function setHover(region) {
 	region.liftTarget = 0.9;
 	const d = region.def;
 	const c = CHALLENGES[d.challenge];
-	const status = done.has(d.id) ? ["done", "Réveillée"] : world.active === region ? ["active", "Le défi t'attend"] : region.open ? ["open", "Ouverte"] : ["locked", "Endormie"];
+	const status = done.has(d.id) ? ["done", "Réveillé"] : world.active === region ? ["active", "Le défi t'attend"] : region.open ? ["open", "Ouvert"] : ["locked", "Endormi"];
 	card.innerHTML = `
 		<div class="kind"><i>${c.icon}</i>${c.label}</div>
 		<h3>${d.name}</h3>
@@ -451,7 +453,7 @@ function updateMap(inp) {
 	if (inp.click) {
 		const target = pick(inp.click.x, inp.click.y);
 		if (target && target.open) travel(target);
-		else if (target) toast(target.def.name, "Cette région dort encore");
+		else if (target) toast(target.def.name, "Ce royaume dort encore");
 	}
 }
 
@@ -535,7 +537,7 @@ function startGame() {
 	getEngine();
 	$("title-screen").classList.remove("on");
 	setMode("play");
-	setTimeout(() => toast("Saint-Louis", "Ndaté Yalla Mbodj"), 700);
+	setTimeout(() => toast("Waalo", "Ndaté Yalla Mbodj"), 700);
 }
 
 placePlayer(world.regions.get(ORDER[0]));
@@ -548,7 +550,7 @@ requestAnimationFrame((now) => {
 	last = now;
 	frame(now);
 	$("loading").classList.add("off");
-	if (mode === "play") setTimeout(() => toast("Saint-Louis", "Ndaté Yalla Mbodj"), 600);
+	if (mode === "play") setTimeout(() => toast("Waalo", "Ndaté Yalla Mbodj"), 600);
 });
 
 // Handy from the console while building

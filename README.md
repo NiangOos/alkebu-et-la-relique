@@ -2,12 +2,12 @@
 
 Jeu web en 3D (Three.js) fait pendant la Goethe Game Jam 2026 à Dakar, sur le thème « Sunu Cosaan, Sunu Doole, Sunu ëllëg ».
 
-Alkebu, une fille d'aujourd'hui, est aspirée dans une relique : une carte du Sénégal en 14 îles flottantes. Chaque région dort. Pour la réveiller, elle relève un défi lié à une grande figure de son histoire, puis repart en car rapide volant vers la suivante.
+Alkebu, une fille d'aujourd'hui, est aspirée dans une relique : une carte du Sénégal en 14 îles flottantes, une par région, chacune portant le nom du royaume d'antan qui s'y trouvait. Chaque royaume dort. Pour le réveiller, elle relève un défi lié à une grande figure de son histoire, puis repart en car rapide volant vers le suivant.
 
-La démo contient deux régions :
+La démo contient deux royaumes :
 
-- **Saint-Louis** : le sabar de Ndaté Yalla Mbodj. Des touches défilent (D F J K) et la musique n'avance que si on tape juste.
-- **Louga** : le chemin de Malaw. Un plateau au tour par tour pour ramener le cheval de Lat Dior jusqu'à lui, sans se faire voir des soldats ni écraser par le train.
+- **Le Waalo** (Saint-Louis) : le sabar de Ndaté Yalla Mbodj. Des touches défilent (D F J K) et la musique n'avance que si on tape juste.
+- **Le Cayor** (Louga) : le chemin de Malaw. Un plateau au tour par tour pour ramener le cheval de Lat Dior jusqu'à lui, sans se faire voir des soldats ni écraser par le train.
 
 ## Lancer le jeu
 

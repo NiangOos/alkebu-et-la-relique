@@ -560,7 +560,9 @@ export function buildWorld(scene) {
 		el.className = "label locked";
 		el.innerHTML = `<i>${CHALLENGES[def.challenge].icon}</i><b>${def.name}</b>`;
 		const label = new CSS2DObject(el);
-		label.position.set(center.x, 4, center.z);
+		// A small island can push its name off to the side, so it does not cover its neighbour's
+		const [ldx, ldz] = def.labelShift || [0, 0];
+		label.position.set(center.x + ldx, 4, center.z + ldz);
 		group.add(label);
 
 		scene.add(group);
