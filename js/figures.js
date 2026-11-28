@@ -4,8 +4,8 @@
 import * as THREE from "three";
 
 export const HORSE = { coat: "#8a4a22", dark: "#5e3216", mane: "#1b1410", blaze: "#f4efe4", blanket: "#c8322a", trim: "#e9b730", leather: "#4a2c1c", hoof: "#2a2320", eye: "#15110d" };
-export const KING = { robe: "#2f3f8f", trim: "#e9b730", skin: "#4a2c1c", hat: "#b8282a", sash: "#f1e6cc", beard: "#15110d", leather: "#6b3d22", eye: "#15110d" };
-export const QUEEN = { robe: "#2d3a8c", trim: "#e9b730", skin: "#5a3624", wrap: "#2f4fa8", dots: "#f4efe4", gold: "#e9b730", amber: "#d9701e", lips: "#4a2018", brow: "#15110d", pipe: "#6b3d22", bowl: "#8a5a2e", eye: "#15110d" };
+export const KING = { robe: "#2f3f8f", trim: "#e9b730", skin: "#4a2c1c", hat: "#b8282a", sash: "#f1e6cc", beard: "#15110d", leather: "#6b3d22", lips: "#3a1a12", white: "#f4efe4", eye: "#15110d" };
+export const QUEEN = { robe: "#2d3a8c", trim: "#e9b730", skin: "#5a3624", wrap: "#2f4fa8", dots: "#f4efe4", gold: "#e9b730", amber: "#d9701e", lips: "#4a2018", brow: "#15110d", white: "#f4efe4", pipe: "#6b3d22", bowl: "#8a5a2e", eye: "#15110d" };
 export const SOLDIER = { coat: "#4a5a7a", belt: "#2a2320", skin: "#c99a76", kepi: "#a8322a", top: "#2a2320", eye: "#15110d" };
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -56,6 +56,49 @@ function builder(group, mat) {
 		m.castShadow = true;
 		group.add(m);
 		return m;
+	};
+	// A face on an egg-shaped head (radius R, stretched by sc): almond eyes with whites and pupils, arched brows,
+	// a nose with its bridge, tip and wings, two lips and ears. No round cheeks: the ink outline would ring them.
+	// Returns the eyes, which can close by squashing them (scale.y).
+	add.face = (head, R, sc, { brow = "brow", lips = "lips", frown = 0, full = 1, lipsOut = 0 } = {}) => {
+		const k = R / 0.19;
+		const dir = (yaw, pitch) => V(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+		const at = (yaw, pitch, out = 0) => {
+			const d = dir(yaw, pitch);
+			const p = head.clone().add(V(d.x * sc.x, d.y * sc.y, d.z * sc.z).multiplyScalar(R));
+			return p.addScaledVector(p.clone().sub(head).normalize(), out);
+		};
+		const eyes = [];
+		for (const s of [-1, 1]) {
+			// Eyes, set a little into their sockets
+			const c = at(0.36 * s, 0.1, -0.012 * k);
+			const eye = new THREE.Group();
+			eye.position.copy(c);
+			group.add(eye);
+			eye.lookAt(c.clone().add(c.clone().sub(head)));
+			const white = add(new THREE.SphereGeometry(0.034 * k, 14, 10), "white", 0, 0, 0, 0, 0, 0, eye);
+			white.scale.set(1.3, 0.72, 0.45);
+			const pupil = add(new THREE.SphereGeometry(0.017 * k, 10, 8), "eye", 0, 0, 0.012 * k, 0, 0, 0, eye);
+			pupil.scale.set(1, 1.1, 0.5);
+			add(new THREE.BoxGeometry(0.09 * k, 0.008 * k, 0.012 * k), brow, 0, 0.022 * k, 0.006 * k, 0, 0, 0, eye);
+			eyes.push(eye);
+			// Brows: an arch, lower toward the nose when he frowns
+			add.tube(brow, [at(0.17 * s, 0.3 - frown * 0.07, 0.006 * k), at(0.34 * s, 0.35 - frown * 0.02, 0.006 * k), at(0.52 * s, 0.29, 0.004 * k)], 0.011 * k, 8);
+			add.ball("skin", at(1.5 * s, 0.02, -0.012 * k), 0.042 * k, 0.5, 1, 0.8);
+		}
+		// Nose: bridge, round tip and the two wings
+		const tip = at(0, -0.13, 0.03 * k);
+		add.seg("skin", at(0, 0.2, -0.004 * k), tip, 0.012 * k, 0.018 * k, 8);
+		add.ball("skin", tip, 0.024 * k, 1.1, 0.9, 1);
+		for (const s of [-1, 1]) add.ball("skin", tip.clone().add(V(0.024 * s * k, -0.01 * k, -0.014 * k)), 0.017 * k);
+		// Lips, the lower one fuller
+		const upper = add(new THREE.CapsuleGeometry(0.016 * k * full, 0.05 * k, 4, 10), lips, 0, 0, 0, 0, 0, Math.PI / 2);
+		upper.position.copy(at(0, -0.31, 0.012 * k + lipsOut));
+		upper.scale.z = 0.6;
+		const lower = add(new THREE.CapsuleGeometry(0.019 * k * full, 0.042 * k, 4, 10), lips, 0, 0, 0, 0, 0, Math.PI / 2);
+		lower.position.copy(at(0, -0.39, 0.01 * k + lipsOut));
+		lower.scale.z = 0.6;
+		return eyes;
 	};
 	return add;
 }
@@ -185,15 +228,16 @@ export function buildKing(mat, seated = false) {
 	// Head: neck, face, beard, ears, eyes
 	add.seg("skin", V(0, neckY - 0.04, 0), V(0, neckY + 0.1, 0.01), 0.07, 0.07);
 	const head = V(0, neckY + 0.24, 0.02);
-	add.ball("skin", head, 0.17, 0.93, 1.08, 1);
-	add.ball("beard", head.clone().add(V(0, -0.09, 0.05)), 0.135, 1, 0.75, 0.92);
-	add(new THREE.BoxGeometry(0.1, 0.022, 0.03), "beard", head.x, head.y - 0.03, head.z + 0.16);
-	add(new THREE.ConeGeometry(0.028, 0.07, 6), "skin", head.x, head.y + 0.01, head.z + 0.17, Math.PI / 2);
-	for (const s of [-1, 1]) {
-		add.ball("eye", head.clone().add(V(0.06 * s, 0.045, 0.145)), 0.022);
-		add(new THREE.BoxGeometry(0.06, 0.015, 0.02), "beard", head.x + 0.06 * s, head.y + 0.085, head.z + 0.158, -0.3, 0, 0);
-		add.ball("skin", head.clone().add(V(0.165 * s, 0.01, -0.01)), 0.035, 0.6, 1, 1);
-	}
+	const R = 0.17;
+	const sc = V(0.93, 1.08, 1);
+	add.ball("skin", head, R, sc.x, sc.y, sc.z);
+	add.face(head, R, sc, { brow: "beard", frown: 1, lipsOut: 0.012 });
+	// A short beard along the jaw and over the chin, open at the mouth, and a moustache
+	const beard = add(new THREE.SphereGeometry(R * 1.05, 28, 14, Math.PI / 2 - 1.5, 3.0, 1.78, Math.PI - 1.78), "beard", head.x, head.y, head.z);
+	beard.scale.copy(sc);
+	beard.material.side = THREE.DoubleSide;
+	const lip = (yaw, pitch) => head.clone().add(V(Math.sin(yaw) * Math.cos(pitch) * sc.x, Math.sin(pitch) * sc.y, Math.cos(yaw) * Math.cos(pitch) * sc.z).multiplyScalar(R * 1.045));
+	add.tube("beard", [lip(-0.42, -0.36), lip(-0.2, -0.22), lip(0, -0.2), lip(0.2, -0.22), lip(0.42, -0.36)], 0.016, 12);
 	// Tall red cap, leaning back a little, with a studded gold band
 	const capBase = head.clone().add(V(0, 0.12, -0.01));
 	add(cyl(0.135, 0.165, 0.34, 18), "hat", capBase.x, capBase.y + 0.17, capBase.z - 0.02, -0.12);
@@ -263,13 +307,10 @@ export function buildQueen(mat) {
 	add.ball("amber", V(0, 1.74, pendant.position.z + 0.015), 0.022);
 	// Head: face, lips, nose, brows and eyes (closed until she wakes)
 	const head = V(0, 2.28, 0.02);
-	add.ball("skin", head, 0.19, 0.92, 1.08, 0.98);
-	add(new THREE.ConeGeometry(0.034, 0.08, 6), "skin", head.x, head.y - 0.02, head.z + 0.19, Math.PI / 2);
-	add(new THREE.BoxGeometry(0.085, 0.026, 0.03), "lips", head.x, head.y - 0.105, head.z + 0.182);
-	const eyes = [];
+	const sc = V(0.92, 1.08, 0.98);
+	add.ball("skin", head, 0.19, sc.x, sc.y, sc.z);
+	const eyes = add.face(head, 0.19, sc, { full: 1.25 });
 	for (const s of [-1, 1]) {
-		eyes.push(add.ball("eye", head.clone().add(V(0.068 * s, 0.035, 0.162)), 0.03, 1, 1, 0.6));
-		add(new THREE.BoxGeometry(0.075, 0.016, 0.02), "brow", head.x + 0.068 * s, head.y + 0.085, head.z + 0.178, -0.3, 0, -0.18 * s);
 		// Large gold earrings: a ring with a disc inside
 		const ear = head.clone().add(V(0.185 * s, -0.09, 0));
 		add.ring("gold", ear, 0.055, 0.014, V(1, 0, 0));

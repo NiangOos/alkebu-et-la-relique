@@ -451,7 +451,7 @@ function buildStatue(id) {
 		shade(queen);
 		g.add(queen);
 		const stage = (...parts) => parts.map((p) => tinted(QUEEN, p === "brow" || p === "pipe" ? "#7d766d" : "#a59d92")(p));
-		g.userData.stages = [[plinth], stage("robe", "trim"), stage("skin", "wrap", "dots", "lips", "brow"), stage("gold", "amber", "pipe", "bowl")];
+		g.userData.stages = [[plinth], stage("robe", "trim"), stage("skin", "wrap", "dots", "lips", "brow", "white"), stage("gold", "amber", "pipe", "bowl")];
 		g.userData.eyes = queen.userData.eyes;
 		for (const e of g.userData.eyes) e.scale.y = 0.15;
 		return g;
