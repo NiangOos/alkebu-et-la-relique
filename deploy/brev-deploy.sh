@@ -13,7 +13,8 @@ for _ in $(seq 1 30); do
 	url=$(docker compose -f deploy/docker-compose.yml logs tunnel 2>/dev/null | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1 || true)
 	if [ -n "$url" ]; then
 		echo
-		echo "Alkebu est en ligne : $url"
+		echo "Alkebu est en ligne : https://alkebulan-app-23my3p4my.gobrev.dev"
+		echo "Lien de secours : $url"
 		echo "(local à l'instance : http://localhost:8080)"
 		exit 0
 	fi
