@@ -10,6 +10,7 @@ import { createFlight } from "./flight.js";
 import { createStrategy } from "./strategy.js";
 import { createPoetChallenge } from "./poet.js";
 import { createPirogueChallenge } from "./pirogue.js";
+import { createTapestryChallenge } from "./tapestry.js";
 import { INTRO as POET_INTRO, WIN as POET_WIN, LOSE as POET_LOSE } from "./riddles.js";
 import { createBackdrops } from "./backdrop.js";
 import { getEngine } from "./audio.js";
@@ -326,6 +327,7 @@ const HINTS = {
 	strategy: [["ZQSD", "avancer"], ["Clic", "case voisine"], ["Espace", "attendre"], ["R", "recommencer"], ["Échap", "quitter"]],
 	puzzle: [["ZQSD", "marcher"], ["1 2 3", "répondre"], ["Entrée", "continuer"], ["Échap", "quitter"]],
 	skill: [["← →", "changer de voie"], ["↑", "sauter"], ["Échap", "quitter"]],
+	weave: [["Clic", "prendre / poser une bande"], ["↑ ↓", "choisir"], ["Espace", "prendre / poser"], ["Échap", "quitter"]],
 };
 // Modes where the mouse turns the camera; the others need the cursor
 const LOOK = new Set(["play", "dialog", "fly"]);
@@ -385,6 +387,14 @@ const LINES = {
 		// Unnamed until his letters come back: the name is the reward
 		...POET_INTRO.map(([, line]) => [POET_FIGURE, line]),
 	],
+	thies: [
+		["Alkebu", "Un homme de pierre avec un livre... et un grand métier à tisser à côté de lui."],
+		["Le griot de la relique", "Nous sommes à Thiès, au cœur du Diander. Cet homme, c'est Léopold Sédar Senghor, poète et premier président du Sénégal."],
+		["La lissière de Thiès", "Bienvenue à la manufacture, petite. Ici, on tisse des tapisseries d'après les tableaux de nos peintres."],
+		["La lissière de Thiès", "Mais regarde : la tapisserie s'est défaite et ses bandes sont toutes mélangées."],
+		["La lissière de Thiès", "Suis le carton du peintre. Touche deux bandes pour les échanger, jusqu'à ce que chacune retrouve sa place."],
+		["Alkebu", "Bande après bande. J'y vais."],
+	],
 	dakar: [
 		["Alkebu", "La mer ! Et ce pêcheur de pierre qui regarde le large..."],
 		["Le griot de la relique", "C'est un pêcheur lébou. Les Lébous vivent sur cette presqu'île depuis des siècles, de Yoff à Rufisque."],
@@ -401,10 +411,20 @@ const STORY_DAKAR = [
 	["Le pêcheur lébou", "Aujourd'hui encore, la pêche nourrit le Sénégal. Prends soin de la mer, Alkebu : elle nous fait vivre."],
 	["Alkebu", "Merci. Je n'oublierai pas la barre de Yoff."],
 ];
+const STORY_THIES = [
+	["Léopold Sédar Senghor", "Merci, Alkebu. La tapisserie est entière, et je retrouve mes couleurs."],
+	["Léopold Sédar Senghor", "Je suis Léopold Sédar Senghor, né à Joal en 1906. Poète, j'ai chanté la négritude, puis j'ai été le premier président du Sénégal, de 1960 à 1980."],
+	["Léopold Sédar Senghor", "Je voulais que nos artistes aient toute leur place. C'est pour cela qu'est née ici, à Thiès, une manufacture de tapisserie."],
+	["La lissière de Thiès", "C'était en 1966. Les premiers lissiers étaient de jeunes peintres de Dakar, partis apprendre le métier aux Gobelins, à Paris."],
+	["La lissière de Thiès", "On tisse à la main, fil après fil, en suivant le carton d'un artiste. Une seule tapisserie peut demander des mois de travail."],
+	["La lissière de Thiès", "La manufacture fête ses soixante ans, et on y apprend toujours le métier. Nos tapisseries voyagent dans le monde entier."],
+	["Alkebu", "Fil après fil... Merci. J'entends la mer, maintenant."],
+];
 const DONE_LINES = {
 	saintlouis: [["Ndaté Yalla Mbodj", "Le rythme est en toi maintenant. Le Cayor t'attend."]],
 	louga: [["Lat Dior", "Malaw et moi veillons sur le Cayor. Merci, Alkebu."]],
 	diourbel: [[POET_WIN[0][0], "Mes lettres brillent de nouveau. Va, et écris ta propre histoire."]],
+	thies: [["La lissière de Thiès", "Le métier attend la prochaine tapisserie. Reviens nous voir, petite."]],
 	dakar: [["Le pêcheur lébou", "La mer est calme aujourd'hui. Merci encore, Alkebu."]],
 };
 let poetTried = false;
@@ -455,6 +475,7 @@ const FACES = {
 	"Lat Dior": "assets/portrait-latdior.webp",
 	"Le griot de la relique": "assets/portrait-griot.webp",
 	"Le pêcheur lébou": "assets/portrait-pecheur.webp",
+	"La lissière de Thiès": "assets/portrait-lissiere.webp",
 };
 for (const src of Object.values(FACES)) new Image().src = src;
 function showLine() {
@@ -483,6 +504,7 @@ function advance() {
 	if (region.def.id === "saintlouis" && !done.has("saintlouis")) startSabar(region);
 	if (region.def.id === "louga" && !done.has("louga")) startStrategy(region);
 	if (region.def.id === "diourbel" && !done.has("diourbel")) startPoet(region);
+	if (region.def.id === "thies" && !done.has("thies")) startTapestry(region);
 	if (region.def.id === "dakar" && !done.has("dakar")) startPirogue(region);
 }
 
@@ -544,8 +566,8 @@ const poet = createPoetChallenge({
 		openDialog(r, POET_WIN, () => {
 			completeActive(r);
 			toast("Le Baol est réveillé", stats.wrong ? `Trois lettres, ${stats.wrong} erreur${stats.wrong > 1 ? "s" : ""}` : "Sans une seule erreur");
-			// The car rapide takes her on to the sea
-			setTimeout(() => mode === "play" && travel(world.regions.get("dakar")), 2200);
+			// The car rapide takes her on to Thiès
+			setTimeout(() => mode === "play" && travel(world.regions.get("thies")), 2200);
 		});
 	},
 	onLose() {
@@ -569,6 +591,41 @@ function startPoet(region) {
 	poet.start(region, player, poetDir);
 	// The painting stands well behind the poet's board
 	backdrops.raise(region.def.id, player.pos, 10.5);
+}
+
+// ---------- The Thiès tapestry ----------
+
+const tapestry = createTapestryChallenge({
+	alkebu,
+	camera,
+	pointer: input.pointer,
+	onWin(stats) {
+		const r = world.regions.get("thies");
+		openDialog(r, STORY_THIES, () => {
+			completeActive(r);
+			toast("Le Diander est réveillé", stats.moves <= stats.best ? `${stats.moves} échanges, sans un faux pas` : `${stats.moves} échanges (le moins possible : ${stats.best})`);
+			// The car rapide takes her on to the sea
+			setTimeout(() => mode === "play" && travel(world.regions.get("dakar")), 2200);
+		});
+	},
+	onQuit() {
+		world.setActive(nextActive());
+		setMode("play");
+	},
+});
+
+function startTapestry(region) {
+	showPrompt(null);
+	const a = arrival(region);
+	const toward = new THREE.Vector3(a.x - region.spot.x, 0, a.z - region.spot.z);
+	// No free landing spot (a locked island in a debug run): face where she comes from
+	if (toward.lengthSq() < 0.01) toward.set(player.pos.x - region.spot.x, 0, player.pos.z - region.spot.z);
+	if (toward.lengthSq() < 0.01) toward.set(0, 0, 1);
+	toward.normalize();
+	setMode("weave");
+	world.setActive(null);
+	tapestry.start(region, player, toward);
+	backdrops.raise(region.def.id, player.pos, 9.5);
 }
 
 // ---------- The Dakar surf bar ----------
@@ -804,6 +861,7 @@ function frame(now) {
 	else if (mode === "music") challenge.update(dt, inp);
 	else if (mode === "strategy") strategy.update(dt, inp);
 	else if (mode === "skill") pirogue.update(dt, inp);
+	else if (mode === "weave") tapestry.update(dt, inp);
 	else if (mode === "puzzle") {
 		walk(dt, poet.yaw);
 		poet.constrain(player.pos);
@@ -833,14 +891,15 @@ function frame(now) {
 	else if (mode === "strategy") strategy.cameraTarget(desiredPos, desiredLook);
 	else if (mode === "puzzle") poet.cameraTarget(desiredPos, desiredLook);
 	else if (mode === "skill") pirogue.cameraTarget(desiredPos, desiredLook);
+	else if (mode === "weave") tapestry.cameraTarget(desiredPos, desiredLook);
 	else if (dialog?.stage) dialog.stage(desiredPos, desiredLook);
 	else if (mode === "dialog" && dialog) talkCamera(desiredPos, desiredLook);
 	else (mode === "map" ? mapCamera : playCamera)(desiredPos, desiredLook);
-	const k = 1 - Math.exp(-dt * (mode === "map" ? 2.6 : mode === "skill" ? (pirogue.ashore ? 3 : 14) : mode === "music" || mode === "strategy" || mode === "puzzle" ? 3 : mode === "fly" ? 5 : 9));
+	const k = 1 - Math.exp(-dt * (mode === "map" ? 2.6 : mode === "skill" ? (pirogue.ashore ? 3 : 14) : mode === "music" || mode === "strategy" || mode === "puzzle" || mode === "weave" ? 3 : mode === "fly" ? 5 : 9));
 	// During the challenges the picture slides away from the panel: right of it on a wide screen,
 	// above it on a phone held upright, where the panel sits at the bottom
 	const upright = innerWidth < innerHeight;
-	const shift = mode === "music" ? (upright ? 0.27 : 0.2) : mode === "strategy" ? (upright ? 0.2 : 0.13) : mode === "puzzle" ? (upright ? 0.27 : 0.13) : mode === "skill" ? (upright ? -0.1 : -0.09) : 0;
+	const shift = mode === "music" ? (upright ? 0.27 : 0.2) : mode === "strategy" ? (upright ? 0.2 : 0.13) : mode === "puzzle" ? (upright ? 0.27 : 0.13) : mode === "skill" ? (upright ? -0.1 : -0.09) : mode === "weave" ? (upright ? -0.12 : -0.1) : 0;
 	viewShift += (shift - viewShift) * Math.min(1, dt * 3);
 	if (Math.abs(viewShift) > 0.002) camera.setViewOffset(innerWidth, innerHeight, upright ? 0 : -innerWidth * viewShift, upright ? innerHeight * viewShift : 0, innerWidth, innerHeight);
 	else if (camera.view?.enabled) camera.clearViewOffset();
@@ -871,6 +930,7 @@ function skipChallenge() {
 	else if (mode === "strategy") strategy.skip();
 	else if (mode === "puzzle") poet.skip();
 	else if (mode === "skill") pirogue.skip();
+	else if (mode === "weave") tapestry.skip();
 }
 $("dev-skip").addEventListener("click", skipChallenge);
 
@@ -954,4 +1014,4 @@ requestAnimationFrame((now) => {
 });
 
 // Handy from the console while building
-window.alkebu = { world, player, orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
+window.alkebu = { world, player, orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), tapestry, startTapestry: () => startTapestry(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };

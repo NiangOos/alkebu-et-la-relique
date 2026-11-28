@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { REGIONS, CHALLENGES, project } from "./regions.js";
 import { toon, paintable, setPaint, noOutline, rng, hash } from "./toon.js";
-import { buildHorse, buildKing, buildQueen, buildPoet, HORSE, KING, QUEEN, POET, SADDLE } from "./figures.js";
+import { buildHorse, buildKing, buildQueen, buildPoet, buildSenghor, HORSE, KING, QUEEN, POET, SENGHOR, SADDLE } from "./figures.js";
 
 const DEPTH = 2.2;
 const BEVEL = 0.35;
@@ -548,6 +548,23 @@ function buildStatue(id) {
 		shade(poet);
 		g.add(poet);
 		g.userData.stages = [[plinth, ...["board", "ink", "pen", "beads"].map(part)], ["robe", "band"].map(part), ["skin", "turban", "beard", "lips", "white"].map(part)];
+		g.userData.eyes = [];
+		return g;
+	}
+	if (id === "thies") {
+		// Senghor with his book of poems: the plinth and the book first, then the suit, then his face
+		const plinth = tinted({ plinth: "#e9b730" }, "#7d766d")("plinth");
+		add(cyl(1.15, 1.35, 0.5, 12), plinth, 0, 0.25, 0);
+		add(cyl(1.0, 1.08, 0.12, 12), plinth, 0, 0.56, 0);
+		const darkParts = new Set(["suit", "shoes", "tie", "glasses", "book"]);
+		const part = (p) => tinted(SENGHOR, darkParts.has(p) ? "#7d766d" : "#a59d92")(p);
+		const eye = toon("#15110d");
+		const man = buildSenghor((p) => (p === "eye" ? eye : part(p)));
+		man.scale.setScalar(1.25);
+		man.position.y = 0.62;
+		shade(man);
+		g.add(man);
+		g.userData.stages = [[plinth, ...["book", "pages"].map(part)], ["suit", "shirt", "tie", "shoes"].map(part), ["skin", "hair", "glasses", "lips", "white"].map(part)];
 		g.userData.eyes = [];
 		return g;
 	}
