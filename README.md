@@ -19,7 +19,7 @@ python3 serve.py
 
 Puis ouvrir http://localhost:8769.
 
-Le serveur écoute aussi sur le réseau local. Sur l'écran titre de l'ordinateur qui lance le serveur, un QR code donne l'adresse aux autres joueurs du même wifi. Quand un fichier change, chaque joueur voit un bandeau « Nouvelle version du jeu » pour recharger.
+Sur l'écran titre d'un ordinateur, un QR code donne l'adresse du jeu en ligne (la constante `PUBLIC_URL` de `js/share.js`, à changer si le tunnel change d'adresse). Avec `#lan`, l'ordinateur qui lance `serve.py` montre à la place son adresse sur le wifi, pour tester à plusieurs le code en cours. Quand un fichier change, chaque joueur voit alors un bandeau « Nouvelle version du jeu » pour recharger.
 
 ## Mettre le jeu en ligne
 
@@ -33,6 +33,7 @@ Pour l'héberger sur NVIDIA Brev (nginx dans Docker + lien public), voir [deploy
 | `#debug` | Pas d'écran titre, touche P pour réveiller la région active d'un coup |
 | `#debug&title` | Mode debug avec l'écran titre |
 | `#map` | Démarre sur la vue de la carte |
+| `#lan` | Le QR code de l'écran titre donne l'adresse wifi de `serve.py` au lieu du lien en ligne |
 | `#unlock=all` | Ouvre les 14 régions |
 
 Les options se combinent : `#dev&map`.

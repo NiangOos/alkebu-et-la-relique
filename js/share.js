@@ -1,7 +1,9 @@
-// Playing together on the local network: the host computer shows a QR code to join,
-// and every player is told when a new version of the game has been saved.
+// Playing together: the title screen shows a QR code to join the game online,
+// and with serve.py every player is told when a new version of the game has been saved.
 const QR_LIB = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js";
 const POLL = 3000;
+// Where the game is deployed (deploy/README.md). A quick Cloudflare tunnel changes address on each restart: update it here.
+const PUBLIC_URL = "https://newspapers-junior-libs-chances.trycloudflare.com/";
 
 const isHost = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 
@@ -24,12 +26,12 @@ function loadScript(src) {
 	});
 }
 
-// The card on the title screen, only on the computer that runs the server
-async function showJoinCard(info, target) {
-	const url = `http://${info.ip}:${info.port}/#dev`;
+// The card on the title screen, on computers only: a phone has nobody to show it to
+async function showJoinCard(url, hint, target) {
 	const card = document.createElement("aside");
 	card.className = "join";
-	card.innerHTML = `<div class="qr"></div><div><b>Jouer avec nous</b><p>Scanne ou tape cette adresse, sur le même wifi :</p><code></code></div>`;
+	card.innerHTML = `<div class="qr"></div><div><b>Jouer avec nous</b><p></p><code></code></div>`;
+	card.querySelector("p").textContent = hint;
 	card.querySelector("code").textContent = url;
 	target.appendChild(card);
 	try {
@@ -60,8 +62,13 @@ function watchVersion(first) {
 
 export async function startSharing(titleScreen) {
 	const info = await fetchInfo();
-	// Served by something other than serve.py: nothing to share or to watch
-	if (!info) return;
-	if (isHost && info.ip !== "127.0.0.1") showJoinCard(info, titleScreen);
-	watchVersion(info.version);
+	const computer = matchMedia("(hover: hover) and (pointer: fine)").matches;
+	// #lan on the host: teammates on the same wifi join the code being edited, with the dev shortcuts
+	if (computer && info && isHost && location.hash.includes("lan") && info.ip !== "127.0.0.1") {
+		showJoinCard(`http://${info.ip}:${info.port}/#dev`, "Scanne ou tape cette adresse, sur le même wifi :", titleScreen);
+	} else if (computer) {
+		showJoinCard(PUBLIC_URL, "Scanne avec ton téléphone, ou tape cette adresse :", titleScreen);
+	}
+	// Served by something other than serve.py: no version to watch
+	if (info) watchVersion(info.version);
 }
