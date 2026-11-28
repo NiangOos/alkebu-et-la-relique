@@ -1,5 +1,6 @@
-// The music challenge: strokes fall onto the four buttons of Alkebu's drum, and the band only plays while she keeps hitting.
-// A missed key does not fail: the music waits on it, and starts again with the next hit.
+// The music challenge: strokes fall onto the four buttons of Alkebu's drum while the band plays.
+// The gauge starts at 10 %: every good stroke fills it, a missed stroke or a wrong key empties it a little.
+// Reaching the end of the song wakes Ndaté Yalla; at 0 % the sabar falls silent and the player starts again.
 import * as THREE from "three";
 import { getEngine, subEngine, sabar } from "./audio.js";
 import { buildChart, buildBacking, START, BAR } from "./song.js";
@@ -14,8 +15,15 @@ const LANES = [
 // Seconds around a key that still count as a hit
 const PERFECT = 0.06;
 const EARLY = 0.14;
-// How long a key may pass the line before the music waits for it
+// How long a stroke may pass the line and still count; after that it is missed and keeps falling
 const LATE = 0.1;
+// The gauge: where it starts, and what a missed stroke or a wrong key takes away
+const GAUGE_START = 0.1;
+const COST = 0.04;
+// Playing this share of the song perfectly is enough to fill the gauge
+const NEEDED = 0.7;
+// What a "Bien" is worth next to a "Parfait"
+const GOOD = 0.75;
 // Pixels per second, before the screen scale
 const SPEED = 300;
 const BAND_VOLUME = 0.6;
@@ -50,7 +58,12 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 	let chart = [];
 	let backing = [];
 	let clock = 0;
+	// Only the dev skip stops the clock now
 	let paused = false;
+	let gauge = GAUGE_START;
+	let gain = 0;
+	let lostAt = 0;
+	let hurt = 0;
 	let next = 0;
 	let evNext = 0;
 	let engine = null;
@@ -69,7 +82,7 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 	const laneFlash = [0, 0, 0, 0];
 	const bursts = [];
 	const judges = [];
-	const stats = { perfect: 0, good: 0, waits: 0 };
+	const stats = { perfect: 0, good: 0, misses: 0 };
 	// view: the camera axis, from the statue toward where Alkebu came from. dir: from the statue to Alkebu.
 	const stand = { pos: new THREE.Vector3(), dir: new THREE.Vector3(), view: new THREE.Vector3(), side: new THREE.Vector3() };
 
@@ -124,20 +137,29 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 
 	// ---------- Flow ----------
 
-	function start(r, player) {
-		region = r;
-		engine = getEngine();
-		band = subEngine(engine, BAND_VOLUME);
+	// A fresh song, from the count-in, with the gauge back at its start
+	function reset() {
 		chart = buildChart();
 		backing = buildBacking();
+		gain = 0.9 / (chart.length * NEEDED);
+		gauge = GAUGE_START;
 		clock = 0;
 		next = evNext = 0;
 		paused = false;
 		quarter = 0;
-		paint = 0;
-		Object.assign(stats, { perfect: 0, good: 0, waits: 0 });
+		hurt = 0;
+		Object.assign(stats, { perfect: 0, good: 0, misses: 0 });
 		bursts.length = judges.length = 0;
+		document.body.classList.remove("paused");
 		state = "ready";
+	}
+
+	function start(r, player) {
+		region = r;
+		engine = getEngine();
+		band = subEngine(engine, BAND_VOLUME);
+		paint = 0;
+		reset();
 
 		// Alkebu and the statue face each other a few steps apart, both turned a little toward the camera
 		stand.view.copy(player.pos).sub(r.spot).setY(0);
@@ -158,11 +180,13 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		root.classList.add("on");
 		document.body.classList.remove("paused");
 		resize();
-		setMessage(document.body.classList.contains("touchscreen")
-			? "Tape sur un bouton du tambour pour lancer le sabar"
-			: "Appuie sur <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> ou <kbd>K</kbd> pour lancer le sabar");
+		setMessage(startText("pour lancer le sabar"));
 		drawProgress();
 	}
+
+	const startText = (what) => document.body.classList.contains("touchscreen")
+		? `Tape sur un bouton du tambour ${what}`
+		: `Appuie sur <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> ou <kbd>K</kbd> ${what}`;
 
 	function stop() {
 		state = "off";
@@ -194,47 +218,75 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		setMessage("");
 	}
 
-	function wait() {
-		paused = true;
-		stats.waits++;
-		band.gain.gain.setTargetAtTime(0, engine.ctx.currentTime, 0.06);
-		document.body.classList.add("paused");
-		setMessage("La musique attend ton sabar");
-	}
-
 	function press(lane) {
 		if (state === "off" || state === "won") return;
 		const L = LANES[lane];
 		sabar(engine, L.stroke, engine.ctx.currentTime, 1, L.pitch);
 		alkebu.hit(L.hand);
 		laneFlash[lane] = 1;
+		if (state === "lost") {
+			// A short silence first, so the stroke that lost does not restart at once
+			if (time - lostAt < 1.2) return;
+			reset();
+			setMessage(startText("pour lancer le sabar"));
+			drawProgress();
+			return;
+		}
 		if (state === "ready") {
 			state = "play";
 			run();
 			return;
 		}
-		const n = chart[next];
-		if (!n) return;
-		const dt = clock - n.t;
-		if (lane !== n.lane || dt < -EARLY) {
-			judges.push({ lane, text: lane !== n.lane ? "" : "Trop tôt", age: 0, miss: true });
-			return;
+		// The stroke waiting in this lane, if it is close enough to the line
+		let n = null;
+		for (let k = next; k < chart.length && chart[k].t <= clock + EARLY; k++) {
+			const c = chart[k];
+			if (!c.done && c.lane === lane && clock - c.t <= LATE) {
+				n = c;
+				break;
+			}
 		}
-		const perfect = !paused && Math.abs(dt) <= PERFECT;
+		if (!n) {
+			const early = chart.slice(next).some((c) => !c.done && c.lane === lane && c.t - clock < EARLY * 2.5);
+			return lose(lane, early ? "Trop tôt" : "Mauvais coup");
+		}
+		const perfect = Math.abs(clock - n.t) <= PERFECT;
+		n.done = "hit";
 		stats[perfect ? "perfect" : "good"]++;
 		judges.push({ lane, text: perfect ? "Parfait" : "Bien", age: 0 });
 		bursts.push({ lane, age: 0, perfect });
-		next++;
 		pulse = 1;
 		flash = 1;
-		if (paused) run();
+		gauge = Math.min(1, gauge + gain * (perfect ? 1 : GOOD));
+		advance();
 		progressChanged();
-		if (next === chart.length) win();
+	}
+
+	// The first stroke not played yet
+	function advance() {
+		while (next < chart.length && chart[next].done) next++;
+	}
+
+	// A missed stroke or a wrong key: the gauge drops, and at zero the sabar falls silent
+	function lose(lane, text) {
+		judges.push({ lane, text, age: 0, miss: true });
+		gauge = Math.max(0, gauge - COST);
+		hurt = 1;
+		drawProgress();
+		if (gauge <= 1e-6) fail("Le sabar s'est tu... Ndaté Yalla se rendort.");
+	}
+
+	function fail(text) {
+		state = "lost";
+		lostAt = time;
+		band.gain.gain.setTargetAtTime(0, engine.ctx.currentTime, 0.08);
+		document.body.classList.add("paused");
+		setMessage(`${text}<br>${startText("pour recommencer")}`);
 	}
 
 	function progressChanged() {
 		drawProgress();
-		const q = Math.floor((next / chart.length) * 4 + 1e-6);
+		const q = Math.floor(gauge * 4 + 1e-6);
 		if (q > quarter) {
 			quarter = q;
 			banner = { text: MILESTONES[q - 1], age: 0 };
@@ -256,9 +308,9 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 	}
 
 	function drawProgress() {
-		const p = chart.length ? next / chart.length : 0;
-		bar.style.width = `${p * 100}%`;
-		percent.textContent = `${Math.round(p * 100)} %`;
+		bar.style.width = `${gauge * 100}%`;
+		percent.textContent = `${Math.round(gauge * 100)} %`;
+		bar.closest(".progress").classList.toggle("hurt", hurt > 0);
 	}
 
 	function paintStatue() {
@@ -286,16 +338,33 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 			if (lane >= 0) press(lane);
 		}
 
+		// After a loss the lanes freeze where the last stroke was missed
 		if ((state === "play" || state === "won") && !paused) {
 			clock = startClock + (engine.ctx.currentTime - startCtx);
-			const n = chart[next];
-			if (n && clock > n.t + LATE) {
-				clock = n.t + LATE;
-				wait();
+		}
+		// Strokes that passed the line unplayed are missed: they keep falling and the gauge drops
+		if (state === "play") {
+			for (let k = next; k < chart.length && chart[k].t + LATE < clock; k++) {
+				if (chart[k].done) continue;
+				chart[k].done = "miss";
+				stats.misses++;
+				lose(chart[k].lane, "Raté");
+				if (state !== "play") break;
+			}
+			advance();
+			// The last stroke is behind her and the gauge never ran dry: the queen wakes up
+			if (state === "play" && next >= chart.length) {
+				gauge = 1;
+				progressChanged();
+				win();
 			}
 		}
-		// Only what is about to sound is scheduled, so a wait stops the band within a beat
-		if (!paused && state !== "ready") {
+		if (hurt > 0) {
+			hurt = Math.max(0, hurt - dt * 3);
+			if (hurt === 0) drawProgress();
+		}
+		// Only what is about to sound is scheduled, so losing stops the band within a beat
+		if (!paused && (state === "play" || state === "won")) {
 			while (evNext < backing.length && backing[evNext].t < clock + 0.12) {
 				const ev = backing[evNext++];
 				ev.play(band, engine.ctx.currentTime + Math.max(0, ev.t - clock));
@@ -303,7 +372,7 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		}
 
 		// The griot nods on every beat while the band plays
-		const nod = state === "play" && !paused ? Math.pow(1 - (((clock - START) / (BAR / 4)) % 1 + 1) % 1, 3) : 0;
+		const nod = state === "play" ? Math.pow(1 - (((clock - START) / (BAR / 4)) % 1 + 1) % 1, 3) : 0;
 		griot.style.transform = `translateY(${-nod * 4}px) rotate(${nod * -6}deg)`;
 		pulse = Math.max(0, pulse - dt * 5);
 		flash = Math.max(0, flash - dt * 4);
@@ -311,8 +380,7 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		banner.age += dt;
 
 		// The statue takes its colours back as the song moves on
-		const target = chart.length ? next / chart.length : 0;
-		paint += (target - paint) * Math.min(1, dt * 3);
+		paint += (gauge - paint) * Math.min(1, dt * 3);
 		paintStatue();
 
 		// The island dances: every hit makes the trees jump a little, each milestone a lot
@@ -412,12 +480,18 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		g.beginPath();
 		g.rect(0, top, W, H);
 		g.clip();
-		for (let k = next; k < chart.length; k++) {
+		// Missed strokes go on falling past the line, greyed, and fade into the drum
+		for (let k = Math.max(0, next - 8); k < chart.length; k++) {
 			const n = chart[k];
 			const y = hitY - (n.t - clock) * px;
 			if (y < top - 30 * d) break;
-			const waiting = k === next && paused;
-			note(buttonX(n.lane), y, n.lane, waiting ? 1.08 + Math.sin(time * 10) * 0.07 : 1, 1, waiting ? 1 : 0);
+			if (n.done === "hit") continue;
+			if (n.done === "miss") {
+				const fade = 1 - (y - hitY) / (H - hitY);
+				if (fade > 0) note(buttonX(n.lane), y, n.lane, 0.9, Math.min(0.85, fade), 0, true);
+				continue;
+			}
+			note(buttonX(n.lane), y, n.lane, 1, 1, 0);
 		}
 		g.restore();
 
@@ -469,10 +543,10 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 	}
 
 	// A round stroke token: cream face, ring in the colour of its key, toon outline
-	function note(x, y, lane, s, alpha, glow) {
+	function note(x, y, lane, s, alpha, glow, missed = false) {
 		const d = dpr;
 		const r = 21 * d * s;
-		const col = LANES[lane].color;
+		const col = missed ? "#7d6f63" : LANES[lane].color;
 		g.globalAlpha = alpha;
 		if (glow) {
 			g.shadowColor = col;
@@ -485,7 +559,7 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		g.shadowBlur = 0;
 		g.beginPath();
 		g.arc(x, y, r, 0, Math.PI * 2);
-		g.fillStyle = "#fff3d6";
+		g.fillStyle = missed ? "#b9ab98" : "#fff3d6";
 		g.fill();
 		g.lineWidth = 3.5 * d;
 		g.strokeStyle = col;
@@ -686,10 +760,13 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		paused = true;
 		if (band) band.gain.gain.setTargetAtTime(0, engine.ctx.currentTime, 0.06);
 		document.body.classList.remove("paused");
+		setMessage("");
 		evNext = backing.length;
 		stats.perfect = chart.length;
-		stats.good = stats.waits = 0;
+		stats.good = stats.misses = 0;
+		for (const n of chart) n.done = "hit";
 		next = chart.length;
+		gauge = 1;
 		progressChanged();
 		win();
 	}
@@ -703,7 +780,7 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		press,
 		skip,
 		// For tests from the console
-		peek: () => ({ state, clock, next, paused, total: chart.length, nextNote: chart[next], stats: { ...stats } }),
+		peek: () => ({ state, clock, next, gauge, total: chart.length, nextNote: chart[next], stats: { ...stats } }),
 		get active() {
 			return state !== "off";
 		},

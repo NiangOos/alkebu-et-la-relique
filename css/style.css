@@ -523,6 +523,9 @@ body.paused .music .griot { filter: grayscale(0.8) brightness(0.8); }
 	background: linear-gradient(90deg, #2f9e55, var(--gold), var(--red));
 	transition: width 0.25s;
 }
+/* A missed stroke or a wrong key: the gauge flashes red as it drops */
+.music .progress.hurt i { background: #e0402f; }
+.music .progress.hurt b { color: #ff8a73; }
 /* The three milestones between the quarters */
 .music .progress em { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(21, 17, 13, 0.7); }
 .music .progress em:nth-of-type(1) { left: 25%; }

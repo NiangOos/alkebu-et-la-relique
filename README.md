@@ -6,7 +6,7 @@ Alkebu, une fille d'aujourd'hui, est aspirée dans une relique : une carte du S�
 
 La démo contient deux royaumes :
 
-- **Le Waalo** (Saint-Louis) : le sabar de Ndaté Yalla Mbodj. Le griot joue une phrase, Alkebu la reprend sur D F J K, et la musique n'avance que si on tape juste.
+- **Le Waalo** (Saint-Louis) : le sabar de Ndaté Yalla Mbodj. Le griot joue une phrase, Alkebu la reprend sur D F J K. La jauge part de 10 % : chaque bon coup la remplit, une note ratée ou une mauvaise touche la fait baisser. Va au bout du morceau sans tomber à 0 % pour réveiller la reine, sinon il faut recommencer.
 - **Le Cayor** (Louga) : le chemin de Malaw. Un plateau au tour par tour pour ramener le cheval de Lat Dior jusqu'à lui, sans se faire voir des soldats ni écraser par le train.
 
 ## Lancer le jeu

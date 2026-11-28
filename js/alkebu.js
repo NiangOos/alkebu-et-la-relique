@@ -110,7 +110,8 @@ export function createAlkebu() {
 
 	// The sabar she plays in the challenges, held in front of her and tilted toward her
 	const drum = new THREE.Group();
-	drum.position.set(0, 0.6, 0.42);
+	// Its skin at her waist, a hand's length in front of her belly
+	drum.position.set(0, 0.72, 0.4);
 	drum.rotation.x = -0.35;
 	drum.visible = false;
 	group.add(drum);
@@ -134,6 +135,8 @@ export function createAlkebu() {
 	function setDrum(on) {
 		drumming = on;
 		drum.visible = on;
+		// The idle looks around and turns her body: at the drum it holds its first frame
+		if (on && rig.idle) rig.idle.time = 0;
 	}
 	// hand: 0 left, 1 right
 	function hit(hand) {
@@ -253,9 +256,56 @@ export function createAlkebu() {
 		}
 	}
 
+	// Turn the hips so her shoulders line up across her facing, square to the drum in front of her
+	const _l = new THREE.Vector3();
+	const _r = new THREE.Vector3();
+	const UP = new THREE.Vector3(0, 1, 0);
+	function squareUp() {
+		const hips = bone("Hips");
+		if (!hips || !bone("LeftArm") || !bone("RightArm")) return;
+		group.worldToLocal(bone("LeftArm").getWorldPosition(_l));
+		group.worldToLocal(bone("RightArm").getWorldPosition(_r));
+		const yaw = Math.atan2(_l.z - _r.z, _l.x - _r.x);
+		_q.setFromAxisAngle(UP, yaw);
+		hips.getWorldQuaternion(_wq).premultiply(_q);
+		hips.parent.getWorldQuaternion(_pq);
+		hips.quaternion.copy(_pq.invert().multiply(_wq));
+		hips.updateMatrixWorld(true);
+	}
+
 	// Targets in Alkebu's own space (she faces +z): hands on the skin of the drum
-	const HANDS = [new THREE.Vector3(0.09, 1.0, 0.3), new THREE.Vector3(-0.09, 1.0, 0.3)];
+	// The wrists sit just above the skin and a little back from its centre, so each palm lies flat on one half of it
+	const SKIN = new THREE.Vector3(0, 0.72 + 0.4 * Math.cos(0.35), 0.4 - 0.4 * Math.sin(0.35));
+	const HANDS = [new THREE.Vector3(0.1, SKIN.y + 0.035, SKIN.z - 0.08), new THREE.Vector3(-0.1, SKIN.y + 0.035, SKIN.z - 0.08)];
+	// Along the skin, away from her: the fingers point this way, a little apart. Under the palm: the skin.
+	const ALONG = new THREE.Vector3(0, Math.sin(0.35), Math.cos(0.35));
+	const DOWN = new THREE.Vector3(0, -Math.cos(0.35), Math.sin(0.35));
+	const SIDE = new THREE.Vector3(1, 0, 0);
 	const target = new THREE.Vector3();
+	const _f = new THREE.Vector3();
+	const _n = new THREE.Vector3();
+	const _want = new THREE.Vector3();
+	const _q2 = new THREE.Quaternion();
+
+	// Lay a hand flat on the skin: its bone runs toward the fingers (local y), the palm faces local `palm`
+	function layHand(hand, out, palm) {
+		hand.getWorldQuaternion(_wq);
+		// Fingers forward along the skin, spread out a little on each side
+		_want.copy(ALONG).addScaledVector(SIDE, out * 0.35).normalize().transformDirection(group.matrixWorld);
+		_f.set(0, 1, 0).applyQuaternion(_wq);
+		_q.setFromUnitVectors(_f, _want);
+		_wq.premultiply(_q);
+		// Then roll around the fingers so the palm faces the skin
+		_n.copy(palm).applyQuaternion(_wq).projectOnPlane(_want).normalize();
+		_f.copy(DOWN).transformDirection(group.matrixWorld).projectOnPlane(_want).normalize();
+		_q2.setFromUnitVectors(_n, _f);
+		_wq.premultiply(_q2);
+		hand.parent.getWorldQuaternion(_pq);
+		hand.quaternion.copy(_pq.invert().multiply(_wq));
+		hand.updateMatrixWorld(true);
+	}
+	// Measured on her skeleton at rest: the left palm faces the hand bone's +x, the right one its -x
+	const PALM = { Left: new THREE.Vector3(1, 0, 0), Right: new THREE.Vector3(-1, 0, 0) };
 	const knee = new THREE.Vector3();
 
 	function updateRig(dt, move) {
@@ -268,21 +318,28 @@ export function createAlkebu() {
 			// Faster steps when she runs, frozen mid-stride when standing without an idle clip
 			rig.walk.timeScale = rig.idle ? 0.9 + amount * 0.5 : amount > 0.02 ? 0.9 + amount * 0.5 : 0;
 		}
-		if (rig.idle) rig.idle.setEffectiveWeight(1 - w);
+		if (rig.idle) {
+			rig.idle.setEffectiveWeight(1 - w);
+			// At the drum she holds still: the idle stops on one frame so only her hands move
+			rig.idle.timeScale = drumming ? 0 : 1;
+		}
 		rig.mixer.update(dt);
 		rig.root.position.y = rig.baseY - (sitting ? 0.5 : 0);
 		if (!drumming && !sitting) return;
 		group.updateMatrixWorld(true);
 
 		if (drumming) {
+			squareUp();
 			["Left", "Right"].forEach((side, i) => {
 				// Each hand lifts a little and drops onto the skin on its stroke
 				const s = (strike[i] = Math.max(0, strike[i] - dt * 7));
-				const lift = 0.12 - s * 0.12 + Math.sin(time * 9 + i * 3) * 0.01;
+				// Resting on the skin, raised a little before each stroke comes down
+				const lift = 0.05 * (1 - s) * (1 - s) + Math.sin(time * 9 + i * 3) * 0.004;
 				const hand = HANDS[side === "Left" ? 0 : 1];
 				target.set(hand.x, hand.y + lift, hand.z);
 				group.localToWorld(target);
 				reach([bone(`${side}ForeArm`), bone(`${side}Arm`)], bone(`${side}Hand`), target);
+				if (bone(`${side}Hand`)) layHand(bone(`${side}Hand`), side === "Left" ? 1 : -1, PALM[side]);
 			});
 		}
 		if (sitting) {
@@ -325,5 +382,7 @@ export function createAlkebu() {
 		setDrum,
 		hit,
 		setSit,
+		// For tests from the console
+		rig,
 	};
 }
