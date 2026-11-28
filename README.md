@@ -21,6 +21,10 @@ Puis ouvrir http://localhost:8769.
 
 Le serveur écoute aussi sur le réseau local. Sur l'écran titre de l'ordinateur qui lance le serveur, un QR code donne l'adresse aux autres joueurs du même wifi. Quand un fichier change, chaque joueur voit un bandeau « Nouvelle version du jeu » pour recharger.
 
+## Mettre le jeu en ligne
+
+Pour l'héberger sur NVIDIA Brev (nginx dans Docker + lien public), voir [deploy/README.md](deploy/README.md).
+
 ## Options dans l'adresse
 
 | Option | Effet |
