@@ -13,10 +13,10 @@ const LANES = [
 	{ code: "KeyK", label: "K", name: "claqué", color: "#2f56c9", stroke: "claque", pitch: 1, hand: 0 },
 ];
 // Seconds around a key that still count as a hit
-const PERFECT = 0.06;
-const EARLY = 0.14;
+const PERFECT = 0.08;
+const EARLY = 0.18;
 // How long a stroke may pass the line and still count; after that it is missed and keeps falling
-const LATE = 0.1;
+const LATE = 0.15;
 // The gauge: where it starts, and what a missed stroke or a wrong key takes away
 const GAUGE_START = 0.1;
 const COST = 0.01;

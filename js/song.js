@@ -11,15 +11,14 @@ const at = (bar, pos) => START + (bar * 8 + pos) * EIGHTH;
 
 // One string per bar, one character per eighth: "." rest, "0" to "3" the lane to hit.
 // Bar 0 is the count-in, so the chart starts at bar 1.
+// About 30 seconds in all, and never two strokes closer than a beat apart: a first try can get through.
 const CHART = [
-	// Low and high open hand, on the beat
-	"0.1.0.1.", "0.1.0.1.", "0.1.0.1.", "0.1.00.1",
-	// The off-beats come in
-	"0.11.0.1", "0.11.02.", "0.11.0.1", "0.12.22.",
-	// The stick takes the lead
-	"20.12.0.", "20.12.01", "20.12.0.", "2.2.1.10",
+	// The low open hand alone, then the high one answers, on the beat
+	"0...0...", "0...1...", "0...1...", "0.1.0.1.",
+	// The stick comes in
+	"0.1.0.1.", "0.1.2...", "0.1.0.1.", "2...2...",
 	// Slaps on the accents, then the call to end
-	"3.0.31.0", "3.0.312.", "3.0.31.0", "3.3.3.3.",
+	"3...0.1.", "3...0.1.", "3.0.3.0.", "3...3...",
 	"3.......",
 ];
 
@@ -48,8 +47,8 @@ const PHRASES = [
 	[[0, N.A4, 2], [2, N.A4, 1], [3, N.C5, 1], [4, N.A4, 2], [6, N.G4, 2], [8, N.F4, 2], [10, N.G4, 1], [11, N.A4, 1], [12, N.D4, 4]],
 	[[0, N.D5, 2], [2, N.C5, 1], [3, N.A4, 1], [4, N.C5, 2], [6, N.A4, 2], [8, N.G4, 1], [9, N.A4, 1], [10, N.G4, 1], [11, N.F4, 1], [12, N.D4, 4]],
 ];
-const SINGS = { 1: 0, 3: 1, 9: 0, 11: 1, 13: 0, 15: 1 };
-export const LAST_BAR = 17;
+const SINGS = { 1: 0, 3: 1, 5: 0, 7: 1, 9: 0, 11: 1 };
+export const LAST_BAR = 13;
 
 // Every sound of the band, sorted by time: { t, play(engine, when) }
 export function buildBacking() {
@@ -62,7 +61,7 @@ export function buildBacking() {
 	for (let bar = 1; bar < LAST_BAR; bar++) {
 		const chord = CHORDS[(bar - 1) % 4];
 		for (let p = 0; p < 8; p++) add(at(bar, p), (e, w) => shaker(e, w, p % 2 === 0));
-		if (bar >= 13) for (let p = 0; p < 8; p++) add(at(bar, p + 0.5), (e, w) => shaker(e, w, false));
+		if (bar >= 9) for (let p = 0; p < 8; p++) add(at(bar, p + 0.5), (e, w) => shaker(e, w, false));
 		for (const p of [0, 3, 4]) add(at(bar, p), (e, w) => lambe(e, w, p === 0 ? 1 : 0.7));
 		add(at(bar, 0), (e, w) => bass(e, chord.root, w, 0.9));
 		add(at(bar, 4), (e, w) => bass(e, chord.root, w, 0.5));
