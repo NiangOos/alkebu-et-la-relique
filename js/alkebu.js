@@ -2,6 +2,8 @@
 // Until it has loaded, or if it cannot load, she is built from simple shapes in the colours of her outfit.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+// The model files are compressed (meshopt and quantized vertices): this decodes them
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { toon, noOutline } from "./toon.js";
 
 const MODEL = "assets/alkebu.glb";
@@ -187,6 +189,7 @@ export function createAlkebu({ onProgress = () => {} } = {}) {
 
 	async function loadModel() {
 		const loader = new GLTFLoader();
+		loader.setMeshoptDecoder(MeshoptDecoder);
 		// Both files at once; the idle clip is optional
 		const idleClip = loader.loadAsync(IDLE).catch(() => null);
 		try {

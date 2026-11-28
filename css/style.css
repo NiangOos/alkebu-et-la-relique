@@ -1010,3 +1010,248 @@ body[data-mode="play"] .map-btn, body[data-mode="map"] .map-btn { display: block
 	.dialog.has-face { padding-left: 100px; }
 	.dialog.has-face .speaker { left: 96px; }
 }
+
+/* ---------- Sous-verres: the paintings won, hung on a wall ---------- */
+:root {
+	--plaster: #f2d9a4;
+	--plaster-deep: #ddb877;
+	/* The painted border of a sous-verre: red diamonds on cream, a dot of blue at each corner */
+	--frieze: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Crect width='14' height='14' fill='%23f3e4c2'/%3E%3Cpath d='M7 2L12 7L7 12L2 7Z' fill='%23c8322a'/%3E%3Cpath d='M7 5L9 7L7 9L5 7Z' fill='%2315110d'/%3E%3Ccircle r='1.7' fill='%232f56c9'/%3E%3Ccircle cx='14' r='1.7' fill='%232f56c9'/%3E%3Ccircle cy='14' r='1.7' fill='%232f56c9'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%232f56c9'/%3E%3C/svg%3E");
+}
+
+.gallery-btn {
+	position: fixed;
+	top: 62px;
+	right: 20px;
+	display: none;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 10px 7px 12px;
+	border-radius: 999px;
+	border: 1.5px solid rgba(233, 183, 48, 0.5);
+	background: rgba(26, 16, 10, 0.6);
+	color: var(--cream);
+	font: 400 16px var(--display);
+	letter-spacing: 0.02em;
+	cursor: pointer;
+	z-index: 3;
+}
+.gallery-btn:hover { background: rgba(26, 16, 10, 0.8); border-color: var(--gold); }
+.gallery-btn:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+.gallery-btn b { color: var(--gold-hi); font-weight: 400; }
+.gallery-btn kbd { min-width: 22px; padding: 2px 6px; font-size: 11px; }
+/* A tiny frame with its wire */
+.gallery-btn .mini {
+	position: relative;
+	width: 20px;
+	height: 14px;
+	border: 2px solid var(--gold-hi);
+	border-radius: 2px;
+	background: linear-gradient(160deg, #f0a64a 0 45%, #2f56c9 45% 70%, #e9c47c 70%);
+}
+body[data-mode="play"] .gallery-btn, body[data-mode="map"] .gallery-btn { display: flex; }
+.loading:not(.off) ~ .gallery-btn { display: none; }
+.gallery-btn.fresh { border-color: var(--gold-hi); animation: gallery-call 1.6s ease-in-out infinite; }
+.gallery-btn.bump { animation: gallery-bump 0.5s ease-out, gallery-call 1.6s ease-in-out 0.5s infinite; }
+@keyframes gallery-call { 50% { box-shadow: 0 0 0 4px rgba(255, 216, 107, 0.35), 0 0 18px var(--gold); } }
+@keyframes gallery-bump { 40% { transform: scale(1.18); } }
+
+body.touchscreen .gallery-btn {
+	top: auto;
+	right: calc(28px + env(safe-area-inset-right));
+	bottom: calc(132px + env(safe-area-inset-bottom));
+	width: 62px;
+	height: 62px;
+	padding: 0;
+	flex-direction: column;
+	justify-content: center;
+	gap: 3px;
+	border-radius: 50%;
+	border: 3px solid var(--ink);
+	background: var(--cream);
+	color: var(--ink);
+	box-shadow: 0 4px 0 var(--ink);
+}
+body.touchscreen .gallery-btn span { display: none; }
+body.touchscreen .gallery-btn b { color: var(--ink); font-size: 15px; }
+body.touchscreen .gallery-btn .mini { border-color: var(--ink); }
+
+/* The flight of a painting just won into the button */
+.gallery-fly {
+	position: fixed;
+	left: 50%;
+	top: 45%;
+	z-index: 7;
+	border: 5px solid var(--ink);
+	border-radius: 4px;
+	box-shadow: 0 0 0 7px #f3e4c2, 0 0 0 10px var(--ink), 0 18px 40px rgba(0, 0, 0, 0.5);
+	pointer-events: none;
+}
+
+.gallery {
+	position: fixed;
+	inset: 0;
+	z-index: 8;
+	display: none;
+	color: var(--ink);
+	background:
+		radial-gradient(ellipse at 50% 18%, rgba(255, 246, 222, 0.85), transparent 60%),
+		linear-gradient(var(--plaster), var(--plaster-deep));
+}
+.gallery.on { display: block; animation: gallery-in 0.35s ease-out; }
+@keyframes gallery-in { from { opacity: 0; } }
+.gallery-scroll {
+	height: 100%;
+	overflow-y: auto;
+	padding: calc(28px + env(safe-area-inset-top)) 24px calc(40px + env(safe-area-inset-bottom));
+	user-select: text;
+	-webkit-user-select: text;
+}
+.gallery header {
+	position: relative;
+	max-width: 980px;
+	margin: 0 auto 8px;
+	padding-right: 52px;
+}
+.gallery h2 { font: 400 clamp(26px, 4vw, 40px) / 1.05 var(--display); letter-spacing: 0.01em; }
+.gallery header p { margin-top: 6px; font-weight: 600; font-size: 15px; color: #6a4a22; }
+.gallery-close {
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: 42px;
+	height: 42px;
+	border-radius: 50%;
+	border: 3px solid var(--ink);
+	background: var(--cream);
+	color: var(--ink);
+	font: 700 26px/1 var(--body);
+	box-shadow: 0 3px 0 var(--ink);
+	cursor: pointer;
+}
+.gallery-close:focus-visible, .gallery .glass:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
+
+.gallery-wall {
+	list-style: none;
+	padding: 0;
+	max-width: 980px;
+	margin: 0 auto;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 18px 44px;
+}
+.gallery-wall li {
+	width: min(420px, 100%);
+	text-align: center;
+	transform-origin: 50% 4px;
+}
+/* The nail and its wire */
+.gallery .wire { display: block; width: 46%; height: 40px; margin: 0 auto -2px; overflow: visible; }
+.gallery .wire path { fill: none; stroke: #3b2a1c; stroke-width: 2.4; vector-effect: non-scaling-stroke; }
+.gallery .wire circle { fill: #8c8478; stroke: #3b2a1c; stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+/* The sous-verre: a black rim, the painted border, the painting, and the shine of the glass on top */
+.gallery .glass {
+	position: relative;
+	display: block;
+	width: 100%;
+	padding: 5px;
+	border: 0;
+	border-radius: 4px;
+	background: var(--ink);
+	box-shadow: 0 14px 22px rgba(80, 45, 10, 0.35), 0 3px 0 rgba(0, 0, 0, 0.25);
+	font: inherit;
+	color: inherit;
+}
+.gallery button.glass { cursor: zoom-in; }
+.gallery .frieze { display: block; padding: 9px; background: var(--frieze); border-radius: 2px; }
+.gallery .frieze img, .gallery .blank {
+	display: block;
+	width: 100%;
+	aspect-ratio: 1344 / 576;
+	object-fit: cover;
+	outline: 2px solid var(--ink);
+}
+.gallery .glass::after {
+	content: "";
+	position: absolute;
+	inset: 5px;
+	border-radius: 2px;
+	pointer-events: none;
+	background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.28) 42%, transparent 50%, transparent 64%, rgba(255, 255, 255, 0.12) 70%, transparent 76%);
+}
+.gallery-wall li:not(.locked):hover { animation: gallery-swing 1.4s ease-in-out; }
+@keyframes gallery-swing { 25% { transform: rotate(1.6deg); } 60% { transform: rotate(-1deg); } 85% { transform: rotate(0.4deg); } }
+
+/* Blank frosted glass, waiting for its story */
+.gallery .locked .frieze { filter: grayscale(1) contrast(0.6) brightness(1.15); }
+.gallery .blank {
+	display: grid;
+	place-items: center;
+	background: linear-gradient(160deg, #fbfaf6, #ddd8ce);
+	color: #b6aea1;
+	font: 400 clamp(40px, 8vw, 72px) / 1 var(--display);
+}
+.gallery h3 { margin-top: 12px; font: 400 24px var(--display); letter-spacing: 0.01em; }
+.gallery-wall small { display: block; margin-top: 2px; font-weight: 700; font-size: 14px; color: #7a5526; }
+.gallery .locked h3 { color: #6f5a3e; }
+
+/* New since the last visit: a ribbon, and the painting comes up through the frost */
+.gallery .glass em {
+	position: absolute;
+	top: -10px;
+	right: -8px;
+	padding: 3px 10px;
+	border-radius: 999px;
+	border: 2px solid var(--ink);
+	background: var(--gold-hi);
+	color: var(--ink);
+	font: 400 14px var(--display);
+	font-style: normal;
+	transform: rotate(6deg);
+}
+.gallery .fresh .frieze img { animation: gallery-reveal 1.4s ease-out 0.3s backwards; }
+@keyframes gallery-reveal { from { filter: grayscale(1) blur(6px) brightness(1.6); opacity: 0.4; } }
+.gallery-more { max-width: 560px; margin: 34px auto 0; text-align: center; font-weight: 600; font-size: 14px; color: #6a4a22; }
+
+/* One painting up close, with what it shows */
+.gallery-zoom {
+	position: fixed;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	padding: 24px;
+	background: rgba(24, 14, 6, 0.86);
+	cursor: zoom-out;
+	animation: gallery-in 0.25s ease-out;
+}
+.gallery-zoom[hidden] { display: none; }
+.gallery-zoom figure { width: min(1100px, 100%); }
+.gallery-zoom .glass { padding: 7px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); }
+.gallery-zoom .frieze { padding: 12px; }
+.gallery-zoom .frieze img { max-height: 62vh; }
+.gallery-zoom figcaption {
+	max-width: 720px;
+	margin: 18px auto 0;
+	text-align: center;
+	color: var(--cream);
+	cursor: auto;
+	user-select: text;
+	-webkit-user-select: text;
+}
+.gallery-zoom h3 { margin: 0; color: var(--gold-hi); font-size: 28px; text-shadow: 0 3px 0 var(--ink); }
+.gallery-zoom p { margin-top: 8px; font-size: 16px; line-height: 1.5; }
+.gallery-zoom figcaption small { display: block; margin-top: 8px; font-weight: 700; color: var(--gold); }
+.gallery-zoom .gallery-close { top: calc(16px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); position: fixed; }
+
+@media (max-width: 760px) {
+	.gallery-scroll { padding-left: 16px; padding-right: 16px; }
+	.gallery-wall { gap: 14px; }
+	.gallery h3 { font-size: 21px; }
+	.gallery-zoom { padding: 16px; }
+	.gallery-zoom p { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.gallery-btn.fresh, .gallery-btn.bump, .gallery-wall li:not(.locked):hover, .gallery .fresh .frieze img, .gallery.on, .gallery-zoom { animation: none; }
+}

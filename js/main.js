@@ -16,6 +16,7 @@ import { createBackdrops } from "./backdrop.js";
 import { getEngine } from "./audio.js";
 import { speak, hush, prefetch } from "./speech.js";
 import { startSharing } from "./share.js";
+import { createGallery } from "./gallery.js";
 import { REGIONS, CHALLENGES, ORDER } from "./regions.js";
 
 const $ = (id) => document.getElementById(id);
@@ -132,6 +133,26 @@ for (const id of flags.get("unlock") === "all" ? REGIONS.map((r) => r.id) : [ORD
 const nextActive = () => ORDER.find((id) => !done.has(id) && world.regions.get(id).open) || null;
 world.setActive(nextActive());
 
+// The sous-verres: one painting per region woken, on a wall the player opens from play or the map
+let galleryFrom = "play";
+const gallery = createGallery({
+	order: ORDER,
+	regions: world.regions,
+	isDone: (id) => done.has(id),
+	sleeping: () => REGIONS.length - ORDER.length,
+	onOpen() {
+		galleryFrom = mode;
+		setHover(null);
+		showPrompt(null);
+		setMode("gallery");
+	},
+	onClose: () => setMode(galleryFrom),
+});
+gallery.button.addEventListener("click", (e) => {
+	e.stopPropagation();
+	input.press("KeyV");
+});
+
 const pips = $("pips");
 pips.innerHTML = REGIONS.map((r) => `<span class="pip" data-id="${r.id}" title="${r.name}"></span>`).join("");
 function drawPips() {
@@ -139,6 +160,7 @@ function drawPips() {
 		const r = world.regions.get(el.dataset.id);
 		el.className = "pip" + (r.open ? " open" : "") + (done.has(r.def.id) ? " done" : "") + (world.active === r ? " active" : "");
 	}
+	gallery.refresh();
 }
 drawPips();
 
@@ -416,8 +438,9 @@ function snapCamera() {
 
 const HINTS = {
 	// The look hint follows the mouse: Alt to get the cursor while it is locked, a click to lock it again
-	play: [["ZQSD", "marcher"], ["Maj", "courir"], null, ["M", "carte"]],
-	map: [["Survol", "découvrir"], ["Clic", "voyager"], ["Molette", "zoom"], ["Glisser", "déplacer"], ["M", "revenir"]],
+	play: [["ZQSD", "marcher"], ["Maj", "courir"], null, ["M", "carte"], ["V", "sous-verres"]],
+	map: [["Survol", "découvrir"], ["Clic", "voyager"], ["Molette", "zoom"], ["Glisser", "déplacer"], ["M", "revenir"], ["V", "sous-verres"]],
+	gallery: [["Clic", "agrandir"], ["Échap", "fermer"]],
 	dialog: [["Entrée", "continuer"]],
 	title: [],
 	intro: [],
@@ -744,7 +767,9 @@ const pirogue = createPirogueChallenge({
 		openDialog(r, STORY_DAKAR, () => {
 			completeActive(r);
 			toast("Le pays lébou est réveillé", `${stats.fish} poisson${stats.fish > 1 ? "s" : ""} sur ${stats.total}, ${stats.hits ? `${stats.hits} choc${stats.hits > 1 ? "s" : ""}` : "sans un choc"}`);
-			setTimeout(() => mode === "play" && toast("Fin de la démo", "10 royaumes dorment encore"), 3000);
+			setTimeout(() => mode === "play" && toast("Fin de la démo", `Les ${ORDER.length} sous-verres sont réveillés`), 3000);
+			// The finale: the wall of paintings won opens by itself, every frame lit
+			setTimeout(() => mode === "play" && gallery.open(), 6200);
 		});
 	},
 	onQuit() {
@@ -784,7 +809,9 @@ function startSabar(region) {
 // Debug only: finish the active region to see the next one come alive
 function completeActive(r = world.active) {
 	if (!r) return;
+	const fresh = !done.has(r.def.id);
 	done.add(r.def.id);
+	if (fresh) gallery.unlock(r.def.id);
 	const next = ORDER[ORDER.indexOf(r.def.id) + 1];
 	if (next) world.setOpen(next);
 	world.setActive(nextActive());
@@ -960,6 +987,7 @@ function frame(now) {
 	const inp = input.frame();
 
 	if (inp.pressed.has("KeyM") && (mode === "play" || mode === "map")) toggleMap();
+	if (inp.pressed.has("KeyV") && (mode === "play" || mode === "map" || mode === "gallery")) gallery.toggle();
 	if (flags.has("debug") && inp.pressed.has("KeyP")) completeActive();
 	if (inp.pressed.has("KeyN")) skipChallenge();
 
@@ -1019,6 +1047,8 @@ function frame(now) {
 	sun.target.position.copy(mode === "map" ? world.center : mode === "fly" ? flight.focus : player.pos);
 	sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 60);
 
+	// The wall of sous-verres covers the whole screen: no need to draw the relic behind it
+	if (mode === "gallery") return requestAnimationFrame(frame);
 	world.update(dt, time, camera);
 	effect.render(scene, camera);
 	// The island names only show on the map: placing them every frame elsewhere is wasted work
