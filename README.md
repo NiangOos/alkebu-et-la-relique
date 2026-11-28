@@ -21,7 +21,7 @@ Puis ouvrir http://localhost:8769.
 
 Sur l'écran titre d'un ordinateur, un QR code donne l'adresse du jeu en ligne (la constante `PUBLIC_URL` de `js/share.js`, le lien stable de Brev). Avec `#lan`, l'ordinateur qui lance `serve.py` montre à la place son adresse sur le wifi, pour tester à plusieurs le code en cours. Quand un fichier change, chaque joueur voit alors un bandeau « Nouvelle version du jeu » pour recharger.
 
-Entrée ou un clic sur l'écran titre lance le film d'intro (`assets/intro.mp4`, 26 s) : un griot raconte d'où vient Alkebu et comment la relique l'emporte. Sa dernière image est la vue de départ du jeu, donc le film se fond dans la partie. Échap, Entrée ou le bouton « Passer l'intro » le coupent. Les sous-titres sont dans `INTRO_LINES` de `js/main.js`, calés sur la voix.
+Entrée ou un clic sur l'écran titre lance le film d'intro (`assets/intro.mp4`, 26 s) : un grand-père raconte d'où vient Alkebu et comment la relique l'emporte. Sa dernière image est la vue de départ du jeu, donc le film se fond dans la partie. Quand elle a posé le pied, un court silence, puis il l'accueille en wolof (`assets/welcome-wolof.mp3`, sous-titré en français) pendant que les sons du jeu baissent. Échap, Entrée ou le bouton « Passer l'intro » le coupent. Les sous-titres sont dans `INTRO_LINES` de `js/main.js`, calés sur la voix.
 
 ## Mettre le jeu en ligne
 
@@ -71,6 +71,6 @@ Sur téléphone ou tablette (debout ou couché) :
 | `js/audio.js` | Les sons, tous générés en code (Web Audio) |
 | `js/share.js` | QR code pour rejoindre et alerte de nouvelle version |
 | `serve.py` | Serveur local sans cache, ouvert au réseau, qui répond aux demandes par morceaux (sans quoi un iPhone ne lit pas la vidéo) |
-| `assets/` | Portraits, décors, affiche et modèle 3D d'Alkebu (`alkebu.glb`, animation d'attente dans `alkebu-idle.glb`), film d'intro (`intro.mp4`) ; `assets/ref/` garde ses fiches |
+| `assets/` | Portraits, décors, affiche et modèle 3D d'Alkebu (`alkebu.glb`, animation d'attente dans `alkebu-idle.glb`), film d'intro (`intro.mp4`) et accueil en wolof (`welcome-wolof.mp3`) ; `assets/ref/` garde ses fiches |
 
-Les images et le modèle 3D de `assets/` ont été générés avec Higgsfield (modèle et squelette Meshy ; plans du film avec Seedance 2.5, voix du griot avec Seed Audio). Les faits historiques et les phrases de sabar restent à faire vérifier par un griot ou un historien.
+Les images et le modèle 3D de `assets/` ont été générés avec Higgsfield (modèle et squelette Meshy ; plans du film avec Seedance 2.5, voix du grand-père avec ElevenLabs). Les faits historiques et les phrases de sabar restent à faire vérifier par un griot ou un historien.

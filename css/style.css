@@ -384,8 +384,8 @@ body[data-mode="music"] .dev-skip, body[data-mode="strategy"] .dev-skip { displa
 .intro-skip:hover { background: var(--wood-2); }
 .intro-skip:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
 body.touchscreen .intro-skip kbd { display: none; }
-/* The griot's lines, in the game's own type, over the film */
-.intro-caption {
+/* The grandfather's lines, in the game's own type, over the film and on arrival */
+.voice-caption {
 	position: absolute;
 	left: 50%;
 	bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px));
@@ -400,7 +400,14 @@ body.touchscreen .intro-skip kbd { display: none; }
 	transition: opacity 0.35s;
 	pointer-events: none;
 }
-.intro-caption.on { opacity: 1; }
+.voice-caption.on { opacity: 1; }
+.greeting { position: fixed; z-index: 5; transition-duration: 0.8s; }
+.greeting small {
+	display: block;
+	margin-top: 6px;
+	font: 600 clamp(14px, 1.6vw, 18px) / 1.3 var(--body);
+	color: var(--gold-hi);
+}
 
 /* Title card on the key art */
 .title-screen {

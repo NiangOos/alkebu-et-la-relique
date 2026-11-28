@@ -716,20 +716,19 @@ function startGame() {
 	setTimeout(() => toast("Waalo", "Ndaté Yalla Mbodj"), 700);
 }
 
-// Slightly to her side, so the opening view (the last frame of the intro film) frames her and the statue clear of the palm
 // ---------- Intro film ----------
 // Played from the title card. Its last frame is the game's opening view, so the film melts into play.
 const introEl = $("intro");
 const introVideo = $("intro-video");
 const introCaption = $("intro-caption");
 let introOver = false;
-// The griot's narration, timed on the film (seconds)
+// The grandfather's narration, timed on the film (seconds)
 const INTRO_LINES = [
-	[0.3, 6.1, "Dakar, aujourd'hui. Alkebu court, rit, et ne sait pas encore d'où elle vient."],
-	[6.3, 11.4, "Chez sa grand-mère dort une relique : le Sénégal, en quatorze royaumes."],
-	[11.7, 14.5, "Il suffit d'un geste... et la relique l'emporte."],
-	[15.4, 20.4, "Là-bas, les royaumes d'antan dorment. Leurs héros sont devenus pierre."],
-	[20.5, 25.2, "Réveille-les, Alkebu. Un royaume après l'autre."],
+	[0.3, 5.6, "Dakar, aujourd'hui. Alkebu court, rit, et ne sait pas encore d'où elle vient."],
+	[5.9, 10.6, "Chez sa grand-mère dort une relique... le Sénégal, en quatorze royaumes."],
+	[10.8, 14.8, "Il suffit d'un geste... et la relique l'emporte."],
+	[15.4, 19.8, "Là-bas, les royaumes d'antan dorment. Leurs héros sont devenus pierre."],
+	[20.1, 23.5, "Réveille-les, Alkebu. Un royaume après l'autre."],
 ];
 introVideo.addEventListener("timeupdate", () => {
 	const t = introVideo.currentTime;
@@ -754,16 +753,34 @@ function endIntro() {
 	introOver = true;
 	introEl.classList.remove("on");
 	startGame();
+	// She has just landed: a short silence to take in the world, then her grandfather welcomes her in Wolof
+	setTimeout(welcome, 900);
 	setTimeout(() => {
 		introVideo.pause();
 		introVideo.removeAttribute("src");
 		introVideo.load();
 	}, 1000);
 }
+function welcome() {
+	const line = new Audio("assets/welcome-wolof.mp3");
+	const bus = getEngine().bus.gain;
+	const t = getEngine().ctx.currentTime;
+	// The game's own sounds step back while he speaks
+	bus.setTargetAtTime(0.35, t, 0.25);
+	const greeting = $("greeting");
+	greeting.classList.add("on");
+	const done = () => {
+		greeting.classList.remove("on");
+		bus.setTargetAtTime(0.85, getEngine().ctx.currentTime, 0.6);
+	};
+	line.addEventListener("ended", () => setTimeout(done, 1200));
+	line.play().catch(() => setTimeout(done, 4500));
+}
 introVideo.addEventListener("ended", endIntro);
 introVideo.addEventListener("error", endIntro);
 $("intro-skip").addEventListener("click", endIntro);
 
+// Slightly to her side, so the opening view (the last frame of the intro film) frames her and the statue clear of the palm
 placePlayer(world.regions.get(ORDER[0]), -0.3);
 setMode(showTitle ? "title" : flags.has("map") ? "map" : "play");
 if (showTitle) $("title-screen").classList.add("on");
