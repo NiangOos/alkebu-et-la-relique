@@ -2,8 +2,8 @@
 // and with serve.py every player is told when a new version of the game has been saved.
 const QR_LIB = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js";
 const POLL = 3000;
-// Where the game is deployed (deploy/README.md). A quick Cloudflare tunnel changes address on each restart: update it here.
-const PUBLIC_URL = "https://newspapers-junior-libs-chances.trycloudflare.com/";
+// Where the game is deployed (deploy/README.md): the stable Brev link, which survives restarts
+const PUBLIC_URL = "https://alkebulan-app-23my3p4my.gobrev.dev/";
 
 const isHost = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 

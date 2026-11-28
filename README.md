@@ -19,7 +19,7 @@ python3 serve.py
 
 Puis ouvrir http://localhost:8769.
 
-Sur l'écran titre d'un ordinateur, un QR code donne l'adresse du jeu en ligne (la constante `PUBLIC_URL` de `js/share.js`, à changer si le tunnel change d'adresse). Avec `#lan`, l'ordinateur qui lance `serve.py` montre à la place son adresse sur le wifi, pour tester à plusieurs le code en cours. Quand un fichier change, chaque joueur voit alors un bandeau « Nouvelle version du jeu » pour recharger.
+Sur l'écran titre d'un ordinateur, un QR code donne l'adresse du jeu en ligne (la constante `PUBLIC_URL` de `js/share.js`, le lien stable de Brev). Avec `#lan`, l'ordinateur qui lance `serve.py` montre à la place son adresse sur le wifi, pour tester à plusieurs le code en cours. Quand un fichier change, chaque joueur voit alors un bandeau « Nouvelle version du jeu » pour recharger.
 
 ## Mettre le jeu en ligne
 
