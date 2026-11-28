@@ -33,10 +33,10 @@ export const RIDDLES = [
 		explain: "Lambaye était la capitale du Baol. Podor est au bord du fleuve, dans le Fouta, et Joal sur la côte du Sine.",
 	},
 	{
-		question: "Le Baol, le Cayor et le Waalo faisaient partie d'un grand empire wolof, avant de s'en séparer au seizième siècle. Lequel ?",
+		question: "Jusqu'au milieu du seizième siècle, le teeñ n'était pas libre : il devait obéir au bourba, un roi plus puissant que lui. De quel empire le bourba était-il le chef ?",
 		choices: ["L'empire du Djolof", "L'empire du Ghana", "L'empire songhaï"],
 		answer: 0,
-		explain: "Ces royaumes dépendaient de l'empire du Djolof. Ils ont pris leur indépendance vers le milieu du seizième siècle.",
+		explain: "Le bourba régnait sur l'empire du Djolof. Le Baol, le Cayor et le Waalo en dépendaient, puis ils ont pris leur indépendance vers le milieu du seizième siècle.",
 	},
 	{
 		question: "Parfois, un même roi régnait à la fois sur le Cayor et sur le Baol. Quel titre portait-il ?",
@@ -51,10 +51,10 @@ export const RIDDLES = [
 		explain: "Cheikh Ahmadou Bamba a vécu en résidence surveillée à Diourbel de 1912 à 1927. Diourbel est aujourd'hui la capitale de la région.",
 	},
 	{
-		question: "Chaque année, le Grand Magal de Touba rappelle un jour important de la vie de Cheikh Ahmadou Bamba. Lequel ?",
-		choices: ["Son départ en exil", "Sa naissance", "Son mariage"],
+		question: "Au Baol, les Wolofs ont toujours vécu aux côtés d'un autre grand peuple, dont la langue est aussi celle du Sine. Lequel ?",
+		choices: ["Les Sérères", "Les Diolas", "Les Bassaris"],
 		answer: 0,
-		explain: "Le Grand Magal rappelle le jour de 1895 où les colons l'ont envoyé en exil au Gabon. Ses disciples célèbrent sa patience face à l'épreuve.",
+		explain: "Les Sérères vivent au Baol depuis des siècles, à côté des Wolofs. On parle aussi leur langue dans le Sine. Les Diolas vivent surtout en Casamance, et les Bassaris près de Kédougou.",
 	},
 	{
 		question: "Au début du vingtième siècle, comment les arachides du Baol partaient-elles jusqu'au port de Dakar ?",
