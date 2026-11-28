@@ -1,7 +1,13 @@
-// Alkebu, built from simple shapes until the rigged model arrives.
-// Colours come from the reference outfit: yellow tunic, gold, red neck, blue fringe.
+// Alkebu: the rigged model made from her character sheet, drawn with the game's toon shading.
+// Until it has loaded, or if it cannot load, she is built from simple shapes in the colours of her outfit.
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { toon, noOutline } from "./toon.js";
+
+const MODEL = "assets/alkebu.glb";
+const IDLE = "assets/alkebu-idle.glb";
+// Height of the model from the soles to the top of the braids, in world units
+const HEIGHT = 2.05;
 
 const COLORS = {
 	skin: "#5a3624",
@@ -167,5 +173,157 @@ export function createAlkebu() {
 		cape.rotation.x = 0.12 + amount * 0.45 + Math.sin(phase * 2) * 0.05 * amount + Math.sin(time * 1.8) * 0.03;
 	}
 
-	return { group, update, setDrum, hit, setSit };
+	// ---------- The rigged model ----------
+
+	const rig = { root: null, mixer: null, walk: null, idle: null, bones: {}, rest: new Map() };
+	loadModel();
+
+	async function loadModel() {
+		const loader = new GLTFLoader();
+		try {
+			const gltf = await loader.loadAsync(MODEL);
+			const model = gltf.scene;
+			model.traverse((o) => {
+				if (!o.isMesh) return;
+				// Keep her painted texture, swap the lighting for the same three flat steps as the rest of the world
+				const old = o.material;
+				o.material = toon("#ffffff", { map: old.map || null });
+				if (o.material.map) o.material.map.colorSpace = THREE.SRGBColorSpace;
+				old.dispose();
+				o.castShadow = true;
+				o.frustumCulled = false;
+			});
+			// Stand her on the ground at the right height, facing +z like the rest of the game
+			// Precise: the box must follow the skinned vertices, not the armature's raw scale
+			model.updateMatrixWorld(true);
+			const box = new THREE.Box3().setFromObject(model, true);
+			const scale = HEIGHT / (box.max.y - box.min.y);
+			model.scale.setScalar(scale);
+			model.position.y = -box.min.y * scale;
+			model.traverse((o) => {
+				if (!o.isBone) return;
+				rig.bones[o.name] = o;
+				rig.rest.set(o, o.quaternion.clone());
+			});
+			rig.mixer = new THREE.AnimationMixer(model);
+			if (gltf.animations[0]) {
+				rig.walk = rig.mixer.clipAction(gltf.animations[0]);
+				rig.walk.play();
+			}
+			try {
+				const idle = await loader.loadAsync(IDLE);
+				if (idle.animations[0]) {
+					rig.idle = rig.mixer.clipAction(idle.animations[0]);
+					rig.idle.play();
+				}
+			} catch {
+				// No idle clip: she stands in the first frame of the walk
+			}
+			group.add(model);
+			rig.root = model;
+			body.visible = false;
+		} catch (e) {
+			console.warn("Alkebu model not loaded, keeping the simple one", e);
+		}
+	}
+
+	const bone = (name) => rig.bones[name] || null;
+
+	// Reaching: turn each bone of a chain in turn so its tip comes to the target (cyclic coordinate descent)
+	const _bp = new THREE.Vector3();
+	const _tp = new THREE.Vector3();
+	const _to = new THREE.Vector3();
+	const _q = new THREE.Quaternion();
+	const _wq = new THREE.Quaternion();
+	const _pq = new THREE.Quaternion();
+	function reach(chain, tip, target) {
+		if (!tip || chain.some((b) => !b)) return;
+		for (let it = 0; it < 6; it++) {
+			for (const b of chain) {
+				b.getWorldPosition(_bp);
+				tip.getWorldPosition(_tp);
+				_tp.sub(_bp).normalize();
+				_to.copy(target).sub(_bp).normalize();
+				_q.setFromUnitVectors(_tp, _to);
+				b.getWorldQuaternion(_wq).premultiply(_q);
+				b.parent.getWorldQuaternion(_pq);
+				b.quaternion.copy(_pq.invert().multiply(_wq));
+				b.updateMatrixWorld(true);
+			}
+		}
+	}
+
+	// Targets in Alkebu's own space (she faces +z): hands on the skin of the drum
+	const HANDS = [new THREE.Vector3(0.09, 1.0, 0.3), new THREE.Vector3(-0.09, 1.0, 0.3)];
+	const target = new THREE.Vector3();
+	const knee = new THREE.Vector3();
+
+	function updateRig(dt, move) {
+		time += dt;
+		// Drumming and sitting stand still: only the idle plays under the pose
+		const amount = drumming || sitting ? 0 : Math.min(move, 1.6);
+		const w = Math.min(1, amount * 1.5);
+		if (rig.walk) {
+			rig.walk.setEffectiveWeight(rig.idle ? w : 1);
+			// Faster steps when she runs, frozen mid-stride when standing without an idle clip
+			rig.walk.timeScale = rig.idle ? 0.9 + amount * 0.5 : amount > 0.02 ? 0.9 + amount * 0.5 : 0;
+		}
+		if (rig.idle) rig.idle.setEffectiveWeight(1 - w);
+		rig.mixer.update(dt);
+		rig.root.position.y = rig.baseY - (sitting ? 0.5 : 0);
+		if (!drumming && !sitting) return;
+		group.updateMatrixWorld(true);
+
+		if (drumming) {
+			["Left", "Right"].forEach((side, i) => {
+				// Each hand lifts a little and drops onto the skin on its stroke
+				const s = (strike[i] = Math.max(0, strike[i] - dt * 7));
+				const lift = 0.12 - s * 0.12 + Math.sin(time * 9 + i * 3) * 0.01;
+				const hand = HANDS[side === "Left" ? 0 : 1];
+				target.set(hand.x, hand.y + lift, hand.z);
+				group.localToWorld(target);
+				reach([bone(`${side}ForeArm`), bone(`${side}Arm`)], bone(`${side}Hand`), target);
+			});
+		}
+		if (sitting) {
+			for (const side of ["Left", "Right"]) {
+				const up = bone(`${side}UpLeg`);
+				const leg = bone(`${side}Leg`);
+				if (!up || !leg) continue;
+				// Thigh level and forward, shin straight down
+				up.getWorldPosition(knee);
+				group.worldToLocal(knee);
+				knee.z += 0.45;
+				group.localToWorld(knee);
+				reach([up], leg, knee);
+				leg.getWorldPosition(target);
+				group.worldToLocal(target);
+				target.y -= 0.45;
+				group.localToWorld(target);
+				reach([leg], bone(`${side}Foot`), target);
+				// Hands resting on the knees
+				leg.getWorldPosition(target);
+				group.worldToLocal(target);
+				target.y += 0.06;
+				target.z -= 0.08;
+				group.localToWorld(target);
+				reach([bone(`${side}ForeArm`), bone(`${side}Arm`)], bone(`${side}Hand`), target);
+			}
+		}
+	}
+
+	return {
+		group,
+		update(dt, move) {
+			if (rig.root) {
+				if (rig.baseY === undefined) rig.baseY = rig.root.position.y;
+				updateRig(dt, move);
+			} else {
+				update(dt, move);
+			}
+		},
+		setDrum,
+		hit,
+		setSit,
+	};
 }

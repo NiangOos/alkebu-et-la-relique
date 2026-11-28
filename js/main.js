@@ -588,4 +588,4 @@ requestAnimationFrame((now) => {
 });
 
 // Handy from the console while building
-window.alkebu = { world, player, orbit, camera, completeActive, challenge, strategy, backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
+window.alkebu = { world, player, orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), completeActive, challenge, strategy, backdrops, travel: (id) => travel(world.regions.get(id)), setMode };

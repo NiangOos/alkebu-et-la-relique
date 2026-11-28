@@ -60,7 +60,7 @@ Sur téléphone ou tablette (debout ou couché) :
 | `js/main.js` | Boucle du jeu, modes, caméra, dialogues, enchaînement des régions |
 | `js/world.js` | Les 14 îles, le ciel, le décor, les statues |
 | `js/regions.js` | Contours et données des régions |
-| `js/alkebu.js` | Le personnage provisoire |
+| `js/alkebu.js` | Alkebu en 3D : chargement du modèle, attente, marche, mains sur le sabar, assise dans le car (formes simples en secours) |
 | `js/music.js`, `js/song.js` | Le défi du sabar et sa partition |
 | `js/strategy.js`, `js/board-logic.js`, `js/figures.js` | Le plateau de Louga, ses règles et ses pièces |
 | `js/car.js`, `js/flight.js` | Le car rapide et les vols entre régions |
@@ -68,6 +68,6 @@ Sur téléphone ou tablette (debout ou couché) :
 | `js/audio.js` | Les sons, tous générés en code (Web Audio) |
 | `js/share.js` | QR code pour rejoindre et alerte de nouvelle version |
 | `serve.py` | Serveur local sans cache, ouvert au réseau |
-| `assets/` | Portraits, décors et affiche ; `assets/ref/` garde les fiches d'Alkebu |
+| `assets/` | Portraits, décors, affiche et modèle 3D d'Alkebu (`alkebu.glb`, animation d'attente dans `alkebu-idle.glb`) ; `assets/ref/` garde ses fiches |
 
-Les images de `assets/` ont été générées avec Higgsfield. Les faits historiques et les phrases de sabar restent à faire vérifier par un griot ou un historien.
+Les images et le modèle 3D de `assets/` ont été générés avec Higgsfield (modèle et squelette Meshy). Les faits historiques et les phrases de sabar restent à faire vérifier par un griot ou un historien.
