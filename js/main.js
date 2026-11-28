@@ -153,11 +153,11 @@ function arrival(region) {
 	return best || { x: region.center.x, z: region.center.z, facing: Math.PI };
 }
 
-function placePlayer(region) {
+function placePlayer(region, turn = 0) {
 	const a = arrival(region);
 	player.pos.set(a.x, 0, a.z);
 	player.facing = a.facing;
-	orbit.yaw = a.facing + Math.PI;
+	orbit.yaw = a.facing + Math.PI + turn;
 	player.region = region;
 	alkebu.group.position.copy(player.pos);
 	alkebu.group.rotation.y = player.facing;
@@ -292,6 +292,7 @@ const HINTS = {
 	map: [["Survol", "découvrir"], ["Clic", "voyager"], ["Molette", "zoom"], ["Glisser", "déplacer"], ["M", "revenir"]],
 	dialog: [["Entrée", "continuer"]],
 	title: [],
+	intro: [],
 	music: [["D F J K", "frapper"], ["Clic", "frapper aussi"], ["Échap", "quitter"]],
 	fly: [],
 	strategy: [["ZQSD", "avancer"], ["Clic", "case voisine"], ["Espace", "attendre"], ["R", "recommencer"], ["Échap", "quitter"]],
@@ -646,7 +647,10 @@ function frame(now) {
 	else if (mode === "music") challenge.update(dt, inp);
 	else if (mode === "strategy") strategy.update(dt, inp);
 	else if (mode === "title") {
-		if (inp.pressed.has("Enter") || inp.pressed.has("Space") || inp.click) startGame();
+		if (inp.pressed.has("Enter") || inp.pressed.has("Space") || inp.click) playIntro();
+	}
+	else if (mode === "intro") {
+		if (inp.pressed.has("Escape") || inp.pressed.has("Enter") || inp.pressed.has("Space")) endIntro();
 	}
 	else if (mode === "dialog") {
 		player.move += (0 - player.move) * Math.min(1, dt * 10);
@@ -712,7 +716,55 @@ function startGame() {
 	setTimeout(() => toast("Waalo", "Ndaté Yalla Mbodj"), 700);
 }
 
-placePlayer(world.regions.get(ORDER[0]));
+// Slightly to her side, so the opening view (the last frame of the intro film) frames her and the statue clear of the palm
+// ---------- Intro film ----------
+// Played from the title card. Its last frame is the game's opening view, so the film melts into play.
+const introEl = $("intro");
+const introVideo = $("intro-video");
+const introCaption = $("intro-caption");
+let introOver = false;
+// The griot's narration, timed on the film (seconds)
+const INTRO_LINES = [
+	[0.3, 6.1, "Dakar, aujourd'hui. Alkebu court, rit, et ne sait pas encore d'où elle vient."],
+	[6.3, 11.4, "Chez sa grand-mère dort une relique : le Sénégal, en quatorze royaumes."],
+	[11.7, 14.5, "Il suffit d'un geste... et la relique l'emporte."],
+	[15.4, 20.4, "Là-bas, les royaumes d'antan dorment. Leurs héros sont devenus pierre."],
+	[20.5, 25.2, "Réveille-les, Alkebu. Un royaume après l'autre."],
+];
+introVideo.addEventListener("timeupdate", () => {
+	const t = introVideo.currentTime;
+	const line = INTRO_LINES.find(([a, b]) => t >= a && t < b);
+	if (line && introCaption.textContent !== line[2]) introCaption.textContent = line[2];
+	introCaption.classList.toggle("on", !!line);
+});
+function playIntro() {
+	getEngine();
+	setMode("intro");
+	$("title-screen").classList.remove("on");
+	introEl.classList.add("on");
+	introVideo.src = "assets/intro.mp4";
+	introVideo.play().catch(() => {
+		// A browser that refuses sound outside a tap still plays the film silently
+		introVideo.muted = true;
+		introVideo.play().catch(endIntro);
+	});
+}
+function endIntro() {
+	if (introOver) return;
+	introOver = true;
+	introEl.classList.remove("on");
+	startGame();
+	setTimeout(() => {
+		introVideo.pause();
+		introVideo.removeAttribute("src");
+		introVideo.load();
+	}, 1000);
+}
+introVideo.addEventListener("ended", endIntro);
+introVideo.addEventListener("error", endIntro);
+$("intro-skip").addEventListener("click", endIntro);
+
+placePlayer(world.regions.get(ORDER[0]), -0.3);
 setMode(showTitle ? "title" : flags.has("map") ? "map" : "play");
 if (showTitle) $("title-screen").classList.add("on");
 startSharing($("title-screen"));

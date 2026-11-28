@@ -6,6 +6,7 @@ import functools
 import http.server
 import json
 import os
+import re
 import socket
 import sys
 
@@ -53,7 +54,43 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 			self.end_headers()
 			self.wfile.write(body)
 			return
+		if self.send_range():
+			return
 		super().do_GET()
+
+	def send_range(self):
+		# iPhones only play a video when the server answers byte ranges, which SimpleHTTPRequestHandler does not
+		match = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
+		path = self.translate_path(self.path)
+		if not match or not os.path.isfile(path):
+			return False
+		size = os.path.getsize(path)
+		start, end = match.groups()
+		if start:
+			start, end = int(start), min(int(end) if end else size - 1, size - 1)
+		else:
+			start, end = max(size - int(end or 0), 0), size - 1
+		if start > end:
+			self.send_response(416)
+			self.send_header("Content-Range", f"bytes */{size}")
+			self.end_headers()
+			return True
+		self.send_response(206)
+		self.send_header("Content-Type", self.guess_type(path))
+		self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+		self.send_header("Content-Length", str(end - start + 1))
+		self.send_header("Accept-Ranges", "bytes")
+		self.end_headers()
+		with open(path, "rb") as f:
+			f.seek(start)
+			left = end - start + 1
+			while left > 0:
+				chunk = f.read(min(left, 1 << 16))
+				if not chunk:
+					break
+				self.wfile.write(chunk)
+				left -= len(chunk)
+		return True
 
 	# Polling every few seconds would flood the terminal
 	def log_message(self, fmt, *args):
@@ -63,5 +100,5 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8769
 handler = functools.partial(Handler, directory=ROOT)
-print(f"Alkebu: http://localhost:{port}  |  network: http://{lan_ip()}:{port}/#dev", flush=True)
+print(f"Alkebu: http://localhost:{port}  |  network: http://{lan_ip()}:{port}/", flush=True)
 http.server.ThreadingHTTPServer(("", port), handler).serve_forever()
