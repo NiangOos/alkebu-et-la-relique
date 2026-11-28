@@ -317,7 +317,7 @@ function startSabar(region) {
 	// The light column would wash out the statue's colours
 	world.setActive(null);
 	challenge.start(region, player);
-	backdrops.raise(region.def.id, player.pos);
+	backdrops.raise(region.def.id, challenge.viewPoint());
 	alkebu.group.position.copy(player.pos);
 	alkebu.group.rotation.y = player.facing;
 }

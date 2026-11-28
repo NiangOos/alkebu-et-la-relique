@@ -492,6 +492,21 @@ body[data-mode="title"] .hud-top, body[data-mode="title"] .hint { opacity: 0; }
 .music.on { opacity: 1; transform: none; pointer-events: auto; }
 .music header { padding: 14px 16px 10px; border-bottom: 1.5px solid rgba(233, 183, 48, 0.35); }
 .music h2 { font-family: var(--display); font-weight: 400; font-size: 22px; color: var(--gold-hi); }
+.music .title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* The griot leads: he nods on the beat and dozes off while the music waits */
+.music .griot {
+	width: 44px;
+	height: 44px;
+	margin: -6px 0 -10px;
+	border-radius: 50%;
+	object-fit: cover;
+	object-position: 50% 15%;
+	border: 2.5px solid var(--gold);
+	box-shadow: 0 3px 0 var(--ink);
+	background: var(--wood-2);
+	transition: filter 0.3s;
+}
+body.paused .music .griot { filter: grayscale(0.8) brightness(0.8); }
 .music .progress { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .music .progress span {
 	position: relative;

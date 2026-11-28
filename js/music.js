@@ -1,4 +1,4 @@
-// The music challenge: keys scroll down four lanes, and the band only plays while Alkebu keeps hitting.
+// The music challenge: strokes fall onto the four buttons of Alkebu's drum, and the band only plays while she keeps hitting.
 // A missed key does not fail: the music waits on it, and starts again with the next hit.
 import * as THREE from "three";
 import { getEngine, subEngine, sabar } from "./audio.js";
@@ -17,10 +17,25 @@ const EARLY = 0.14;
 // How long a key may pass the line before the music waits for it
 const LATE = 0.1;
 // Pixels per second, before the screen scale
-const SPEED = 360;
+const SPEED = 300;
 const BAND_VOLUME = 0.6;
 const MILESTONES = ["La pierre se réchauffe", "Le Waalo se souvient", "Elle ouvre les yeux", "Ndaté Yalla est réveillée"];
 const GOLD = new THREE.Color("#ffc94d");
+// Stage trick: Alkebu and the statue face each other on a line turned this far (radians) from the camera axis,
+// so both open up to the player and her hands on the drum show
+const OPEN = 0.65;
+// How much each of them turns from the other toward the camera (radians)
+const CHEAT = 0.3;
+// Camera offset from the statue, along the axis Alkebu came from and to its side
+const CAM_BACK = 6.6;
+const CAM_SIDE = 3.4;
+
+// A yaw turned by CHEAT toward the camera, seen from `from`
+function cheat(yaw, from, cam) {
+	const toCam = Math.atan2(cam.x - from.x, cam.z - from.z);
+	const diff = Math.atan2(Math.sin(toCam - yaw), Math.cos(toCam - yaw));
+	return yaw + Math.sign(diff) * Math.min(Math.abs(diff), CHEAT);
+}
 
 export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 	const root = document.getElementById("music");
@@ -29,6 +44,7 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 	const bar = root.querySelector(".progress i");
 	const percent = root.querySelector(".progress b");
 	const msg = root.querySelector(".msg");
+	const griot = root.querySelector(".griot");
 
 	let state = "off";
 	let chart = [];
@@ -54,7 +70,8 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 	const bursts = [];
 	const judges = [];
 	const stats = { perfect: 0, good: 0, waits: 0 };
-	const stand = { pos: new THREE.Vector3(), dir: new THREE.Vector3() };
+	// view: the camera axis, from the statue toward where Alkebu came from. dir: from the statue to Alkebu.
+	const stand = { pos: new THREE.Vector3(), dir: new THREE.Vector3(), view: new THREE.Vector3(), side: new THREE.Vector3() };
 
 	// ---------- 3D effects around the statue ----------
 
@@ -89,13 +106,20 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		dpr = Math.min(devicePixelRatio, 2);
 		canvas.width = Math.round(canvas.clientWidth * dpr);
 		canvas.height = Math.round(canvas.clientHeight * dpr);
+		// The start message sits over the lanes
+		msg.style.top = `${canvas.offsetTop + canvas.clientHeight * 0.26}px`;
 	}
 	addEventListener("resize", () => state !== "off" && resize());
 
 	canvas.addEventListener("pointerdown", (e) => {
 		if (state === "off") return;
+		// The nearest drum button, wherever the click lands
 		const r = canvas.getBoundingClientRect();
-		press(Math.min(3, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * 4))));
+		const x = (e.clientX - r.left) * dpr;
+		const { buttonX } = layout();
+		let lane = 0;
+		for (let i = 1; i < 4; i++) if (Math.abs(buttonX(i) - x) < Math.abs(buttonX(lane) - x)) lane = i;
+		press(lane);
 	});
 
 	// ---------- Flow ----------
@@ -115,14 +139,18 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		bursts.length = judges.length = 0;
 		state = "ready";
 
-		// Alkebu faces the statue from a few steps away, the statue turns to her
-		stand.dir.copy(player.pos).sub(r.spot).setY(0);
-		if (stand.dir.lengthSq() < 0.01) stand.dir.set(0, 0, 1);
-		stand.dir.normalize();
+		// Alkebu and the statue face each other a few steps apart, both turned a little toward the camera
+		stand.view.copy(player.pos).sub(r.spot).setY(0);
+		if (stand.view.lengthSq() < 0.01) stand.view.set(0, 0, 1);
+		stand.view.normalize();
+		stand.side.set(stand.view.z, 0, -stand.view.x);
+		stand.dir.copy(stand.view).multiplyScalar(Math.cos(OPEN)).addScaledVector(stand.side, -Math.sin(OPEN));
 		stand.pos.copy(r.spot).addScaledVector(stand.dir, 2.9);
 		player.pos.copy(stand.pos);
-		player.facing = Math.atan2(-stand.dir.x, -stand.dir.z);
-		r.statue.rotation.y = Math.atan2(stand.dir.x, stand.dir.z);
+		// Each one also cheats a little toward the camera, like actors facing each other on a stage
+		const cam = r.spot.clone().addScaledVector(stand.view, CAM_BACK).addScaledVector(stand.side, CAM_SIDE);
+		player.facing = cheat(Math.atan2(-stand.dir.x, -stand.dir.z), stand.pos, cam);
+		r.statue.rotation.y = cheat(Math.atan2(stand.dir.x, stand.dir.z), r.spot, cam);
 		alkebu.setDrum(true);
 
 		sparks.position.copy(r.spot);
@@ -272,6 +300,9 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 			}
 		}
 
+		// The griot nods on every beat while the band plays
+		const nod = state === "play" && !paused ? Math.pow(1 - (((clock - START) / (BAR / 4)) % 1 + 1) % 1, 3) : 0;
+		griot.style.transform = `translateY(${-nod * 4}px) rotate(${nod * -6}deg)`;
 		pulse = Math.max(0, pulse - dt * 5);
 		flash = Math.max(0, flash - dt * 4);
 		for (let i = 0; i < 4; i++) laneFlash[i] = Math.max(0, laneFlash[i] - dt * 5);
@@ -317,92 +348,75 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		}
 	}
 
-	// ---------- Drawing the lanes ----------
+	// ---------- Drawing the panel ----------
+	// Four lanes fall straight onto the skin of Alkebu's drum, one button per stroke.
 
-	function draw() {
+	function layout() {
 		const W = canvas.width;
 		const H = canvas.height;
 		const d = dpr;
-		const lw = W / 4;
-		const hitY = H - 96 * d;
+		const rx = W / 2 - 10 * d;
+		// Four buttons side by side inside the skin
+		const br = Math.min((rx * 1.7) / 8 - 4 * d, 42 * d);
+		const ry = br + 42 * d;
+		const skinY = H - ry - 50 * d;
+		const laneW = 2 * br + 10 * d;
+		const buttonX = (i) => W / 2 + (i - 1.5) * laneW;
+		return { W, H, d, br, rx, ry, skinY, hitY: skinY, laneW, buttonX, top: 10 * d };
+	}
+
+	function draw() {
+		const L = layout();
+		const { W, H, d, br, hitY, laneW, buttonX, top } = L;
+		const px = SPEED * d;
 		g.clearRect(0, 0, W, H);
-
-		for (let i = 0; i < 4; i++) {
-			const x = i * lw;
-			if (laneFlash[i] > 0) {
-				const grad = g.createLinearGradient(0, hitY, 0, hitY - H * 0.6);
-				grad.addColorStop(0, hexA(LANES[i].color, 0.5 * laneFlash[i]));
-				grad.addColorStop(1, hexA(LANES[i].color, 0));
-				g.fillStyle = grad;
-				g.fillRect(x, 0, lw, hitY);
-			}
-			if (i) {
-				g.fillStyle = "rgba(233,183,48,0.18)";
-				g.fillRect(x - d, 0, 2 * d, H);
-			}
-		}
-
-		g.fillStyle = paused ? "rgba(255,216,107,0.95)" : "rgba(233,183,48,0.85)";
-		g.fillRect(0, hitY - 2 * d, W, 4 * d);
-
-		// Targets on the line, with the key to press
-		const tr = Math.min(lw * 0.34, 34 * d);
 		g.textAlign = "center";
 		g.textBaseline = "middle";
-		LANES.forEach((L, i) => {
-			const cx = lw * (i + 0.5);
-			g.beginPath();
-			g.arc(cx, hitY, tr * (1 + laneFlash[i] * 0.12), 0, Math.PI * 2);
-			g.fillStyle = "rgba(21,17,13,0.55)";
+
+		// Lanes, lit in their colour on each hit
+		LANES.forEach((ln, i) => {
+			const x = buttonX(i) - laneW / 2 + 4 * d;
+			const w = laneW - 8 * d;
+			g.fillStyle = "rgba(21,17,13,0.42)";
+			rounded(x, top, w, hitY - top, 16 * d);
 			g.fill();
-			g.lineWidth = 4 * d;
-			g.strokeStyle = L.color;
-			g.stroke();
-			g.fillStyle = "#fff3d6";
-			g.font = `700 ${20 * d}px "DM Sans", sans-serif`;
-			g.fillText(L.label, cx, hitY + d);
-			g.fillStyle = "rgba(255,243,214,0.75)";
-			g.font = `600 ${11 * d}px "DM Sans", sans-serif`;
-			g.fillText(L.name, cx, hitY + tr + 16 * d);
+			if (laneFlash[i] > 0) {
+				const grad = g.createLinearGradient(0, hitY, 0, hitY - (hitY - top) * 0.7);
+				grad.addColorStop(0, hexA(ln.color, 0.55 * laneFlash[i]));
+				grad.addColorStop(1, hexA(ln.color, 0));
+				g.fillStyle = grad;
+				rounded(x, top, w, hitY - top, 16 * d);
+				g.fill();
+			}
 		});
 
-		// The keys coming down
-		const tileW = lw * 0.7;
-		const tileH = 30 * d;
+		// Beat lines sliding down with the notes, stronger on each bar
+		const beat = BAR / 4;
+		const left = buttonX(0) - laneW / 2 + 4 * d;
+		const right = buttonX(3) + laneW / 2 - 4 * d;
+		for (let j = Math.max(0, Math.floor((clock - START) / beat)); ; j++) {
+			const y = hitY - (START + j * beat - clock) * px;
+			if (y < top) break;
+			if (y > hitY) continue;
+			g.fillStyle = j % 4 ? "rgba(233,183,48,0.12)" : "rgba(233,183,48,0.3)";
+			g.fillRect(left, y - d, right - left, 2 * d);
+		}
+
+		drum(L);
+
+		// The notes falling onto the buttons
+		g.save();
+		g.beginPath();
+		g.rect(0, top, W, H);
+		g.clip();
 		for (let k = next; k < chart.length; k++) {
 			const n = chart[k];
-			const y = hitY - (n.t - clock) * SPEED * d;
-			if (y < -tileH) break;
+			const y = hitY - (n.t - clock) * px;
+			if (y < top - 30 * d) break;
 			const waiting = k === next && paused;
-			const s = waiting ? 1 + Math.sin(time * 10) * 0.08 : 1;
-			const cx = lw * (n.lane + 0.5);
-			const w = tileW * s;
-			const h = tileH * s;
-			const col = LANES[n.lane].color;
-			if (waiting) {
-				g.shadowColor = col;
-				g.shadowBlur = 24 * d;
-			}
-			g.fillStyle = "#15110d";
-			rounded(cx - w / 2, y - h / 2 + 4 * d, w, h, 9 * d);
-			g.fill();
-			g.fillStyle = col;
-			rounded(cx - w / 2, y - h / 2, w, h, 9 * d);
-			g.fill();
-			g.shadowBlur = 0;
-			g.lineWidth = 2 * d;
-			g.strokeStyle = "#15110d";
-			g.stroke();
-			// A small diamond, like the motifs of the outfit
-			g.fillStyle = "rgba(255,243,214,0.9)";
-			g.beginPath();
-			g.moveTo(cx, y - h * 0.28);
-			g.lineTo(cx + h * 0.28, y);
-			g.lineTo(cx, y + h * 0.28);
-			g.lineTo(cx - h * 0.28, y);
-			g.closePath();
-			g.fill();
+			note(buttonX(n.lane), y, n.lane, waiting ? 1.08 + Math.sin(time * 10) * 0.07 : 1, 1, waiting ? 1 : 0);
 		}
+		g.restore();
 
 		for (let i = bursts.length - 1; i >= 0; i--) {
 			const b = bursts[i];
@@ -413,8 +427,8 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 				continue;
 			}
 			g.beginPath();
-			g.arc(lw * (b.lane + 0.5), hitY, tr * (1 + k * 1.2), 0, Math.PI * 2);
-			g.lineWidth = (b.perfect ? 6 : 4) * d * (1 - k);
+			g.arc(buttonX(b.lane), hitY, br * (1 + k * 0.6), 0, Math.PI * 2);
+			g.lineWidth = (b.perfect ? 7 : 5) * d * (1 - k);
 			g.strokeStyle = hexA(b.perfect ? "#ffd86b" : LANES[b.lane].color, 1 - k);
 			g.stroke();
 		}
@@ -423,32 +437,231 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 			const j = judges[i];
 			j.age += 1 / 60;
 			if (j.age > 0.6 || !j.text) {
-				if (j.age > 0.6 || !j.text) judges.splice(i, 1);
+				judges.splice(i, 1);
 				continue;
 			}
+			const x = buttonX(j.lane);
+			const y = hitY - br - 26 * d - j.age * 30 * d;
 			g.globalAlpha = 1 - j.age / 0.6;
+			g.font = `${16 * d}px "Lilita One", sans-serif`;
+			const w = g.measureText(j.text).width + 20 * d;
+			g.fillStyle = "#15110d";
+			rounded(x - w / 2, y - 12 * d + 3 * d, w, 25 * d, 12 * d);
+			g.fill();
 			g.fillStyle = j.miss ? "#f3c9a0" : j.text === "Parfait" ? "#ffd86b" : "#fff3d6";
-			g.font = `${18 * d}px "Lilita One", sans-serif`;
-			g.fillText(j.text, lw * (j.lane + 0.5), hitY - tr - (14 + j.age * 40) * d);
+			rounded(x - w / 2, y - 12 * d, w, 25 * d, 12 * d);
+			g.fill();
+			g.fillStyle = "#15110d";
+			g.fillText(j.text, x, y + d);
 			g.globalAlpha = 1;
 		}
 
 		// Count-in numbers, then the milestone banners
+		const mid = (top + hitY - br) / 2;
 		if (state === "play" && clock < START + BAR) {
-			const beat = Math.floor((clock - START) / (BAR / 4));
-			if (beat >= 0 && beat < 4) bigText(String(beat + 1), 1);
+			const b = Math.floor((clock - START) / beat);
+			if (b >= 0 && b < 4) bigText(String(b + 1), 1, 64, mid);
 		}
-		if (banner.age < 2.2) bigText(banner.text, Math.min(1, (2.2 - banner.age) * 2), 26);
+		if (banner.age < 2.2) bigText(banner.text, Math.min(1, (2.2 - banner.age) * 2), 26, mid);
 	}
 
-	function bigText(text, alpha, size = 64) {
+	// A round stroke token: cream face, ring in the colour of its key, toon outline
+	function note(x, y, lane, s, alpha, glow) {
+		const d = dpr;
+		const r = 21 * d * s;
+		const col = LANES[lane].color;
+		g.globalAlpha = alpha;
+		if (glow) {
+			g.shadowColor = col;
+			g.shadowBlur = 20 * d * glow;
+		}
+		g.beginPath();
+		g.arc(x, y + 3 * d, r + 2 * d, 0, Math.PI * 2);
+		g.fillStyle = "#15110d";
+		g.fill();
+		g.shadowBlur = 0;
+		g.beginPath();
+		g.arc(x, y, r, 0, Math.PI * 2);
+		g.fillStyle = "#fff3d6";
+		g.fill();
+		g.lineWidth = 3.5 * d;
+		g.strokeStyle = col;
+		g.stroke();
+		g.beginPath();
+		g.arc(x, y, r + 2.2 * d, 0, Math.PI * 2);
+		g.lineWidth = 1.6 * d;
+		g.strokeStyle = "#15110d";
+		g.stroke();
+		icon(LANES[lane].stroke === "main" ? (lane === 0 ? "grave" : "aigu") : LANES[lane].stroke, x, y, r * 1.2, "#2a1a11");
+		g.globalAlpha = 1;
+	}
+
+	// The top of Alkebu's sabar, its buttons are the four strokes
+	function drum({ W, H, d, br, rx, ry, skinY, buttonX }) {
+		const cx = W / 2;
+		// Body, in the colours of her outfit
+		g.save();
+		g.beginPath();
+		g.moveTo(cx - rx, skinY);
+		g.lineTo(cx + rx, skinY);
+		g.lineTo(cx + rx * 0.9, H + 4 * d);
+		g.lineTo(cx - rx * 0.9, H + 4 * d);
+		g.closePath();
+		g.fillStyle = "#8a4f2a";
+		g.fill();
+		g.clip();
+		const band = skinY + ry + 10 * d;
+		[["#c8322a", 9], ["#e9b730", 6], ["#2f56c9", 5]].reduce((y, [c, h]) => {
+			g.fillStyle = c;
+			g.fillRect(0, y, W, h * d);
+			return y + h * d + 2 * d;
+		}, band);
+		// The ropes that tie the skin down
+		g.strokeStyle = "rgba(241,223,184,0.7)";
+		g.lineWidth = 2 * d;
+		g.beginPath();
+		for (let x = cx - rx, up = true; x <= cx + rx; x += 22 * d, up = !up) g.lineTo(x, up ? skinY + ry * 0.6 : band - 2 * d);
+		g.stroke();
+		g.restore();
+
+		// Rim and skin
+		g.beginPath();
+		g.ellipse(cx, skinY + 4 * d, rx + 2 * d, ry + 2 * d, 0, 0, Math.PI * 2);
+		g.fillStyle = "#15110d";
+		g.fill();
+		g.beginPath();
+		g.ellipse(cx, skinY, rx, ry, 0, 0, Math.PI * 2);
+		g.fillStyle = "#4a2c1c";
+		g.fill();
+		const skin = g.createRadialGradient(cx, skinY - ry * 0.3, 0, cx, skinY, rx);
+		skin.addColorStop(0, "#f6e7c4");
+		skin.addColorStop(1, "#d6b47c");
+		g.beginPath();
+		g.ellipse(cx, skinY, rx - 8 * d, ry - 7 * d, 0, 0, Math.PI * 2);
+		g.fillStyle = skin;
+		g.fill();
+		for (let i = 0; i < 20; i++) {
+			const a = (i / 20) * Math.PI * 2;
+			g.beginPath();
+			g.arc(cx + Math.cos(a) * (rx - 4 * d), skinY + Math.sin(a) * (ry - 3.5 * d), 2.2 * d, 0, Math.PI * 2);
+			g.fillStyle = "#f1dfb8";
+			g.fill();
+		}
+
+		LANES.forEach((ln, i) => {
+			const bx = buttonX(i);
+			const f = laneFlash[i];
+			const by = skinY + f * 3 * d;
+			if (f > 0) {
+				g.beginPath();
+				g.arc(bx, by, br * (1 + (1 - f) * 0.35), 0, Math.PI * 2);
+				g.lineWidth = 5 * d * f;
+				g.strokeStyle = hexA(ln.color, f);
+				g.stroke();
+			}
+			g.beginPath();
+			g.arc(bx, skinY + 5 * d, br, 0, Math.PI * 2);
+			g.fillStyle = "#15110d";
+			g.fill();
+			g.beginPath();
+			g.arc(bx, by, br, 0, Math.PI * 2);
+			g.fillStyle = f ? "#fff9e8" : "#fff3d6";
+			g.fill();
+			g.lineWidth = 4.5 * d;
+			g.strokeStyle = ln.color;
+			g.stroke();
+			g.beginPath();
+			g.arc(bx, by, br + 2.5 * d, 0, Math.PI * 2);
+			g.lineWidth = 2 * d;
+			g.strokeStyle = "#15110d";
+			g.stroke();
+			icon(ln.stroke === "main" ? (i === 0 ? "grave" : "aigu") : ln.stroke, bx, by - br * 0.2, br * 0.9, "#2a1a11");
+			g.fillStyle = "#2a1a11";
+			g.font = `${Math.round(br * 0.27)}px "Lilita One", sans-serif`;
+			g.fillText(ln.name.toUpperCase(), bx, by + br * 0.5);
+			// The key, like a keycap pinned on the button
+			const kx = bx + br * 0.66;
+			const ky = by - br * 0.7;
+			const ks = 20 * d;
+			g.fillStyle = "#15110d";
+			rounded(kx - ks / 2, ky - ks / 2 + 2.5 * d, ks, ks, 5 * d);
+			g.fill();
+			g.fillStyle = "#fff3d6";
+			rounded(kx - ks / 2, ky - ks / 2, ks, ks, 5 * d);
+			g.fill();
+			g.lineWidth = 1.5 * d;
+			g.strokeStyle = "#15110d";
+			g.stroke();
+			g.fillStyle = "#15110d";
+			g.font = `700 ${12 * d}px "DM Sans", sans-serif`;
+			g.fillText(ln.label, kx, ky + d);
+		});
+	}
+
+	// Stroke pictograms: open hand low, spread hand high, the stick, the two-handed slap
+	function icon(kind, x, y, s, color) {
+		g.save();
+		g.translate(x, y);
+		g.fillStyle = color;
+		g.strokeStyle = color;
+		if (kind === "baguette") {
+			g.rotate(0.75);
+			rounded(-0.06 * s, -0.4 * s, 0.12 * s, 0.8 * s, 0.06 * s);
+			g.fill();
+			g.beginPath();
+			g.arc(0, -0.4 * s, 0.1 * s, 0, Math.PI * 2);
+			g.fill();
+		} else if (kind === "claque") {
+			for (const side of [-1, 1]) {
+				g.save();
+				g.translate(side * 0.17 * s, 0.08 * s);
+				g.rotate(side * 0.32);
+				g.scale(side * 0.68, 0.68);
+				hand(s, true);
+				g.restore();
+			}
+			g.lineWidth = 0.06 * s;
+			g.lineCap = "round";
+			for (const a of [-0.5, 0, 0.5]) {
+				g.beginPath();
+				g.moveTo(Math.sin(a) * 0.36 * s, -0.36 * s);
+				g.lineTo(Math.sin(a) * 0.5 * s, -0.5 * s);
+				g.stroke();
+			}
+		} else {
+			g.translate(0, 0.02 * s);
+			hand(s, kind === "aigu");
+		}
+		g.restore();
+	}
+
+	function hand(s, spread) {
+		rounded(-0.25 * s, -0.04 * s, 0.5 * s, 0.42 * s, 0.13 * s);
+		g.fill();
+		[0.32, 0.38, 0.36, 0.28].forEach((len, i) => {
+			g.save();
+			g.translate((-0.18 + i * 0.12) * s, 0.02 * s);
+			g.rotate(spread ? (i - 1.5) * 0.17 : 0);
+			rounded(-0.055 * s, -len * s, 0.11 * s, len * s + 0.06 * s, 0.055 * s);
+			g.fill();
+			g.restore();
+		});
+		g.save();
+		g.translate(-0.22 * s, 0.16 * s);
+		g.rotate(spread ? -1.05 : -0.8);
+		rounded(-0.055 * s, -0.28 * s, 0.11 * s, 0.3 * s, 0.055 * s);
+		g.fill();
+		g.restore();
+	}
+
+	function bigText(text, alpha, size, y) {
 		g.globalAlpha = alpha;
 		g.font = `${size * dpr}px "Lilita One", sans-serif`;
 		g.lineWidth = 6 * dpr;
 		g.strokeStyle = "#15110d";
-		g.strokeText(text, canvas.width / 2, canvas.height * 0.36);
+		g.strokeText(text, canvas.width / 2, y);
 		g.fillStyle = "#ffd86b";
-		g.fillText(text, canvas.width / 2, canvas.height * 0.36);
+		g.fillText(text, canvas.width / 2, y);
 		g.globalAlpha = 1;
 	}
 
@@ -457,11 +670,10 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		g.roundRect(x, y, w, h, r);
 	}
 
-	// Camera: three quarters behind Alkebu, the statue in front of her, both on the right of the lanes
+	// Camera: on the axis Alkebu came from, so she shows in profile and the statue three quarters toward us
 	function cameraTarget(pos, look) {
-		const side = new THREE.Vector3(stand.dir.z, 0, -stand.dir.x);
-		look.copy(stand.pos).lerp(region.spot, 0.45).setY(1.7);
-		pos.copy(stand.pos).addScaledVector(stand.dir, 4.2).addScaledVector(side, 3.4).setY(3.1);
+		look.copy(stand.pos).lerp(region.spot, 0.5).setY(1.7);
+		pos.copy(region.spot).addScaledVector(stand.view, CAM_BACK).addScaledVector(stand.side, CAM_SIDE).setY(3.1);
 	}
 
 	// Dev shortcut: every note counts as a perfect hit, the statue still wakes and the story still plays
@@ -483,6 +695,8 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		start,
 		update,
 		cameraTarget,
+		// A point on the camera axis, for the painted backdrop
+		viewPoint: () => region.spot.clone().addScaledVector(stand.view, 3),
 		press,
 		skip,
 		// For tests from the console

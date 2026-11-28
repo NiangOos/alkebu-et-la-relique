@@ -6,7 +6,7 @@ Alkebu, une fille d'aujourd'hui, est aspirée dans une relique : une carte du S�
 
 La démo contient deux royaumes :
 
-- **Le Waalo** (Saint-Louis) : le sabar de Ndaté Yalla Mbodj. Des touches défilent (D F J K) et la musique n'avance que si on tape juste.
+- **Le Waalo** (Saint-Louis) : le sabar de Ndaté Yalla Mbodj. Le griot joue une phrase, Alkebu la reprend sur D F J K, et la musique n'avance que si on tape juste.
 - **Le Cayor** (Louga) : le chemin de Malaw. Un plateau au tour par tour pour ramener le cheval de Lat Dior jusqu'à lui, sans se faire voir des soldats ni écraser par le train.
 
 ## Lancer le jeu
@@ -41,7 +41,7 @@ Les options se combinent : `#dev&map`.
 
 - ZQSD ou flèches pour marcher, Maj pour courir, glisser la souris pour regarder
 - E ou Entrée pour parler, M pour la carte
-- Sabar : D F J K (ou clic sur les pistes)
+- Sabar : D F J K (ou clic sur les boutons du tambour)
 - Plateau de Louga : ZQSD ou clic sur une case voisine, Espace pour attendre, R pour recommencer
 
 ## Organisation du code
