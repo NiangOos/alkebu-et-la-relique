@@ -153,8 +153,9 @@ function arrival(region) {
 	return best || { x: region.center.x, z: region.center.z, facing: Math.PI };
 }
 
-function placePlayer(region, turn = 0) {
-	const a = arrival(region);
+// at: a fixed offset from the statue instead of the clearest spot, for a view that must match a picture
+function placePlayer(region, turn = 0, at = null) {
+	const a = at ? { x: region.spot.x + at[0], z: region.spot.z + at[1], facing: Math.atan2(-at[0], -at[1]) } : arrival(region);
 	player.pos.set(a.x, 0, a.z);
 	player.facing = a.facing;
 	orbit.yaw = a.facing + Math.PI + turn;
@@ -765,8 +766,8 @@ introVideo.addEventListener("ended", endIntro);
 introVideo.addEventListener("error", endIntro);
 $("intro-skip").addEventListener("click", endIntro);
 
-// Slightly to her side, so the opening view (the last frame of the intro film) frames her and the statue clear of the palm
-placePlayer(world.regions.get(ORDER[0]), -0.3);
+// The opening view is the last frame of the intro film: the spot and the camera turn it was drawn from
+placePlayer(world.regions.get(ORDER[0]), -0.3, [9, 0]);
 setMode(showTitle ? "title" : flags.has("map") ? "map" : "play");
 if (showTitle) $("title-screen").classList.add("on");
 startSharing($("title-screen"));
