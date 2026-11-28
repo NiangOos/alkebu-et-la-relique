@@ -61,7 +61,11 @@ scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(-0.55, 1, -0.35).normalize();
 
 const world = buildWorld(scene);
-const alkebu = createAlkebu();
+// The loading screen counts her model in: it is by far the heaviest file
+const loadingText = document.querySelector("#loading b");
+const alkebu = createAlkebu({
+	onProgress: (share) => (loadingText.textContent = `La relique s'ouvre… ${Math.min(99, Math.round(share * 100))} %`),
+});
 scene.add(alkebu.group);
 const input = createInput(renderer.domElement);
 input.onMouseLock = () => drawHints();
@@ -719,8 +723,14 @@ if (mode === "map") camPos.y += 40;
 requestAnimationFrame((now) => {
 	last = now;
 	frame(now);
-	$("loading").classList.add("off");
-	if (mode === "play") setTimeout(() => toast("Waalo", "Ndaté Yalla Mbodj"), 600);
+	// The loading screen waits for her model, so she never shows up as the stand-in first.
+	// On a very slow network the stand-in takes her place after a while, until the model arrives.
+	const slow = new Promise((resolve) => setTimeout(resolve, 30000));
+	Promise.race([alkebu.ready, slow]).then(() => {
+		alkebu.showStandIn();
+		$("loading").classList.add("off");
+		if (mode === "play") setTimeout(() => toast("Waalo", "Ndaté Yalla Mbodj"), 600);
+	});
 });
 
 // Handy from the console while building

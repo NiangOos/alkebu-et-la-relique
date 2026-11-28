@@ -19,10 +19,13 @@ const COLORS = {
 	ink: "#15110d",
 };
 
-export function createAlkebu() {
+// onProgress(share) tells how much of her model has arrived, from 0 to 1
+export function createAlkebu({ onProgress = () => {} } = {}) {
 	const M = Object.fromEntries(Object.entries(COLORS).map(([k, v]) => [k, toon(v)]));
 	const group = new THREE.Group();
 	const body = new THREE.Group();
+	// The stand-in stays hidden: it only shows if her model fails or takes too long to arrive
+	body.visible = false;
 	group.add(body);
 
 	const add = (geo, mat, x = 0, y = 0, z = 0, parent = body) => {
@@ -179,12 +182,15 @@ export function createAlkebu() {
 	// ---------- The rigged model ----------
 
 	const rig = { root: null, mixer: null, walk: null, idle: null, bones: {}, rest: new Map() };
-	loadModel();
+	// Resolves once she can be shown: true with her model, false with the stand-in
+	const ready = loadModel();
 
 	async function loadModel() {
 		const loader = new GLTFLoader();
+		// Both files at once; the idle clip is optional
+		const idleClip = loader.loadAsync(IDLE).catch(() => null);
 		try {
-			const gltf = await loader.loadAsync(MODEL);
+			const gltf = await loader.loadAsync(MODEL, (e) => e.total && onProgress(e.loaded / e.total));
 			const model = gltf.scene;
 			model.traverse((o) => {
 				if (!o.isMesh) return;
@@ -213,20 +219,20 @@ export function createAlkebu() {
 				rig.walk = rig.mixer.clipAction(gltf.animations[0]);
 				rig.walk.play();
 			}
-			try {
-				const idle = await loader.loadAsync(IDLE);
-				if (idle.animations[0]) {
-					rig.idle = rig.mixer.clipAction(idle.animations[0]);
-					rig.idle.play();
-				}
-			} catch {
-				// No idle clip: she stands in the first frame of the walk
+			// No idle clip: she stands in the first frame of the walk
+			const idle = await idleClip;
+			if (idle?.animations[0]) {
+				rig.idle = rig.mixer.clipAction(idle.animations[0]);
+				rig.idle.play();
 			}
 			group.add(model);
 			rig.root = model;
 			body.visible = false;
+			return true;
 		} catch (e) {
 			console.warn("Alkebu model not loaded, keeping the simple one", e);
+			body.visible = true;
+			return false;
 		}
 	}
 
@@ -382,6 +388,11 @@ export function createAlkebu() {
 		setDrum,
 		hit,
 		setSit,
+		ready,
+		// A slow network: show the stand-in until her model arrives
+		showStandIn() {
+			if (!rig.root) body.visible = true;
+		},
 		// For tests from the console
 		rig,
 	};
