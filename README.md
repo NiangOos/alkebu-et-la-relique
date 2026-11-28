@@ -26,6 +26,8 @@ Sur l'écran titre d'un ordinateur, un QR code donne l'adresse du jeu en ligne (
 
 Entrée ou un clic sur l'écran titre lance le film d'intro (`assets/intro.mp4`, 26 s), sans paroles, porté par une musique épique aux tambours calée sur les images : Dakar, la relique, le vortex, les héros de pierre, puis la plongée vers le jeu. Sa dernière image est la vue de départ du jeu, donc le film se fond dans la partie. Quand Alkebu a posé le pied, un court silence, puis son grand-père l'accueille en wolof (`assets/welcome-wolof.mp3`, sous-titré en français) pendant que les sons du jeu baissent. Échap, Entrée ou le bouton « Passer l'intro » coupent le film.
 
+Chaque réplique des dialogues est dite par son personnage, avec une voix par personnage (Alkebu, le griot, les héros de pierre, la lissière, le pêcheur), et les sons du jeu baissent pendant qu'il parle. Une réplique dont on change le texte s'affiche sans voix tant qu'elle n'est pas réenregistrée.
+
 ## Mettre le jeu en ligne
 
 Pour l'héberger sur NVIDIA Brev (nginx dans Docker + lien public), voir [deploy/README.md](deploy/README.md).
@@ -79,6 +81,7 @@ Sur téléphone ou tablette (debout ou couché) :
 | `js/music.js`, `js/song.js` | Le défi du sabar et sa partition |
 | `js/strategy.js`, `js/board-logic.js`, `js/figures.js` | Le plateau de Louga, ses règles et ses pièces |
 | `js/riddles.js`, `js/poet.js` | Les énigmes du Baol et leurs règles, la scène des tablettes et du tableau |
+| `js/voices.js` | Le lien entre chaque réplique et son fichier de voix dans `assets/voice/` |
 | `js/pirogue.js` | La barre de Yoff : la course à trois voies, la pirogue lébou, les rochers, les filets et les vagues |
 | `js/tapestry.js` | La tapisserie de Thiès : le métier à tisser, les six bandes à remettre en ordre |
 | `js/car.js`, `js/flight.js` | Le car rapide et les vols entre régions |
@@ -86,6 +89,6 @@ Sur téléphone ou tablette (debout ou couché) :
 | `js/audio.js` | Les sons, tous générés en code (Web Audio) |
 | `js/share.js` | QR code pour rejoindre et alerte de nouvelle version |
 | `serve.py` | Serveur local sans cache, ouvert au réseau, qui répond aux demandes par morceaux (sans quoi un iPhone ne lit pas la vidéo) |
-| `assets/` | Portraits, décors, affiche et modèle 3D d'Alkebu (`alkebu.glb`, animation d'attente dans `alkebu-idle.glb`), film d'intro (`intro.mp4`) et accueil en wolof (`welcome-wolof.mp3`) ; `assets/ref/` garde ses fiches |
+| `assets/` | Portraits, décors, affiche et modèle 3D d'Alkebu (`alkebu.glb`, animation d'attente dans `alkebu-idle.glb`), film d'intro (`intro.mp4`), accueil en wolof (`welcome-wolof.mp3`) et voix des dialogues (`voice/`, une réplique par fichier, retrouvée par son texte dans `js/voices.js`) ; `assets/ref/` garde ses fiches |
 
-Les images et le modèle 3D de `assets/` ont été générés avec Higgsfield (modèle et squelette Meshy ; plans du film avec Seedance 2.5, voix du grand-père et musique avec ElevenLabs). Les faits historiques et les phrases de sabar restent à faire vérifier par un griot ou un historien.
+Les images et le modèle 3D de `assets/` ont été générés avec Higgsfield (modèle et squelette Meshy ; plans du film avec Seedance 2.5, voix du grand-père, des dialogues et musique avec ElevenLabs). Les faits historiques et les phrases de sabar restent à faire vérifier par un griot ou un historien.

@@ -14,6 +14,7 @@ import { createTapestryChallenge } from "./tapestry.js";
 import { INTRO as POET_INTRO, WIN as POET_WIN, LOSE as POET_LOSE } from "./riddles.js";
 import { createBackdrops } from "./backdrop.js";
 import { getEngine } from "./audio.js";
+import { VOICES } from "./voices.js";
 import { startSharing } from "./share.js";
 import { REGIONS, CHALLENGES, ORDER } from "./regions.js";
 
@@ -399,7 +400,7 @@ const LINES = {
 		["Alkebu", "La mer ! Et ce pêcheur de pierre qui regarde le large..."],
 		["Le griot de la relique", "C'est un pêcheur lébou. Les Lébous vivent sur cette presqu'île depuis des siècles, de Yoff à Rufisque."],
 		["Le griot de la relique", "Sa pirogue est restée au large. Pour la ramener, il faut passer la barre : là où les vagues se brisent avant la plage."],
-		["Le griot de la relique", "Laisse passer une vague, puis rame de toutes tes forces avant que la suivante ne casse sur toi."],
+		["Le griot de la relique", "Change de voie pour éviter les rochers, attrape les poissons, et saute par-dessus les vagues de la barre."],
 		["Alkebu", "Je vais la ramener."],
 	],
 };
@@ -478,8 +479,37 @@ const FACES = {
 	"La lissière de Thiès": "assets/portrait-lissiere.webp",
 };
 for (const src of Object.values(FACES)) new Image().src = src;
+
+// Each line is spoken by its character. One element is reused for every clip,
+// so iOS keeps the permission the first tap gave it.
+const voiceEl = new Audio();
+voiceEl.preload = "auto";
+const voiceSrc = (text) => VOICES[text] && `assets/voice/${VOICES[text]}.mp3`;
+// The game's own sounds step back while someone speaks
+function duck(on) {
+	const e = getEngine();
+	e.bus.gain.setTargetAtTime(on ? 0.35 : 0.85, e.ctx.currentTime, on ? 0.12 : 0.5);
+}
+voiceEl.addEventListener("ended", () => duck(false));
+function speak(text) {
+	voiceEl.pause();
+	const src = voiceSrc(text);
+	if (!src) return duck(false);
+	voiceEl.src = src;
+	duck(true);
+	voiceEl.play().catch(() => duck(false));
+	// Warm the cache with the next clip so a quick tap does not wait for it
+	const next = dialog.lines[dialog.i + 1];
+	const nextSrc = next && voiceSrc(next[1]);
+	if (nextSrc) fetch(nextSrc).catch(() => {});
+}
+function hush() {
+	voiceEl.pause();
+	duck(false);
+}
 function showLine() {
 	const [who, text] = dialog.lines[dialog.i];
+	speak(text);
 	const face = dialogEl.querySelector(".face");
 	const src = FACES[who];
 	dialogEl.classList.toggle("has-face", !!src);
@@ -496,6 +526,7 @@ function showLine() {
 function advance() {
 	dialog.i++;
 	if (dialog.i < dialog.lines.length) return showLine();
+	hush();
 	dialogEl.classList.remove("on");
 	const { region, onEnd } = dialog;
 	dialog = null;
