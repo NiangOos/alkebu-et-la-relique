@@ -33,8 +33,9 @@ Pour l'héberger sur NVIDIA Brev (nginx dans Docker + lien public), voir [deploy
 
 | Option | Effet |
 | --- | --- |
-| `#debug` | Pas d'écran titre, touche P pour réveiller la région active d'un coup |
+| `#debug` | Pas d'écran titre, touche P pour réveiller la région active d'un coup, saut direct vers un défi depuis la carte (voir `#dev`) |
 | `#debug&title` | Mode debug avec l'écran titre |
+| `#dev` | Option développeur, écran titre gardé : sur la carte (M), un clic sur une région dont le défi existe y emmène directement, même grise. Les régions d'avant comptent comme réveillées |
 | `#map` | Démarre sur la vue de la carte |
 | `#lan` | Le QR code de l'écran titre donne l'adresse wifi de `serve.py` au lieu du lien en ligne |
 | `#unlock=all` | Ouvre les 14 régions |

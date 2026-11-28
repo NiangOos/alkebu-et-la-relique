@@ -103,6 +103,8 @@ for (const id of ORDER) {
 // ---------- Progress ----------
 
 const done = new Set();
+// Developer option: from the map, jump straight to any region whose challenge is built
+const DEV = flags.has("debug") || flags.has("dev");
 for (const id of flags.get("unlock") === "all" ? REGIONS.map((r) => r.id) : [ORDER[0]]) world.setOpen(id, true);
 const nextActive = () => ORDER.find((id) => !done.has(id) && world.regions.get(id).open) || null;
 world.setActive(nextActive());
@@ -608,6 +610,20 @@ function completeActive(r = world.active) {
 	toast(`${cap(r.def.the)} est réveillé`, next ? `${cap(world.regions.get(next).def.the)} s'ouvre` : "");
 }
 
+// Developer jump: the regions before it count as woken, it and the ones after start over
+function jumpTo(region) {
+	const i = ORDER.indexOf(region.def.id);
+	ORDER.forEach((id, k) => {
+		if (k < i) done.add(id);
+		else done.delete(id);
+		if (k <= i) world.setOpen(id, true);
+	});
+	world.setActive(nextActive());
+	drawPips();
+	travel(region);
+	if (region === player.region) toast(region.def.name, "Le défi t'attend");
+}
+
 // ---------- Map overview ----------
 
 const card = $("card");
@@ -622,7 +638,7 @@ function setHover(region) {
 	region.liftTarget = 0.9;
 	const d = region.def;
 	const c = CHALLENGES[d.challenge];
-	const status = done.has(d.id) ? ["done", "Réveillé"] : world.active === region ? ["active", "Le défi t'attend"] : region.open ? ["open", "Ouvert"] : ["locked", "Endormi"];
+	const status = DEV && ORDER.includes(d.id) && world.active !== region ? ["open", "Dev : clic pour faire ce défi"] : done.has(d.id) ? ["done", "Réveillé"] : world.active === region ? ["active", "Le défi t'attend"] : region.open ? ["open", "Ouvert"] : ["locked", "Endormi"];
 	card.innerHTML = `
 		<div class="kind"><i>${c.icon}</i>${c.label}</div>
 		<h3>${d.name}</h3>
@@ -743,7 +759,8 @@ function updateMap(inp) {
 	}
 	if (inp.click) {
 		const target = pick(inp.click.x, inp.click.y);
-		if (target && target.open) travel(target);
+		if (target && DEV && ORDER.includes(target.def.id) && world.active !== target) jumpTo(target);
+		else if (target && target.open) travel(target);
 		else if (target) toast(target.def.name, "Ce royaume dort encore");
 	}
 }
