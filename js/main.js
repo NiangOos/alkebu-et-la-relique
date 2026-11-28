@@ -118,12 +118,34 @@ const camLook = new THREE.Vector3();
 let mode = "play";
 
 // A free place near a region's spot, facing it
+// Where she lands, facing the statue: of the open spots around it, the one whose view behind her
+// (where the camera will be) is the farthest from any tree, roof or rock
 function arrival(region) {
 	const s = region.spot;
-	for (const [dx, dz] of [[0, 9], [9, 0], [-9, 0], [0, -9], [6, 6], [-6, 6], [0, 5], [4, 0], [-4, 0]]) {
-		if (world.walkable(s.x + dx, s.z + dz, 1)) return { x: s.x + dx, z: s.z + dz, facing: Math.atan2(-dx, -dz) };
+	const back = orbit.dist * Math.cos(0.32);
+	let best = null;
+	for (const d of [9, 7, 5]) {
+		for (let k = 0; k < 16; k++) {
+			const a = (k / 16) * Math.PI * 2;
+			const ux = Math.sin(a), uz = Math.cos(a);
+			const x = s.x + ux * d, z = s.z + uz * d;
+			if (!world.walkable(x, z, 1)) continue;
+			const cx = x + ux * back, cz = z + uz * back;
+			let room = 4;
+			for (const v of [...region.volumes, ...world.landmarks.volumes]) if (v.y1 > 1) room = Math.min(room, Math.hypot(v.x - cx, v.z - cz) - v.r);
+			// A raised painting filling the first view is worse than a tree beside the camera
+			let clutter = 0;
+			for (const v of world.landmarks.volumes) {
+				const vx = v.x - cx, vz = v.z - cz;
+				const dist = Math.hypot(vx, vz);
+				const ahead = (-vx * ux - vz * uz) / (dist || 1);
+				if (ahead > 0.6 && dist < 18) clutter += (1 - dist / 18) * 1.5;
+			}
+			const score = room - clutter + (d === 9 ? 0.2 : 0);
+			if (!best || score > best.score + 1e-6) best = { x, z, facing: Math.atan2(-ux, -uz), score };
+		}
 	}
-	return { x: region.center.x, z: region.center.z, facing: Math.PI };
+	return best || { x: region.center.x, z: region.center.z, facing: Math.PI };
 }
 
 function placePlayer(region) {
@@ -142,21 +164,72 @@ function playCamera(target, look) {
 	look.copy(player.pos).add(new THREE.Vector3(0, 1.45, 0)).addScaledVector(right, 0.6);
 	const c = Math.cos(orbit.pitch);
 	target.set(Math.sin(orbit.yaw) * c, Math.sin(orbit.pitch), Math.cos(orbit.yaw) * c).multiplyScalar(orbit.dist).add(look);
-	avoidDecor(target, look, player.region);
+	avoidDecor(target, look, player.region, camHead.copy(player.pos).setY(1.3));
 }
 
 // Pull the camera in front of a tree or a hut standing between it and Alkebu
 const camRay = new THREE.Raycaster();
 const camDir = new THREE.Vector3();
-function avoidDecor(target, look, r) {
-	if (!r) return;
-	camDir.copy(target).sub(look);
+const camHead = new THREE.Vector3();
+function pullIn(target, from, r) {
+	camDir.copy(target).sub(from);
 	const len = camDir.length();
 	camDir.divideScalar(len);
-	camRay.set(look, camDir);
+	camRay.set(from, camDir);
 	camRay.far = len;
-	const hit = camRay.intersectObjects(r.blockers, false)[0];
-	if (hit) target.copy(look).addScaledVector(camDir, Math.max(1.2, hit.distance - 0.4));
+	const hit = camRay.intersectObjects(world.landmarks.blockers.length ? [...r.blockers, ...world.landmarks.blockers] : r.blockers, false)[0];
+	if (hit) target.copy(from).addScaledVector(camDir, Math.max(1.2, hit.distance - 0.4));
+}
+// The point the camera aims at sits beside her shoulder, so her head gets its own line of sight
+function avoidDecor(target, look, r, head = null) {
+	if (!r) return;
+	pullIn(target, look, r);
+	if (head) pullIn(target, head, r);
+	clearOfDecor(target, look, r);
+}
+
+// The camera never sits inside a palm crown, a roof or a trunk next to it: it slides in toward Alkebu until clear
+const CAM_ROOM = 0.45;
+const camStep = new THREE.Vector3();
+function inDecor(p, near, lift) {
+	for (const v of near) {
+		if (p.y - lift < v.y0 - CAM_ROOM || p.y - lift > v.y1 + CAM_ROOM) continue;
+		if ((p.x - v.x) ** 2 + (p.z - v.z) ** 2 < (v.r + CAM_ROOM) ** 2) return true;
+	}
+	return false;
+}
+function clearOfDecor(target, look, r) {
+	const lift = r.group.position.y;
+	const len = target.distanceTo(look);
+	const near = [...r.volumes, ...world.landmarks.volumes].filter((v) => Math.hypot(v.x - look.x, v.z - look.z) < len + v.r + 1);
+	if (!inDecor(target, near, lift)) return;
+	camStep.copy(target).sub(look);
+	for (let t = 0.95; t > 0; t -= 0.05) {
+		if (len * t < 1.2) break;
+		target.copy(look).addScaledVector(camStep, t);
+		if (!inDecor(target, near, lift)) return;
+	}
+}
+
+// Talking: a three-quarter side view with Alkebu and the figure facing each other.
+// The side is picked once, the one the camera is already on, so it does not swing across.
+const talkMid = new THREE.Vector3();
+const talkDir = new THREE.Vector3();
+const talkSide = new THREE.Vector3();
+function talkCamera(target, look) {
+	const r = dialog.region;
+	talkMid.copy(player.pos).lerp(r.spot, 0.5);
+	talkDir.copy(r.spot).sub(player.pos).setY(0);
+	const len = Math.max(0.1, talkDir.length());
+	talkDir.divideScalar(len);
+	talkSide.set(-talkDir.z, 0, talkDir.x);
+	if (!dialog.side) dialog.side = talkSide.dot(camPos.clone().sub(talkMid)) >= 0 ? 1 : -1;
+	talkSide.multiplyScalar(dialog.side);
+	const dist = Math.max(6.5, len * 1.5);
+	look.copy(talkMid).setY(1.7);
+	// A little behind Alkebu, so she shows three quarters and the figure almost from the front
+	target.copy(talkMid).addScaledVector(talkSide, dist).addScaledVector(talkDir, -dist * 0.35).setY(3);
+	avoidDecor(target, look, r);
 }
 
 function mapCamera(target, look) {
@@ -255,7 +328,13 @@ const linesFor = (r) =>
 const dialogEl = $("dialog");
 let dialog = null;
 function openDialog(region, lines = linesFor(region), onEnd = null, stage = false) {
-	dialog = { region, lines, i: 0, onEnd, stage };
+	dialog = { region, lines, i: 0, onEnd, stage, side: 0 };
+	// Alkebu turns to the figure she talks to
+	if (!stage) {
+		player.facing = Math.atan2(region.spot.x - player.pos.x, region.spot.z - player.pos.z);
+		alkebu.group.position.copy(player.pos);
+		alkebu.group.rotation.y = player.facing;
+	}
 	showPrompt(null);
 	setMode("dialog");
 	showLine();
@@ -323,10 +402,13 @@ const strategy = createStrategy({
 	camera,
 	onWin() {
 		const louga = world.regions.get("louga");
+		// She steps off the edge of the board to stand near Lat Dior for his story
+		const near = player.pos.clone().sub(louga.spot).setY(0).normalize().multiplyScalar(3.2).add(louga.spot);
+		if (world.walkable(near.x, near.z)) player.pos.copy(near);
 		openDialog(louga, STORY_LOUGA, () => {
 			completeActive(louga);
 			toast("Le Cayor est réveillé", "Fin de la démo : 12 royaumes dorment encore");
-		}, strategy.cameraTarget);
+		});
 	},
 	onQuit() {
 		world.setActive(nextActive());
@@ -525,6 +607,7 @@ function frame(now) {
 	else if (mode === "music") challenge.cameraTarget(desiredPos, desiredLook);
 	else if (mode === "strategy") strategy.cameraTarget(desiredPos, desiredLook);
 	else if (dialog?.stage) dialog.stage(desiredPos, desiredLook);
+	else if (mode === "dialog" && dialog) talkCamera(desiredPos, desiredLook);
 	else (mode === "map" ? mapCamera : playCamera)(desiredPos, desiredLook);
 	const k = 1 - Math.exp(-dt * (mode === "map" ? 2.6 : mode === "music" || mode === "strategy" ? 3 : mode === "fly" ? 5 : 9));
 	// During the challenges the picture slides away from the panel: right of it on a wide screen,

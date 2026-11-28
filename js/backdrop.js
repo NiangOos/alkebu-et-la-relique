@@ -106,11 +106,13 @@ export function createBackdrops(world) {
 				b.raised = 0;
 				// The camera must not go through it, and Alkebu must not walk through it
 				b.region.blockers.push(...b.panel.children);
+				world.landmarks.blockers.push(...b.panel.children);
 				const side = new THREE.Vector3(dir.z, 0, -dir.x);
 				const half = b.width() / 2;
 				for (let s = -half; s <= half; s += 1.2) {
 					const p = b.group.position.clone().addScaledVector(side, s);
 					b.region.colliders.push({ x: p.x, z: p.z, r: 0.7 });
+					world.landmarks.volumes.push({ x: p.x, z: p.z, r: 0.7, y0: 0, y1: HEIGHT + 1 });
 				}
 			}
 			b.target = 1;

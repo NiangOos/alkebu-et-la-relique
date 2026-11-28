@@ -328,6 +328,18 @@ function footprint(geo, out, low = ANKLE) {
 	for (let i = 0; i < count; i++) out.push({ ...at(u0 + half + ((u1 - u0 - 2 * half) * i) / (count - 1)), r: half });
 }
 
+// The box a part fills, for the camera: a circle on the ground and the heights it spans
+function volume(geo, out) {
+	geo.computeBoundingBox();
+	const box = geo.boundingBox;
+	const x = (box.min.x + box.max.x) / 2;
+	const z = (box.min.z + box.max.z) / 2;
+	const pos = geo.attributes.position;
+	let r = 0;
+	for (let i = 0; i < pos.count; i++) r = Math.max(r, Math.hypot(pos.getX(i) - x, pos.getZ(i) - z));
+	out.push({ x, z, r, y0: box.min.y, y1: box.max.y });
+}
+
 // Dunes are soft: she may tread on their low rim, only their body stops her
 const LOW = { dune: 0.55 };
 
@@ -351,6 +363,7 @@ function buildDecor(region, inner, ground, avoid) {
 	}
 	const byColor = new Map();
 	const colliders = [];
+	const volumes = [];
 	for (const s of spots) {
 		const kind = region.decor[(r() * region.decor.length) | 0];
 		const k = 0.8 + r() * 0.5;
@@ -363,6 +376,7 @@ function buildDecor(region, inner, ground, avoid) {
 			const g = flat(geo);
 			g.applyMatrix4(m);
 			footprint(g, colliders, LOW[kind]);
+			volume(g, volumes);
 			if (!byColor.has(color)) byColor.set(color, []);
 			byColor.get(color).push(g);
 		}
@@ -374,7 +388,7 @@ function buildDecor(region, inner, ground, avoid) {
 		mesh.receiveShadow = true;
 		meshes.push(mesh);
 	}
-	return { meshes, colliders };
+	return { meshes, colliders, volumes };
 }
 
 // The figure waiting at the spot. Saint-Louis has its queen in stone, the others a carved stele.
@@ -626,11 +640,14 @@ export function buildWorld(scene) {
 		group.add(statue);
 
 		const groundTone = "#" + new THREE.Color(def.ground).offsetHSL(0.01, 0.04, -0.07).getHexString();
-		const { meshes: decor, colliders } = buildDecor(def, inner, groundTone, [{ x: spot.x, z: spot.z, r: 12 }]);
+		const { meshes: decor, colliders, volumes } = buildDecor(def, inner, groundTone, [{ x: spot.x, z: spot.z, r: 12 }]);
 		// The statue's own shape: its base, and for Lat Dior the horse
 		statue.updateMatrixWorld(true);
 		statue.traverse((o) => {
-			if (o.isMesh) footprint(o.geometry.clone().applyMatrix4(o.matrixWorld), colliders);
+			if (!o.isMesh) return;
+			const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+			footprint(g, colliders);
+			volume(g, volumes);
 		});
 		for (const m of decor) group.add(m);
 
@@ -652,6 +669,8 @@ export function buildWorld(scene) {
 			decor,
 			statue,
 			colliders,
+			// Where the camera must not sit, high parts included
+			volumes,
 			spot: new THREE.Vector3(spot.x, 0, spot.z),
 			center: new THREE.Vector3(center.x, 0, center.z),
 			open: false, paint: 0, lift: 0, liftTarget: 0,
@@ -670,6 +689,8 @@ export function buildWorld(scene) {
 
 	const world = {
 		regions,
+		// Raised paintings stand across island borders: every camera and every landing keeps clear of them
+		landmarks: { blockers: [], volumes: [] },
 		pickables,
 		center: mapCenter,
 		size: { w: box.maxX - box.minX, h: box.maxZ - box.minZ },
