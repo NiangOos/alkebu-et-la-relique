@@ -303,7 +303,7 @@ const HINTS = {
 	fly: [],
 	strategy: [["ZQSD", "avancer"], ["Clic", "case voisine"], ["Espace", "attendre"], ["R", "recommencer"], ["Échap", "quitter"]],
 	puzzle: [["ZQSD", "marcher"], ["1 2 3", "répondre"], ["Entrée", "continuer"], ["Échap", "quitter"]],
-	skill: [["D →", "ramer fort"], ["Q ←", "attendre"], ["Z S", "monter / descendre"], ["Échap", "quitter"]],
+	skill: [["← →", "changer de voie"], ["↑", "sauter"], ["Échap", "quitter"]],
 };
 // Modes where the mouse turns the camera; the others need the cursor
 const LOOK = new Set(["play", "dialog", "fly"]);
@@ -554,11 +554,12 @@ function startPoet(region) {
 const pirogue = createPirogueChallenge({
 	alkebu,
 	camera,
+	clouds: world.clouds,
 	onWin(stats) {
 		const r = world.regions.get("dakar");
 		openDialog(r, STORY_DAKAR, () => {
 			completeActive(r);
-			toast("Le pays lébou est réveillé", `${stats.fish} poisson${stats.fish > 1 ? "s" : ""} sur ${stats.total}, ${stats.capsized ? `${stats.capsized} chavirage${stats.capsized > 1 ? "s" : ""}` : "sans chavirer"}`);
+			toast("Le pays lébou est réveillé", `${stats.fish} poisson${stats.fish > 1 ? "s" : ""} sur ${stats.total}, ${stats.hits ? `${stats.hits} choc${stats.hits > 1 ? "s" : ""}` : "sans un choc"}`);
 			setTimeout(() => mode === "play" && toast("Fin de la démo", "10 royaumes dorment encore"), 3000);
 		});
 	},
@@ -764,7 +765,7 @@ function frame(now) {
 	else if (mode === "map") updateMap(inp);
 	else if (mode === "music") challenge.update(dt, inp);
 	else if (mode === "strategy") strategy.update(dt, inp);
-	else if (mode === "skill") pirogue.update(dt, inp, input.axis());
+	else if (mode === "skill") pirogue.update(dt, inp);
 	else if (mode === "puzzle") {
 		walk(dt, poet.yaw);
 		poet.constrain(player.pos);
@@ -797,11 +798,11 @@ function frame(now) {
 	else if (dialog?.stage) dialog.stage(desiredPos, desiredLook);
 	else if (mode === "dialog" && dialog) talkCamera(desiredPos, desiredLook);
 	else (mode === "map" ? mapCamera : playCamera)(desiredPos, desiredLook);
-	const k = 1 - Math.exp(-dt * (mode === "map" ? 2.6 : mode === "music" || mode === "strategy" || mode === "puzzle" || mode === "skill" ? 3 : mode === "fly" ? 5 : 9));
+	const k = 1 - Math.exp(-dt * (mode === "map" ? 2.6 : mode === "skill" ? (pirogue.ashore ? 3 : 14) : mode === "music" || mode === "strategy" || mode === "puzzle" ? 3 : mode === "fly" ? 5 : 9));
 	// During the challenges the picture slides away from the panel: right of it on a wide screen,
 	// above it on a phone held upright, where the panel sits at the bottom
 	const upright = innerWidth < innerHeight;
-	const shift = mode === "music" ? (upright ? 0.27 : 0.2) : mode === "strategy" ? (upright ? 0.2 : 0.13) : mode === "puzzle" ? (upright ? 0.27 : 0.13) : mode === "skill" ? (upright ? 0.15 : -0.09) : 0;
+	const shift = mode === "music" ? (upright ? 0.27 : 0.2) : mode === "strategy" ? (upright ? 0.2 : 0.13) : mode === "puzzle" ? (upright ? 0.27 : 0.13) : mode === "skill" ? (upright ? -0.1 : -0.09) : 0;
 	viewShift += (shift - viewShift) * Math.min(1, dt * 3);
 	if (Math.abs(viewShift) > 0.002) camera.setViewOffset(innerWidth, innerHeight, upright ? 0 : -innerWidth * viewShift, upright ? innerHeight * viewShift : 0, innerWidth, innerHeight);
 	else if (camera.view?.enabled) camera.clearViewOffset();

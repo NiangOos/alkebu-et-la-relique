@@ -82,7 +82,7 @@ export function createInput(target) {
 		// A click on the game takes the mouse back after Échap or Alt+Tab
 		if (e.pointerType === "mouse" && look && !alt && !locked()) lock();
 		fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-		if (fingers.size === 1) down = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: 0 };
+		if (fingers.size === 1) down = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: 0, t: performance.now(), swiped: false };
 		else if (fingers.size === 2) {
 			// A pinch is never a tap
 			spread = gap();
@@ -111,6 +111,14 @@ export function createInput(target) {
 		down.moved += Math.abs(e.clientX - down.lastX) + Math.abs(e.clientY - down.lastY);
 		down.lastX = e.clientX;
 		down.lastY = e.clientY;
+		// A quick flick of one finger reads as a swipe, once per touch, as soon as it is long enough
+		const sx = e.clientX - down.x;
+		const sy = e.clientY - down.y;
+		if (!down.swiped && Math.hypot(sx, sy) > 34 && performance.now() - down.t < 450) {
+			down.swiped = true;
+			down.moved = Infinity;
+			pressed.add(Math.abs(sx) > Math.abs(sy) ? (sx > 0 ? "SwipeRight" : "SwipeLeft") : sy < 0 ? "SwipeUp" : "SwipeDown");
+		}
 	});
 	const up = (e) => {
 		fingers.delete(e.pointerId);

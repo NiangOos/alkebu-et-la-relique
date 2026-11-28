@@ -1,28 +1,36 @@
 // "La barre de Yoff": the Dakar challenge.
-// A sea unrolls from the tip of the peninsula and Alkebu brings a painted Lebu pirogue back to the beach.
-// First the rocks, then the surf bar where the waves break: let one wave pass, then row hard
-// before the next one breaks on the boat. Seen from the side, the open sea on the left, the beach on the right.
+// A painted Lebu pirogue races back to the beach of Yoff on three lanes, seen from behind.
+// Swipe (or use the arrows) to change lane around the rocks, the nets and the pirogues heading out,
+// catch the golden fish, and on the surf bar swipe up to jump over the waves that cross every lane.
 import * as THREE from "three";
 import { toon, noOutline, setPaint } from "./toon.js";
 import { getEngine, sting, kora } from "./audio.js";
 
-// Along the lane: s = 0 out at sea, s = LANE at the beach. Across it: x, positive to the north (up on screen).
-const LANE = 64;
-const HALF = 5;
-const BAR0 = 40;
-const BAR1 = 53;
-const RESTART = 36.5;
-const CRUISE = 4.5;
-const FAST = 7;
-const SLOW = 0;
-const SIDE = 5;
-const WAVE_SPEED = 11;
-const WAVE_EVERY = 2.2;
+// Along the run: s = 0 out at sea, s = LANE at the beach. Across it: x, positive to the right on screen.
+const LANE = 260;
+const GAP = 2.4;
+const BAR0 = 150;
+const BAR1 = 232;
 const SEA_Y = -0.55;
-const BOAT_HALF = 2.6;
-const ROCKS = [[10, 0], [15, 2.6], [19, -2.4], [24, 0.5], [29, -1.5], [33, 2.2]];
-const FISH = [[6, 1.2], [10, -2], [14, -0.5], [18, 1.5], [23, 2.6], [27, -0.5], [31, 0.4], [37, -1]];
+const JUMP = 0.8;
+const JUMP_H = 1.8;
+const WAVE_SPEED = 2;
+const OUT_SPEED = 3;
+// Waves and outgoing pirogues only start moving once the boat is this close, so the run plays the same every time
+const WAKE = 26;
 const smooth = (t) => t * t * (3 - 2 * t);
+
+// [s, lane, kind, lane of the fish riding a wave's crest]
+const TRACK = [
+	[28, 0, "rock"], [36, -1, "fish"], [36, 1, "fish"], [44, 1, "rock"], [44, -1, "rock"], [52, 0, "fish"],
+	[60, -1, "net"], [68, 1, "boat"], [74, 0, "rock"], [80, -1, "fish"], [84, 1, "net"], [92, 0, "boat"],
+	[92, -1, "fish"], [100, -1, "rock"], [100, 1, "rock"], [108, 0, "fish"], [116, 1, "boat"], [122, -1, "net"],
+	[122, 0, "fish"], [130, 0, "rock"], [130, 1, "rock"], [138, -1, "fish"],
+	// The bar: waves across the whole sea, rolling slowly toward the beach
+	[158, 0, "wave", 0], [178, 0, "wave", 1], [190, 1, "rock"], [196, 0, "wave", -1], [208, -1, "rock"],
+	[212, 0, "wave", 1], [226, 0, "wave", 0], [238, 0, "fish"], [244, -1, "fish"], [250, 1, "fish"],
+];
+const FISH_TOTAL = TRACK.filter((t) => t[2] === "fish" || t[2] === "wave").length;
 
 // The hull's painted side: white base, a blue band of waves, a zigzag in the flag colours, a red rim,
 // a crescent with a star and a few stars, as on the pirogues of Yoff and Soumbédioune
@@ -217,7 +225,42 @@ function fishSprite() {
 	return t;
 }
 
-export function createPirogueChallenge({ alkebu, camera, onWin, onQuit }) {
+// Dashes of foam along the sea between two lanes, like the lines of a road
+function dashTexture() {
+	const c = document.createElement("canvas");
+	c.width = 128;
+	c.height = 32;
+	const g = c.getContext("2d");
+	g.fillStyle = "rgba(255,255,255,0.9)";
+	g.beginPath();
+	g.roundRect(10, 8, 70, 16, 8);
+	g.fill();
+	const t = new THREE.CanvasTexture(c);
+	t.wrapS = t.wrapT = THREE.RepeatWrapping;
+	return t;
+}
+
+function netTexture() {
+	const c = document.createElement("canvas");
+	c.width = 128;
+	c.height = 32;
+	const g = c.getContext("2d");
+	g.strokeStyle = "rgba(40,30,20,0.85)";
+	g.lineWidth = 2;
+	for (let x = -32; x < 160; x += 10) {
+		g.beginPath();
+		g.moveTo(x, 0);
+		g.lineTo(x + 32, 32);
+		g.moveTo(x + 32, 0);
+		g.lineTo(x, 32);
+		g.stroke();
+	}
+	const t = new THREE.CanvasTexture(c);
+	t.colorSpace = THREE.SRGBColorSpace;
+	return t;
+}
+
+export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }) {
 	const panel = document.getElementById("pirogue");
 	const $ = (sel) => panel.querySelector(sel);
 
@@ -228,90 +271,132 @@ export function createPirogueChallenge({ alkebu, camera, onWin, onQuit }) {
 	let clock = 0;
 	let wait = 0;
 	let unroll = 0;
-	let spawn = 0;
 	let fish = 0;
-	let capsized = 0;
-	let bumps = 0;
+	let hits = 0;
 	let finale = 0;
 	let phase = "";
 	let ashore = false;
-	const boat = { s: 0, x: 0, speed: 0, roll: 0, bump: 0, hold: 0, turn: 0 };
+	let msgTime = 0;
+	let cue = false;
+	const boat = { s: 0, x: 0, lane: 0, speed: 0, air: -1, jumpY: 0, safe: 0, shake: 0 };
 	const f = new THREE.Vector3(1, 0, 0);
-	const n = new THREE.Vector3(0, 0, -1);
+	const right = new THREE.Vector3(0, 0, 1);
 	const beach = new THREE.Vector3();
 	const origin = new THREE.Vector3();
-	const at = (s, x = 0, y = 0) => origin.clone().addScaledVector(f, s).addScaledVector(n, x).setY(y);
+	const at = (s, x = 0, y = 0) => origin.clone().addScaledVector(f, s).addScaledVector(right, x).setY(y);
 
 	// ---------- Scene pieces ----------
 
 	const sea = new THREE.Group();
 	const waterTex = streakTexture("#2f86c9", 26, 0.22);
-	waterTex.repeat.set(10, 16);
+	waterTex.repeat.set(36, 18);
 	const water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), noOutline(toon("#ffffff", { map: waterTex })));
 	water.rotation.x = -Math.PI / 2;
 	water.receiveShadow = true;
 	sea.add(water);
+	const dashTex = dashTexture();
+	dashTex.repeat.set(LANE / 4, 1);
+	const dashes = [-0.5, 0.5].map(() => {
+		const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), noOutline(new THREE.MeshBasicMaterial({ map: dashTex, transparent: true, opacity: 0.4, depthWrite: false })));
+		m.rotation.x = -Math.PI / 2;
+		sea.add(m);
+		return m;
+	});
 	const foamTex = streakTexture(null, 60, 0.75);
-	foamTex.repeat.set(3, 2);
-	const foam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), noOutline(new THREE.MeshBasicMaterial({ map: foamTex, transparent: true, opacity: 0.7, depthWrite: false })));
+	foamTex.repeat.set(8, 2);
+	const foam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), noOutline(new THREE.MeshBasicMaterial({ map: foamTex, transparent: true, opacity: 0.6, depthWrite: false })));
 	foam.rotation.x = -Math.PI / 2;
 	sea.add(foam);
-	const sand = new THREE.Mesh(new THREE.BoxGeometry(5, 0.3, 4.2), toon("#e9cf8f"));
+	const sand = new THREE.Mesh(new THREE.BoxGeometry(5, 0.3, 11), toon("#e9cf8f"));
 	sand.receiveShadow = true;
 	sea.add(sand);
 
-	const rockMat = toon("#5d5650");
-	const rocks = ROCKS.map(([s, x], i) => {
-		const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8 + (i % 3) * 0.15, 0), rockMat);
-		m.scale.y = 0.8;
-		m.rotation.set(i, i * 2, 0);
-		m.castShadow = true;
-		sea.add(m);
-		return { s, x, m };
-	});
-	const fishTex = fishSprite();
-	const fishes = FISH.map(([s, x], i) => {
-		const sp = new THREE.Sprite(noOutline(new THREE.SpriteMaterial({ map: fishTex, transparent: true, depthWrite: false })));
-		sp.scale.set(1.1, 0.55, 1);
-		sea.add(sp);
-		return { s, x, sp, phase: i * 1.7, taken: false };
-	});
+	// ---------- What comes toward the boat ----------
 
-	const waveMat = toon("#3f95d6");
-	const crestMat = noOutline(new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, depthWrite: false }));
-	const waves = [];
-	// A smooth hump of water across the lane that melts into the sea at both ends
+	const rockMat = toon("#5d5650");
+	const ringMat = noOutline(new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.45, depthWrite: false }));
+	const fishTex = fishSprite();
+	const netTex = netTexture();
+	const floatMat = toon("#f08a24");
+	const waveMat = toon("#6fb8ea");
+	const crestMat = noOutline(new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, depthWrite: false }));
+	// A smooth hump of water across the whole sea that melts into it at both ends
 	const humpGeo = (() => {
-		const geo = new THREE.PlaneGeometry(3.4, HALF * 2 + 8, 16, 12);
+		const geo = new THREE.PlaneGeometry(3.6, 20, 16, 12);
 		geo.rotateX(-Math.PI / 2);
 		const p = geo.attributes.position;
 		for (let i = 0; i < p.count; i++) {
-			const u = p.getX(i) / 1.7;
-			const v = p.getZ(i) / (HALF + 4);
+			const u = p.getX(i) / 1.8;
+			const v = p.getZ(i) / 10;
 			const across = Math.cos((Math.min(1, Math.abs(u)) * Math.PI) / 2) ** 2;
-			const ends = Math.min(1, (1 - Math.abs(v)) * 3);
+			const ends = Math.min(1, (1 - Math.abs(v)) * 2.5);
 			p.setY(i, across * ends);
 		}
 		geo.computeVertexNormals();
 		return geo;
 	})();
-	function makeWave(s) {
-		const g = new THREE.Group();
-		const ridge = new THREE.Mesh(humpGeo, waveMat);
-		ridge.receiveShadow = true;
-		g.add(ridge);
-		const crest = new THREE.Mesh(new THREE.PlaneGeometry(0.8, HALF * 2 + 3).rotateX(-Math.PI / 2), crestMat.clone());
-		g.add(crest);
-		sea.add(g);
-		const w = { s, g, ridge, crest, prev: s };
-		waves.push(w);
-		return w;
+
+	function fishMesh() {
+		const sp = new THREE.Sprite(noOutline(new THREE.SpriteMaterial({ map: fishTex, transparent: true, depthWrite: false })));
+		sp.scale.set(1.2, 0.6, 1);
+		return sp;
 	}
+
+	const things = TRACK.map(([s, lane, kind, fishLane], i) => {
+		const g = new THREE.Group();
+		const t = { s0: s, s, lane, kind, g, done: false, phase: i * 1.7 };
+		if (kind === "rock") {
+			const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95 + (i % 3) * 0.12, 0), rockMat);
+			m.scale.y = 0.95;
+			m.rotation.set(i, i * 2, 0);
+			m.position.y = 0.35;
+			m.castShadow = true;
+			const ring = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.5, 20), ringMat);
+			ring.rotation.x = -Math.PI / 2;
+			ring.position.y = 0.03;
+			g.add(m, ring);
+		} else if (kind === "fish") {
+			t.sp = fishMesh();
+			g.add(t.sp);
+		} else if (kind === "net") {
+			// A net hanging from a line of orange floats: low enough to jump over
+			const net = new THREE.Mesh(new THREE.PlaneGeometry(GAP * 0.95, 0.55), noOutline(new THREE.MeshBasicMaterial({ map: netTex, transparent: true, side: THREE.DoubleSide, depthWrite: false })));
+			net.rotation.y = Math.PI / 2;
+			net.position.y = 0.28;
+			g.add(net);
+			for (let k = -2; k <= 2; k++) {
+				const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), floatMat);
+				b.position.set(0, 0.6, k * GAP * 0.22);
+				g.add(b);
+			}
+		} else if (kind === "boat") {
+			// Another pirogue heading out to sea, bow toward us
+			const p = buildPirogue();
+			p.rotation.y = Math.PI;
+			p.position.y = 0.15;
+			t.hull = p;
+			g.add(p);
+		} else if (kind === "wave") {
+			const ridge = new THREE.Mesh(humpGeo, waveMat);
+			ridge.scale.y = 1.45;
+			ridge.receiveShadow = true;
+			const crest = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 18).rotateX(-Math.PI / 2), crestMat);
+			crest.position.y = 1.47;
+			g.add(ridge, crest);
+			// A golden fish leaps above the crest: only a jump in its lane catches it
+			t.fishLane = fishLane;
+			t.sp = fishMesh();
+			t.sp.position.set(0, 3.1, 0);
+			g.add(t.sp);
+		}
+		sea.add(g);
+		return t;
+	});
 
 	const pirogue = buildPirogue();
 	sea.add(pirogue);
 
-	// Spray when a wave or a rock hits the boat
+	// Spray when the boat hits something or lands
 	const drops = Array.from({ length: 18 }, () => {
 		const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), noOutline(new THREE.MeshBasicMaterial({ color: "#ffffff" })));
 		m.visible = false;
@@ -327,43 +412,26 @@ export function createPirogueChallenge({ alkebu, camera, onWin, onQuit }) {
 		}
 	}
 
-	// The height of the sea under a point of the lane: each wave is a bump that grows on the bar
-	function amp(s) {
-		if (s < BAR0 - 8) return 0.35;
-		if (s < BAR0) return 0.35 + ((s - (BAR0 - 8)) / 8) * 0.55;
-		if (s < BAR1) return 0.9;
-		return Math.max(0.15, 0.9 - (s - BAR1) * 0.12);
-	}
-	function height(s) {
-		let h = 0;
-		for (const w of waves) h += amp(w.s) * Math.exp(-(((s - w.s) / 1.5) ** 2));
-		return h;
-	}
-
-	// ---------- The panel's strip: the sea, the bar, the boat and the waves ----------
-
-	const strip = $(".strip");
-	const boatTick = strip.querySelector(".boat");
-	const waveTicks = [];
-	function drawStrip() {
-		boatTick.style.left = `${(boat.s / LANE) * 100}%`;
-		while (waveTicks.length < waves.length) {
-			const el = document.createElement("i");
-			el.className = "wave";
-			strip.appendChild(el);
-			waveTicks.push(el);
-		}
-		waveTicks.forEach((el, i) => {
-			const w = waves[i];
-			el.hidden = !w || w.s < 0;
-			if (w) {
-				el.style.left = `${(w.s / LANE) * 100}%`;
-				el.classList.toggle("breaking", w.s >= BAR0 && w.s <= BAR1);
+	// The far clouds ring the map out at sea: the ones over the run step aside while it lasts
+	const _c = new THREE.Vector3();
+	function clearClouds(on) {
+		if (!clouds) return;
+		for (const m of clouds.children) {
+			if (!on) {
+				m.visible = true;
+				continue;
 			}
-		});
+			m.getWorldPosition(_c);
+			const s = THREE.MathUtils.clamp((_c.x - origin.x) * f.x + (_c.z - origin.z) * f.z, -40, LANE + 10);
+			const near = at(s);
+			m.visible = Math.hypot(_c.x - near.x, _c.z - near.z) > m.scale.x * 4.6 + 24;
+		}
 	}
 
-	// ---------- Statue colours ----------
+	// ---------- The panel ----------
+
+	const boatTick = $(".strip .boat");
+	const jumpCue = document.getElementById("jump-cue");
 
 	let stages = [];
 	let painted = [];
@@ -372,125 +440,128 @@ export function createPirogueChallenge({ alkebu, camera, onWin, onQuit }) {
 		painted[i] = 0.001;
 	}
 
-	// ---------- Flow ----------
-
-	function start(r, p) {
-		region = r;
-		player = p;
-		engine = getEngine();
-		// The sea opens to the west of the peninsula's tip, where the Atlantic is
-		const tip = region.top.reduce((a, b) => (b.x < a.x ? b : a));
-		beach.set(tip.x + 0.6, 0, tip.z);
-		f.set(1, 0, 0);
-		n.set(0, 0, -1);
-		origin.copy(beach).addScaledVector(f, -LANE);
-		// The fisherman looks out to sea
-		region.statue.rotation.y = Math.atan2(-f.x, -f.z);
-
-		water.scale.set(LANE + 40, HALF * 2 + 150, 1);
-		water.position.copy(at(LANE / 2 - 8, 0, SEA_Y));
-		foam.scale.set(BAR1 - BAR0, HALF * 2 + 4, 1);
-		foam.position.copy(at((BAR0 + BAR1) / 2, 0, SEA_Y + 0.03));
-		sand.position.copy(at(LANE - 0.8, 0, -0.2));
-		sand.rotation.z = 0.12;
-		for (const k of rocks) k.m.position.copy(at(k.s, k.x, SEA_Y + 0.15));
-		for (const fi of fishes) {
-			fi.taken = false;
-			fi.sp.visible = true;
-		}
-		for (const w of waves.splice(0)) w.g.removeFromParent();
-		for (const el of waveTicks) el.hidden = true;
-		region.group.add(sea);
-		sea.position.set(0, 0, 0);
-		unroll = 0;
-		sea.scale.set(1, 1, 1);
-
-		stages = region.statue.userData.stages;
-		painted = stages.map(() => 0);
-		stages.forEach((list) => list.forEach((m) => setPaint(m, 0)));
-
-		boat.s = 0;
-		boat.x = 0;
-		boat.speed = 0;
-		boat.roll = 0;
-		boat.bump = 0;
-		boat.turn = 0;
-		ashore = false;
-		fish = 0;
-		capsized = 0;
-		bumps = 0;
-		spawn = 0;
-		clock = 0;
-		finale = 0;
-		alkebu.setSit(true);
-		placeBoat(0);
-		drawStats();
-		setPhase("ready");
-		panel.classList.add("on");
-		mode = "ready";
-		wait = 0;
-	}
-
 	function setPhase(p) {
 		if (phase === p) return;
 		phase = p;
 		const [title, tip] = {
-			ready: ["Au large", "Prépare-toi. La plage est à droite, tout au bout."],
-			rocks: ["Les rochers", "Monte ou descends pour éviter les rochers. Attrape les poissons au passage."],
-			bar: ["La barre", "Les vagues cassent dans l'écume. Attends qu'une vague passe, puis rame à fond avant la suivante."],
+			ready: ["Au large", "Prépare-toi. La plage de Yoff est droit devant."],
+			rocks: ["Les rochers", "Glisse à gauche ou à droite (← →) pour changer de voie. Attrape les poissons d'or."],
+			bar: ["La barre", "Les vagues barrent toute la mer : glisse vers le haut (↑) pour sauter par-dessus."],
 			beach: ["La plage", "La barre est passée. Ramène la pirogue sur le sable !"],
 		}[p];
 		$(".level b").textContent = title;
-		say("");
 		$(".tip").textContent = tip;
 	}
 
 	function drawStats() {
-		$(".fish b").textContent = `${fish} / ${FISH.length}`;
-		$(".spills b").textContent = String(capsized);
+		$(".fish b").textContent = `${fish} / ${FISH_TOTAL}`;
+		$(".spills b").textContent = String(hits);
 	}
 
 	function say(text, kind = "") {
 		const msg = $(".msg");
 		msg.textContent = text;
 		msg.className = "msg" + (text ? " on" : "") + (kind ? ` ${kind}` : "");
+		msgTime = clock;
+	}
+
+	// ---------- Flow ----------
+
+	function start(r, p) {
+		region = r;
+		player = p;
+		engine = getEngine();
+		// The run ends at the tip of the peninsula, facing the open Atlantic to the west
+		const tip = region.top.reduce((a, b) => (b.x < a.x ? b : a));
+		beach.set(tip.x + 0.6, 0, tip.z);
+		f.set(1, 0, 0);
+		right.set(-f.z, 0, f.x);
+		origin.copy(beach).addScaledVector(f, -LANE);
+		// The fisherman looks out to sea
+		region.statue.rotation.y = Math.atan2(-f.x, -f.z);
+
+		water.scale.set(LANE + 60, 160, 1);
+		water.position.copy(at(LANE / 2 - 10, 0, SEA_Y));
+		dashes.forEach((m, i) => {
+			m.scale.set(LANE, 0.35, 1);
+			m.position.copy(at(LANE / 2, (i - 0.5) * GAP, SEA_Y + 0.02));
+		});
+		foam.scale.set(BAR1 - BAR0 + 6, 18, 1);
+		foam.position.copy(at((BAR0 + BAR1) / 2, 0, SEA_Y + 0.03));
+		sand.position.copy(at(LANE + 0.4, 0, -0.2));
+		sand.rotation.set(0, 0, 0.12);
+		for (const t of things) {
+			t.s = t.s0;
+			t.done = false;
+			t.g.visible = true;
+			if (t.sp) t.sp.visible = true;
+			t.g.position.copy(at(t.s, t.lane * GAP, SEA_Y));
+		}
+		region.group.add(sea);
+		unroll = 0;
+
+		stages = region.statue.userData.stages;
+		painted = stages.map(() => 0);
+		stages.forEach((list) => list.forEach((m) => setPaint(m, 0)));
+
+		Object.assign(boat, { s: 0, x: 0, lane: 0, speed: 0, air: -1, jumpY: 0, safe: 0, shake: 0 });
+		ashore = false;
+		fish = 0;
+		hits = 0;
+		clock = 0;
+		finale = 0;
+		alkebu.setSit(true);
+		placeBoat();
+		drawStats();
+		say("");
+		setPhase("ready");
+		panel.classList.add("on");
+		mode = "ready";
+		wait = 0;
 	}
 
 	const _q = new THREE.Quaternion();
 	const _e = new THREE.Euler();
-	function placeBoat(dt) {
-		const y = SEA_Y + 0.15 + height(boat.s) * 0.85 - (mode === "capsize" ? Math.min(1, wait) * 0.5 : 0);
+	const UP = new THREE.Vector3(0, 1, 0);
+	function placeBoat() {
+		const y = SEA_Y + 0.15 + boat.jumpY + Math.sin(clock * 2.3) * 0.04;
 		pirogue.position.copy(at(boat.s, boat.x, y));
-		const pitch = Math.atan2(height(boat.s + 1.2) - height(boat.s - 1.2), 2.4) * 0.85;
-		const turn = THREE.MathUtils.clamp(boat.turn, -0.35, 0.35);
-		// Hull along +x: point it at the beach, nose up on the swell, rolling when it capsizes
-		_e.set(boat.roll + Math.sin(clock * 1.7) * 0.04, Math.atan2(-f.z, f.x) + turn, pitch, "YXZ");
+		if (boat.shake > 0) pirogue.position.addScaledVector(right, Math.sin(boat.shake * 40) * boat.shake * 0.35);
+		const lean = THREE.MathUtils.clamp(boat.lane * GAP - boat.x, -1.5, 1.5);
+		// Nose up as it takes off, down as it lands
+		const pitch = boat.air >= 0 ? Math.cos((Math.PI * boat.air) / JUMP) * 0.32 : 0;
+		_e.set(lean * 0.12 + Math.sin(clock * 1.7) * 0.04, Math.atan2(-f.z, f.x) - lean * 0.14, pitch, "YXZ");
 		pirogue.quaternion.setFromEuler(_e);
-		if (boat.bump > 0) pirogue.position.addScaledVector(n, Math.sin(boat.bump * 40) * boat.bump * 0.3);
 		pirogue.userData.flag.rotation.y = Math.sin(clock * 9) * 0.25;
 		pirogue.updateMatrixWorld(true);
 		// Alkebu sits on the back bench, facing the bow
 		const seat = pirogue.localToWorld(pirogue.userData.seat.clone());
 		alkebu.group.position.copy(seat);
-		alkebu.group.quaternion.copy(pirogue.quaternion).multiply(_q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2));
+		alkebu.group.quaternion.copy(pirogue.quaternion).multiply(_q.setFromAxisAngle(UP, Math.PI / 2));
 		player.pos.copy(seat).setY(0);
 	}
 
 	// won: the sea and the beached pirogue stay below the fisherman
 	function stop(won = false) {
 		mode = "off";
+		clearClouds(false);
+		cue = false;
+		jumpCue.classList.remove("on");
 		panel.classList.remove("on");
-		if (won) for (const w of waves.splice(0)) w.g.removeFromParent();
+		if (won) for (const t of things) t.g.visible = false;
 		else sea.removeFromParent();
 		alkebu.setSit(false);
 		alkebu.group.quaternion.identity();
 	}
 
 	function finish() {
-		// The boat runs up the sand; she jumps out onto the beach
 		mode = "finale";
+		cue = false;
+		jumpCue.classList.remove("on");
 		finale = 0;
-		boat.speed = 0;
+		boat.lane = 0;
+		boat.air = -1;
+		boat.jumpY = 0;
 		sting(engine, true);
 		say("La pirogue est sur la plage !", "good");
 		setPhase("beach");
@@ -504,48 +575,49 @@ export function createPirogueChallenge({ alkebu, camera, onWin, onQuit }) {
 		onQuit();
 	}
 
+	function hit(t, text) {
+		t.done = true;
+		hits++;
+		const lost = fish > 0;
+		fish = Math.max(0, fish - 1);
+		drawStats();
+		boat.speed = 3;
+		boat.safe = 1;
+		boat.shake = 0.6;
+		splash(pirogue.position.clone().setY(SEA_Y + 0.6), t.kind === "wave" ? 1.3 : 0.7);
+		sting(engine, false);
+		say(text + (lost ? " Un poisson tombe à l'eau." : ""), "bad");
+	}
+
+	function catchFish(t) {
+		t.sp.visible = false;
+		fish++;
+		drawStats();
+		kora(engine, [523.25, 587.33, 659.25, 783.99][fish % 4], engine.ctx.currentTime, 0.7);
+	}
+
 	// ---------- Frame ----------
 
-	function update(dt, inp, axis) {
+	const LEFT = ["ArrowLeft", "KeyA", "KeyQ", "SwipeLeft"];
+	const RIGHT = ["ArrowRight", "KeyD", "SwipeRight"];
+	const JUMPS = ["ArrowUp", "KeyW", "KeyZ", "Space", "SwipeUp"];
+	const any = (inp, codes) => codes.some((c) => inp.pressed.has(c));
+
+	function update(dt, inp) {
 		if (mode === "off") return;
 		clock += dt;
 		wait += dt;
-		waterTex.offset.x -= dt * 0.12;
 		foamTex.offset.x -= dt * 0.35;
-		foam.material.opacity = 0.55 + 0.2 * Math.sin(clock * 3);
+		clearClouds(true);
+		foam.material.opacity = 0.5 + 0.15 * Math.sin(clock * 3);
 		if (mode !== "finale" && inp.pressed.has("Escape")) return quit();
 
 		// The sea unrolls from the beach out to the open water
 		unroll = Math.min(1, unroll + dt / 1.2);
-		const k = smooth(unroll);
-		water.scale.x = (LANE + 40) * Math.max(0.02, k);
-		water.position.copy(at(LANE + 12 - ((LANE + 40) * Math.max(0.02, k)) / 2, 0, SEA_Y));
+		const k = Math.max(0.02, smooth(unroll));
+		water.scale.x = (LANE + 60) * k;
+		water.position.copy(at(LANE + 20 - water.scale.x / 2, 0, SEA_Y));
 
-		// Waves roll in from the open sea all the time
-		spawn -= dt;
-		if (spawn <= 0 && mode !== "finale") {
-			makeWave(-8);
-			spawn = WAVE_EVERY;
-		}
-		for (const w of waves) {
-			w.prev = w.s;
-			w.s += WAVE_SPEED * dt;
-			const a = amp(w.s);
-			w.g.position.copy(at(w.s, 0, SEA_Y - 0.02));
-			// Higher and steeper on the bar, the foam riding on its top
-			w.ridge.scale.set(1, a * 0.95, 1);
-			w.crest.position.y = a * 0.95 + 0.02;
-			const breaking = w.s >= BAR0 && w.s <= BAR1 + 2;
-			w.crest.material.opacity += ((breaking ? 0.95 : w.s > BAR1 ? 0.45 : 0.25) - w.crest.material.opacity) * Math.min(1, dt * 8);
-			w.crest.scale.x = breaking ? 1.6 : 1;
-		}
-		while (waves.length && waves[0].s > LANE + 1) waves.shift().g.removeFromParent();
-
-		for (const fi of fishes) {
-			if (fi.taken) continue;
-			fi.sp.position.copy(at(fi.s, fi.x, SEA_Y + 0.6 + Math.abs(Math.sin(clock * 2.6 + fi.phase)) * 1.1));
-			fi.sp.material.rotation = Math.cos(clock * 2.6 + fi.phase) * 0.6;
-		}
 		for (const d of drops) {
 			if (!d.m.visible) continue;
 			d.life -= dt;
@@ -553,10 +625,12 @@ export function createPirogueChallenge({ alkebu, camera, onWin, onQuit }) {
 			d.m.position.addScaledVector(d.v, dt);
 			if (d.life <= 0) d.m.visible = false;
 		}
-		boat.bump = Math.max(0, boat.bump - dt);
-		boat.hold = Math.max(0, boat.hold - dt);
+		boat.shake = Math.max(0, boat.shake - dt);
+		boat.safe = Math.max(0, boat.safe - dt);
+		// Blink while the boat recovers from a hit
+		pirogue.visible = boat.safe <= 0 || Math.floor(clock * 12) % 2 === 0;
 
-		// Statue colours: one stage past the rocks, one past the bar, the last on the beach
+		// Statue colours: one stage at the bar, one past it, the last on the beach
 		painted.forEach((v, i) => {
 			if (v > 0 && v < 1) {
 				painted[i] = Math.min(1, v + dt / 1.2);
@@ -564,81 +638,87 @@ export function createPirogueChallenge({ alkebu, camera, onWin, onQuit }) {
 			}
 		});
 
+		// Moving things: outgoing pirogues come toward us, waves roll toward the beach
+		for (const t of things) {
+			const near = t.s - boat.s < WAKE;
+			if (t.kind === "boat" && near) t.s -= OUT_SPEED * dt;
+			if (t.kind === "wave" && near && mode !== "finale") t.s += WAVE_SPEED * dt;
+			const bob = t.kind === "fish" ? 0.7 + Math.abs(Math.sin(clock * 2.6 + t.phase)) * 0.4 : t.kind === "boat" ? 0.05 * Math.sin(clock * 2 + t.phase) : 0;
+			t.g.position.copy(at(t.s, t.kind === "wave" ? 0 : t.lane * GAP, SEA_Y + bob));
+			if (t.kind === "wave") t.sp.position.copy(right).multiplyScalar(t.fishLane * GAP).setY(3.1);
+			if (t.sp) t.sp.material.rotation = Math.cos(clock * 2.6 + t.phase) * 0.5;
+		}
+
 		if (mode === "ready") {
 			if (wait > 1.6) {
-				mode = "row";
+				mode = "run";
+				boat.speed = 8;
 				setPhase("rocks");
-				say("");
 			}
-		} else if (mode === "row") {
-			// Right rows hard, left holds back to wait for the right moment; up and down move across
-			const want = axis.x > 0.2 ? FAST : axis.x < -0.2 ? SLOW : CRUISE;
-			const target = boat.hold > 0 ? 0 : want;
-			boat.speed += (target - boat.speed) * Math.min(1, dt * 3);
-			boat.s = Math.min(LANE - 1.5, boat.s + boat.speed * dt);
-			const dx = axis.y * SIDE * dt;
-			boat.x = THREE.MathUtils.clamp(boat.x + dx, -HALF + 0.6, HALF - 0.6);
-			boat.turn += (axis.y * 0.3 - boat.turn) * Math.min(1, dt * 5);
+		} else if (mode === "run") {
+			if (any(inp, LEFT)) boat.lane = Math.max(-1, boat.lane - 1);
+			if (any(inp, RIGHT)) boat.lane = Math.min(1, boat.lane + 1);
+			if (any(inp, JUMPS) && boat.air < 0) boat.air = 0;
+			boat.x += (boat.lane * GAP - boat.x) * Math.min(1, dt * 12);
+			if (boat.air >= 0) {
+				boat.air += dt;
+				if (boat.air >= JUMP) {
+					boat.air = -1;
+					splash(pirogue.position.clone().setY(SEA_Y + 0.3), 0.4);
+				}
+			}
+			boat.jumpY = boat.air >= 0 ? JUMP_H * Math.sin((Math.PI * boat.air) / JUMP) : 0;
+			const base = 8 + (3 * boat.s) / LANE;
+			boat.speed += (base - boat.speed) * Math.min(1, dt * (boat.speed < base ? 1.2 : 3));
+			boat.s = Math.min(LANE - 1.6, boat.s + boat.speed * dt);
 
-			for (const r of rocks) {
-				if (boat.bump > 0) break;
-				const ds = r.s - boat.s;
-				if (ds > -BOAT_HALF && ds < BOAT_HALF + 0.4 && Math.abs(r.x - boat.x) < 1.1) {
-					bumps++;
-					boat.bump = 0.6;
-					boat.hold = 0.5;
-					boat.speed = 0;
-					boat.s = Math.max(0, boat.s - 1.8);
-					splash(at(r.s, r.x, SEA_Y + 0.5), 0.6);
-					sting(engine, false);
-					say("Un rocher ! Passe au-dessus ou en dessous.", "bad");
+			const airborne = boat.jumpY > 0.6;
+			for (const t of things) {
+				if (t.done) continue;
+				const rel = t.s - boat.s;
+				const inLane = Math.abs(t.lane * GAP - boat.x) < 1.25;
+				if (t.kind === "wave") {
+					// The crest passes under the bow: fine in the air, a hit on the water
+					if (t.fishLane !== undefined && t.sp.visible && Math.abs(rel) < 1.6 && boat.jumpY > 1 && Math.abs(t.fishLane * GAP - boat.x) < 1.25) catchFish(t);
+					if (rel <= 0.4) {
+						if (boat.jumpY > 0.35 || boat.safe > 0) t.done = true;
+						else hit(t, "La vague t'a frappée ! Saute au moment où elle arrive.");
+						t.sp.visible = false;
+					}
+				} else if (t.kind === "fish") {
+					if (inLane && Math.abs(rel) < 1.8) {
+						t.done = true;
+						catchFish(t);
+					}
+				} else if (inLane && rel > -2.4 && rel < 2.8 && boat.safe <= 0) {
+					if (t.kind === "net" && airborne) continue;
+					hit(t, t.kind === "rock" ? "Un rocher !" : t.kind === "net" ? "Pris dans un filet ! Saute par-dessus (↑)." : "Une pirogue ! Change de voie.");
 				}
+				if (rel < -3 && t.kind !== "wave") t.done = true;
 			}
-			for (const fi of fishes) {
-				if (fi.taken || Math.abs(fi.s - boat.s) > 1.8 || Math.abs(fi.x - boat.x) > 1.3) continue;
-				fi.taken = true;
-				fi.sp.visible = false;
-				fish++;
-				drawStats();
-				kora(engine, [523.25, 587.33, 659.25, 783.99][fish % 4], engine.ctx.currentTime, 0.7);
+
+			// The next wave close ahead: tell her to jump, in the middle of the screen
+			const next = things.find((t) => t.kind === "wave" && !t.done && t.s > boat.s);
+			const close = !!next && next.s - boat.s < 5 && boat.air < 0 && boat.safe <= 0;
+			if (close !== cue) jumpCue.classList.toggle("on", (cue = close));
+			if (clock - msgTime > 2.4 && $(".msg").textContent) say("");
+
+			if (boat.s > BAR0 - 12 && phase === "rocks") {
+				setPhase("bar");
+				paintStage(0);
 			}
-			// A breaking wave that catches the boat on the bar rolls it over
-			for (const w of waves) {
-				if (w.prev < boat.s && w.s >= boat.s && boat.s >= BAR0 && boat.s <= BAR1) {
-					capsized++;
-					drawStats();
-					sting(engine, false);
-					splash(pirogue.position.clone().setY(SEA_Y + 0.6), 1.3);
-					say("Chavirée ! Laisse passer la vague, puis fonce juste derrière elle.", "bad");
-					mode = "capsize";
-					wait = 0;
-					break;
-				}
+			if (boat.s > BAR1 + 4 && phase === "bar") {
+				setPhase("beach");
+				paintStage(1);
+				sting(engine, true);
+				say("La barre est passée !", "good");
 			}
-			if (mode === "row") {
-				if (boat.s > BAR0 - 2 && phase === "rocks") {
-					setPhase("bar");
-					paintStage(0);
-				}
-				if (boat.s > BAR1 && phase === "bar") {
-					setPhase("beach");
-					paintStage(1);
-					sting(engine, true);
-					say("La barre est passée !", "good");
-				}
-				if (boat.s >= LANE - 1.6) finish();
-			}
-		} else if (mode === "capsize") {
-			boat.roll = Math.min(Math.PI * 0.85, (wait / 0.6) * Math.PI * 0.85);
-			boat.speed = 0;
-			if (wait > 1.5) {
-				boat.s = RESTART;
-				boat.roll = 0;
-				mode = "row";
-				say("Encore une fois. Regarde les vagues sur la bande du panneau.", "");
-			}
+			if (boat.s >= LANE - 1.6) finish();
 		} else if (mode === "finale") {
 			finale += dt;
+			// The boat glides up the sand
+			boat.x += (0 - boat.x) * Math.min(1, dt * 4);
+			boat.s = Math.min(LANE - 0.6, boat.s + 3 * dt * Math.max(0, 1 - finale));
 			if (finale > 0.9 && !ashore) {
 				ashore = true;
 				// Out of the boat, onto the sand
@@ -651,30 +731,29 @@ export function createPirogueChallenge({ alkebu, camera, onWin, onQuit }) {
 				paintStage(2);
 			}
 			if (finale > 3.4) {
+				pirogue.visible = true;
 				stop(true);
-				onWin({ fish, capsized, bumps, total: FISH.length });
+				onWin({ fish, hits, total: FISH_TOTAL });
 				return;
 			}
 		}
-		if (!ashore) placeBoat(dt);
-		drawStrip();
+		if (!ashore) placeBoat();
+		boatTick.style.left = `${(boat.s / LANE) * 100}%`;
 	}
 
-	// From the side: the open sea on the left, the beach on the right; on the fisherman at the end
+	// From behind the boat, the beach ahead; on the fisherman at the end
 	function cameraTarget(pos, look) {
 		if (ashore) {
 			look.copy(region.spot).add(new THREE.Vector3(0, 2.2, 0));
-			pos.copy(region.spot).addScaledVector(f, -7).addScaledVector(n, -4.5).setY(4.2);
+			pos.copy(region.spot).addScaledVector(f, -7.5).addScaledVector(right, 3).setY(3.8);
 			return;
 		}
-		look.copy(at(Math.min(boat.s + 1.5, LANE - 4), 0, SEA_Y));
-		pos.copy(look).addScaledVector(n, -13).addScaledVector(f, -2).setY(6.5);
-		// On a narrow screen rise until about twenty units of sea fit across
+		// Back off until the three lanes fit across the screen at the boat
 		const halfWide = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
-		// An upright phone keeps a closer view: the strip in the panel shows the waves coming
-		const need = (camera.aspect < 1 ? 6.5 : 10) / Math.tan(halfWide);
-		const have = pos.distanceTo(look);
-		if (need > have) pos.sub(look).multiplyScalar(need / have).add(look);
+		const back = Math.max(8.5, 3.8 / Math.tan(halfWide));
+		const s = Math.min(boat.s, LANE - 3);
+		pos.copy(at(s - back, boat.x * 0.45, 3 + back * 0.36));
+		look.copy(at(s + 7, boat.x * 0.3, 0));
 	}
 
 	// Dev shortcut: the boat is carried to the beach, the finale and the story still play
@@ -683,7 +762,6 @@ export function createPirogueChallenge({ alkebu, camera, onWin, onQuit }) {
 		paintStage(0);
 		paintStage(1);
 		boat.s = LANE - 1.6;
-		boat.roll = 0;
 		finish();
 	}
 
@@ -692,9 +770,16 @@ export function createPirogueChallenge({ alkebu, camera, onWin, onQuit }) {
 		update,
 		cameraTarget,
 		skip,
-		peek: () => ({ mode, s: boat.s, x: boat.x, fish, capsized, bumps, waves: waves.map((w) => +w.s.toFixed(1)) }),
+		peek: () => ({
+			mode, s: +boat.s.toFixed(1), x: +boat.x.toFixed(2), lane: boat.lane, jumpY: +boat.jumpY.toFixed(2), speed: +boat.speed.toFixed(1), fish, hits, phase,
+			ahead: things.filter((t) => !t.done && t.s - boat.s > -3 && t.s - boat.s < 24).map((t) => [t.kind, +(t.s - boat.s).toFixed(1), t.lane, t.fishLane]),
+		}),
 		get active() {
 			return mode !== "off";
+		},
+		// The camera follows the run tightly, then glides to the fisherman
+		get ashore() {
+			return ashore;
 		},
 	};
 }

@@ -746,6 +746,7 @@ export function buildWorld(scene) {
 
 	const world = {
 		regions,
+		clouds,
 		// Raised paintings stand across island borders: every camera and every landing keeps clear of them
 		landmarks: { blockers: [], volumes: [] },
 		pickables,
