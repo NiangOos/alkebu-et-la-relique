@@ -254,8 +254,82 @@ const KINDS = {
 
 const flat = (g) => (g.index ? g.toNonIndexed() : g);
 
-// How wide each kind is on the ground, so Alkebu walks around it
-const FOOT = { baobab: 0.9, hut: 1.15, palm: 0.25, dune: 1.8, acacia: 0.25, hill: 2.6, rock: 0.9, salt: 0.6, stones: 0, house: 1.3 };
+// Alkebu bumps into whatever stands between her ankles and the top of her braids
+const ANKLE = 0.25;
+const HEAD = 2.15;
+// Her own radius on the ground, skirt included
+const BODY = 0.45;
+
+// The ground circles a shape covers, in the coordinates of its geometry: its cut between `low` and her head.
+// A compact part gets one circle around it; a long one (a dune) a row of circles along its length.
+function footprint(geo, out, low = ANKLE) {
+	geo.computeBoundingBox();
+	if (geo.boundingBox.max.y <= low || geo.boundingBox.min.y >= HEAD) return;
+	const pos = geo.attributes.position;
+	const pts = [];
+	const keep = (i) => {
+		const y = pos.getY(i);
+		if (y >= low && y <= HEAD) pts.push([pos.getX(i), pos.getZ(i)]);
+	};
+	// Where an edge crosses the bottom or the top of the band
+	const cross = (i, j) => {
+		const yi = pos.getY(i), yj = pos.getY(j);
+		for (const h of [low, HEAD]) {
+			if ((yi - h) * (yj - h) >= 0) continue;
+			const t = (h - yi) / (yj - yi);
+			pts.push([pos.getX(i) + (pos.getX(j) - pos.getX(i)) * t, pos.getZ(i) + (pos.getZ(j) - pos.getZ(i)) * t]);
+		}
+	};
+	const idx = geo.index;
+	const corner = (k) => (idx ? idx.getX(k) : k);
+	const n = idx ? idx.count : pos.count;
+	for (let k = 0; k + 2 < n; k += 3) {
+		const a = corner(k), b = corner(k + 1), c = corner(k + 2);
+		keep(a);
+		cross(a, b);
+		cross(b, c);
+		cross(c, a);
+	}
+	if (!pts.length) return;
+	let mx = 0, mz = 0;
+	for (const [x, z] of pts) {
+		mx += x;
+		mz += z;
+	}
+	mx /= pts.length;
+	mz /= pts.length;
+	// Main direction of the shape on the ground
+	let xx = 0, zz = 0, xz = 0;
+	for (const [x, z] of pts) {
+		xx += (x - mx) ** 2;
+		zz += (z - mz) ** 2;
+		xz += (x - mx) * (z - mz);
+	}
+	const a = 0.5 * Math.atan2(2 * xz, xx - zz);
+	const ux = Math.cos(a), uz = Math.sin(a);
+	let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+	for (const [x, z] of pts) {
+		const u = (x - mx) * ux + (z - mz) * uz;
+		const v = -(x - mx) * uz + (z - mz) * ux;
+		u0 = Math.min(u0, u); u1 = Math.max(u1, u);
+		v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+	}
+	const half = (v1 - v0) / 2;
+	const vc = (v0 + v1) / 2;
+	const at = (u) => ({ x: mx + u * ux - vc * uz, z: mz + u * uz + vc * ux });
+	if (u1 - u0 <= 2.6 * half) {
+		const c = at((u0 + u1) / 2);
+		let r = 0;
+		for (const [x, z] of pts) r = Math.max(r, Math.hypot(x - c.x, z - c.z));
+		out.push({ ...c, r });
+		return;
+	}
+	const count = Math.ceil((u1 - u0 - 2 * half) / half) + 1;
+	for (let i = 0; i < count; i++) out.push({ ...at(u0 + half + ((u1 - u0 - 2 * half) * i) / (count - 1)), r: half });
+}
+
+// Dunes are soft: she may tread on their low rim, only their body stops her
+const LOW = { dune: 0.55 };
 
 function buildDecor(region, inner, ground, avoid) {
 	const r = rng(hash(region.id));
@@ -280,7 +354,6 @@ function buildDecor(region, inner, ground, avoid) {
 	for (const s of spots) {
 		const kind = region.decor[(r() * region.decor.length) | 0];
 		const k = 0.8 + r() * 0.5;
-		if (FOOT[kind]) colliders.push({ x: s.x, z: s.z, r: FOOT[kind] * k });
 		const m = new THREE.Matrix4().compose(
 			new THREE.Vector3(s.x, 0, s.z),
 			new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * Math.PI * 2, 0)),
@@ -289,6 +362,7 @@ function buildDecor(region, inner, ground, avoid) {
 		for (const [geo, color] of KINDS[kind](r, ground)) {
 			const g = flat(geo);
 			g.applyMatrix4(m);
+			footprint(g, colliders, LOW[kind]);
 			if (!byColor.has(color)) byColor.set(color, []);
 			byColor.get(color).push(g);
 		}
@@ -553,7 +627,11 @@ export function buildWorld(scene) {
 
 		const groundTone = "#" + new THREE.Color(def.ground).offsetHSL(0.01, 0.04, -0.07).getHexString();
 		const { meshes: decor, colliders } = buildDecor(def, inner, groundTone, [{ x: spot.x, z: spot.z, r: 12 }]);
-		colliders.push({ x: spot.x, z: spot.z, r: 1.5 });
+		// The statue's own shape: its base, and for Lat Dior the horse
+		statue.updateMatrixWorld(true);
+		statue.traverse((o) => {
+			if (o.isMesh) footprint(o.geometry.clone().applyMatrix4(o.matrixWorld), colliders);
+		});
 		for (const m of decor) group.add(m);
 
 		const el = document.createElement("div");
@@ -604,7 +682,7 @@ export function buildWorld(scene) {
 		walkable(x, z, margin = 0.5) {
 			for (const r of regions.values()) {
 				if (!r.open || !pointIn(r.top, x, z) || edgeDist(r.top, x, z) < margin) continue;
-				if (r.colliders.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + 0.3) ** 2)) return null;
+				if (r.colliders.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + BODY) ** 2)) return null;
 				return r;
 			}
 			return null;
