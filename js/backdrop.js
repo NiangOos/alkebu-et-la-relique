@@ -3,7 +3,12 @@
 import * as THREE from "three";
 import { toon } from "./toon.js";
 
-const FILES = { saintlouis: "assets/backdrop-saintlouis.webp", louga: "assets/backdrop-louga.webp" };
+const FILES = {
+	saintlouis: "assets/backdrop-saintlouis.webp",
+	louga: "assets/backdrop-louga.webp",
+	diourbel: "assets/backdrop-diourbel.webp",
+	dakar: "assets/backdrop-dakar.webp",
+};
 const HEIGHT = 6;
 const RISE = 1.6;
 

@@ -522,6 +522,8 @@ function startPoet(region) {
 	setMode("puzzle");
 	world.setActive(null);
 	poet.start(region, player, poetDir);
+	// The painting stands well behind the poet's board
+	backdrops.raise(region.def.id, player.pos, 10.5);
 }
 
 function startStrategy(region) {
