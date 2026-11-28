@@ -103,8 +103,28 @@ for (const id of ORDER) {
 // ---------- Progress ----------
 
 const done = new Set();
-// Developer option: from the map, jump straight to any region whose challenge is built
-const DEV = flags.has("debug") || flags.has("dev");
+// Developer option: from the map, jump straight to any region whose challenge is built.
+// A switch on the map turns it on, and the browser remembers it for the next visit.
+let DEV = flags.has("debug") || flags.has("dev");
+try {
+	const saved = localStorage.getItem("alkebu-dev-jump");
+	if (saved) DEV = saved === "1";
+} catch {}
+const devJump = $("dev-jump");
+function drawDevJump() {
+	devJump.classList.toggle("on", DEV);
+	devJump.setAttribute("aria-pressed", String(DEV));
+	devJump.querySelector("b").textContent = DEV ? "oui" : "non";
+}
+drawDevJump();
+devJump.addEventListener("click", () => {
+	DEV = !DEV;
+	try {
+		localStorage.setItem("alkebu-dev-jump", DEV ? "1" : "0");
+	} catch {}
+	drawDevJump();
+	toast("Accès direct aux défis", DEV ? "Clique une région de la carte pour faire son défi" : "Les royaumes se réveillent dans l'ordre");
+});
 for (const id of flags.get("unlock") === "all" ? REGIONS.map((r) => r.id) : [ORDER[0]]) world.setOpen(id, true);
 const nextActive = () => ORDER.find((id) => !done.has(id) && world.regions.get(id).open) || null;
 world.setActive(nextActive());

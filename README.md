@@ -35,12 +35,14 @@ Pour l'héberger sur NVIDIA Brev (nginx dans Docker + lien public), voir [deploy
 | --- | --- |
 | `#debug` | Pas d'écran titre, touche P pour réveiller la région active d'un coup, saut direct vers un défi depuis la carte (voir `#dev`) |
 | `#debug&title` | Mode debug avec l'écran titre |
-| `#dev` | Option développeur, écran titre gardé : sur la carte (M), un clic sur une région dont le défi existe y emmène directement, même grise. Les régions d'avant comptent comme réveillées |
+| `#dev` | Allume l'accès direct aux défis (voir plus bas), écran titre gardé |
 | `#map` | Démarre sur la vue de la carte |
 | `#lan` | Le QR code de l'écran titre donne l'adresse wifi de `serve.py` au lieu du lien en ligne |
 | `#unlock=all` | Ouvre les 14 régions |
 
 Les options se combinent : `#debug&map`.
+
+Sans aucune option, le bouton « Accès direct aux défis » en haut à gauche de la carte (M ou le bouton Carte) fait la même chose : une fois sur « oui », un clic sur une région dont le défi existe y emmène directement, même grise. Les régions d'avant comptent comme réveillées. Le navigateur s'en souvient pour la prochaine fois.
 
 Pendant un défi, le bouton « Passer le défi » (ou la touche N) le compte comme gagné : l'animation de la statue et la suite de l'histoire restent. Il est toujours là, pour les tests comme pour la démo.
 
