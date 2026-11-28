@@ -6,6 +6,7 @@ import * as THREE from "three";
 export const HORSE = { coat: "#8a4a22", dark: "#5e3216", mane: "#1b1410", blaze: "#f4efe4", blanket: "#c8322a", trim: "#e9b730", leather: "#4a2c1c", hoof: "#2a2320", eye: "#15110d" };
 export const KING = { robe: "#2f3f8f", trim: "#e9b730", skin: "#4a2c1c", hat: "#b8282a", sash: "#f1e6cc", beard: "#15110d", leather: "#6b3d22", lips: "#3a1a12", white: "#f4efe4", eye: "#15110d" };
 export const QUEEN = { robe: "#2d3a8c", trim: "#e9b730", skin: "#5a3624", wrap: "#2f4fa8", dots: "#f4efe4", gold: "#e9b730", amber: "#d9701e", lips: "#4a2018", brow: "#15110d", white: "#f4efe4", pipe: "#6b3d22", bowl: "#8a5a2e", eye: "#15110d" };
+export const POET = { robe: "#f0e4c8", band: "#2e5aa8", skin: "#5a3624", turban: "#fbf7ee", beard: "#d9d3c8", lips: "#3a1a12", white: "#f4efe4", board: "#8a5a2e", ink: "#1d1712", pen: "#c9a36a", beads: "#6b3d22", eye: "#15110d" };
 export const SOLDIER = { coat: "#4a5a7a", belt: "#2a2320", skin: "#c99a76", kepi: "#a8322a", top: "#2a2320", eye: "#15110d" };
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -336,6 +337,88 @@ export function buildQueen(mat) {
 	add(cyl(0.06, 0.06, 0.02, 16), "gold", 0, 2.43, 0.25, Math.PI / 2 - 0.25);
 	add.ball("gold", V(0, 2.37, 0.25), 0.02);
 	g.userData.eyes = eyes;
+	return g;
+}
+
+// The wolofal poet of the Baol, about 3 high: a white grand boubou embroidered in blue, a wound white turban,
+// a grey beard, the wooden writing tablet held against his chest, a reed pen in the right hand
+// and prayer beads hanging from the left wrist.
+export function buildPoet(mat) {
+	const g = new THREE.Group();
+	const add = builder(g, mat);
+	const gown = [[0, 0.02], [0.7, 0.02], [0.68, 0.12], [0.6, 0.5], [0.5, 0.95], [0.43, 1.3], [0.4, 1.55], [0.39, 1.72], [0.33, 1.86], [0.21, 1.95], [0.11, 2.0], [0, 2.0]];
+	add.lathe("robe", gown);
+	const radiusAt = (y) => {
+		for (let i = 1; i < gown.length; i++) {
+			const [r1, h1] = gown[i - 1], [r2, h2] = gown[i];
+			if (y <= h2) return r1 + ((r2 - r1) * (y - h1)) / (h2 - h1 || 1);
+		}
+		return 0;
+	};
+	// Blue embroidery: the hem, a band above it, the collar and the front placket
+	add.ring("band", V(0, 0.09, 0), radiusAt(0.09) + 0.01, 0.03);
+	add.ring("band", V(0, 0.3, 0), radiusAt(0.3) + 0.01, 0.016);
+	add.ring("band", V(0, 1.97, 0.01), 0.13, 0.024);
+	for (const s of [-1, 1]) {
+		const pts = [];
+		for (let y = 1.0; y <= 1.9; y += 0.1) pts.push(V(0.1 * s * (1 - (y - 1) / 1.4), y, radiusAt(y) + 0.005));
+		add.tube("band", pts, 0.018, 20);
+	}
+	add.tube("band", [V(-0.1, 1.0, radiusAt(1.0) + 0.005), V(0, 0.9, radiusAt(0.9) + 0.005), V(0.1, 1.0, radiusAt(1.0) + 0.005)], 0.018, 10);
+	// Arms in wide sleeves: the left one holds the tablet up, the right one brings the pen to it
+	const shoulderL = V(0.32, 1.84, 0), shoulderR = V(-0.32, 1.84, 0);
+	const elbowL = V(0.46, 1.38, 0.14), handL = V(0.25, 1.22, 0.47);
+	const elbowR = V(-0.46, 1.4, 0.16), handR = V(-0.22, 1.36, 0.55);
+	add.sleeve("robe", shoulderL, V(0.54, 1.2, 0.1), 0.13, 0.3);
+	add.sleeve("robe", shoulderR, V(-0.54, 1.22, 0.12), 0.13, 0.3);
+	for (const [sh, el, ha] of [[shoulderL, elbowL, handL], [shoulderR, elbowR, handR]]) {
+		add.seg("robe", sh, el, 0.085, 0.075);
+		add.ball("robe", el, 0.075);
+		add.seg("skin", el, ha, 0.05, 0.043);
+		add.ball("skin", ha, 0.058);
+	}
+	// The tablet: a board with a rounded top and a handle, leaning back against his chest, lines of ink on it
+	const tablet = new THREE.Group();
+	tablet.position.set(0.04, 1.2, 0.56);
+	tablet.rotation.x = -0.22;
+	g.add(tablet);
+	const tab = (geo, part, x, y, z, rx = 0, ry = 0, rz = 0) => add(geo, part, x, y, z, rx, ry, rz, tablet);
+	tab(new THREE.BoxGeometry(0.44, 0.5, 0.05), "board", 0, 0, 0);
+	// The rounded top: a disc whose lower half hides behind the board
+	tab(cyl(0.22, 0.22, 0.05, 20), "board", 0, 0.25, -0.002, Math.PI / 2);
+	tab(cyl(0.04, 0.05, 0.1, 10), "board", 0, 0.51, 0);
+	tab(new THREE.SphereGeometry(0.055, 10, 8), "board", 0, 0.58, 0);
+	for (let i = 0; i < 5; i++) tab(new THREE.BoxGeometry(0.32 - (i % 2) * 0.08, 0.022, 0.012), "ink", (i % 2) * 0.03, 0.3 - i * 0.09, 0.03);
+	// The reed pen in his right hand, its tip at the tablet
+	add.seg("pen", handR.clone().add(V(-0.04, 0.14, -0.03)), V(-0.06, 1.24, 0.6), 0.012, 0.007, 6);
+	// Prayer beads hanging from the left wrist, with a tassel
+	const wrist = elbowL.clone().lerp(handL, 0.8);
+	for (let i = 0; i < 16; i++) {
+		const a = (i / 16) * Math.PI * 2;
+		add.ball("beads", wrist.clone().add(V(Math.cos(a) * 0.055, -0.26 - Math.sin(a) * 0.13, Math.sin(a) * 0.02)), 0.017);
+	}
+	add.seg("beads", wrist.clone().add(V(0, -0.4, 0)), wrist.clone().add(V(0, -0.5, 0)), 0.022, 0.005, 6);
+	// Head: an elder face with a grey beard and moustache
+	add.seg("skin", V(0, 1.94, 0), V(0, 2.12, 0.01), 0.085, 0.08);
+	const head = V(0, 2.28, 0.02);
+	const R = 0.19;
+	const sc = V(0.92, 1.06, 0.98);
+	add.ball("skin", head, R, sc.x, sc.y, sc.z);
+	add.face(head, R, sc, { brow: "beard", lipsOut: 0.014 });
+	const beard = add(new THREE.SphereGeometry(R * 1.04, 28, 14, Math.PI / 2 - 1.2, 2.4, 1.98, Math.PI - 1.98), "beard", head.x, head.y, head.z);
+	beard.scale.copy(sc);
+	beard.material.side = THREE.DoubleSide;
+	// The beard ends in a short point below the chin
+	add.ball("beard", head.clone().add(V(0, -0.2, 0.09)), 0.065, 1, 1.15, 0.7);
+	const lip = (yaw, pitch) => head.clone().add(V(Math.sin(yaw) * Math.cos(pitch) * sc.x, Math.sin(pitch) * sc.y, Math.cos(yaw) * Math.cos(pitch) * sc.z).multiplyScalar(R * 1.045));
+	add.tube("beard", [lip(-0.42, -0.36), lip(-0.2, -0.22), lip(0, -0.2), lip(0.2, -0.22), lip(0.42, -0.36)], 0.017, 12);
+	// The turban: wound round, wide and low, a fold at the front and a tail of cloth down his back
+	// Sitting high on the head and tipped back, so his forehead shows
+	const turns = [[0.19, 0.07, 2.44, -0.02, -0.32], [0.2, 0.075, 2.52, -0.04, -0.2], [0.17, 0.075, 2.6, -0.06, -0.08]];
+	for (const [Rt, rt, y, z, tilt] of turns) add(new THREE.TorusGeometry(Rt, rt, 10, 28), "turban", 0, y, z, Math.PI / 2 + tilt);
+	add.ball("turban", V(0, 2.65, -0.05), 0.18, 1.05, 0.6, 1.05);
+	add.tube("turban", [V(-0.15, 2.53, 0.13), V(0, 2.48, 0.19), V(0.15, 2.55, 0.12)], 0.032, 10);
+	add.tube("turban", [V(0.06, 2.5, -0.22), V(0.1, 2.18, -0.3), V(0.12, 1.78, -0.36)], 0.05, 14);
 	return g;
 }
 

@@ -34,8 +34,8 @@ export function createInput(target) {
 		if (locked()) document.exitPointerLock();
 	}
 	document.addEventListener("pointerlockchange", () => onLockChange(locked()));
-	// A free mouse sweeps wider than a drag: turn a little slower per pixel
-	const LOOK_SPEED = 0.6;
+	// A free mouse sweeps wider than a drag: turn much slower per pixel
+	const LOOK_SPEED = 0.35;
 	addEventListener("mousemove", (e) => {
 		if (!locked()) return;
 		dragX += e.movementX * LOOK_SPEED;

@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { REGIONS, CHALLENGES, project } from "./regions.js";
 import { toon, paintable, setPaint, noOutline, rng, hash } from "./toon.js";
-import { buildHorse, buildKing, buildQueen, HORSE, KING, QUEEN, SADDLE } from "./figures.js";
+import { buildHorse, buildKing, buildQueen, buildPoet, HORSE, KING, QUEEN, POET, SADDLE } from "./figures.js";
 
 const DEPTH = 2.2;
 const BEVEL = 0.35;
@@ -504,39 +504,20 @@ function buildStatue(id) {
 		return g;
 	}
 	if (id === "diourbel") {
-		// The wolofal poet with his writing tablet, a little more colour for each right answer
-		const tint = (from, to) => {
-			const m = toon(from);
-			m.userData.locked = new THREE.Color(from);
-			m.userData.open = new THREE.Color(to);
-			return m;
-		};
-		const S = "#a59d92";
-		const D = "#7d766d";
-		const base = tint(D, "#e9b730");
-		const board = tint(D, "#8a5a2e");
-		const ink = tint(S, "#1d1712");
-		const robe = tint(S, "#f0e4c8");
-		const band = tint(S, "#2e5aa8");
-		const skin = tint(S, "#5a3624");
-		const turban = tint(S, "#fbf7ee");
-		add(cyl(1.15, 1.35, 0.5, 12), base, 0, 0.25, 0);
-		add(cone(0.85, 2.0, 12), robe, 0, 1.5, 0);
-		add(cyl(0.7, 0.78, 0.14, 12), band, 0, 0.95, 0);
-		add(cyl(0.24, 0.32, 0.45, 10), robe, 0, 2.6, 0);
-		add(new THREE.SphereGeometry(0.3, 14, 10), skin, 0, 3.02, 0);
-		add(cyl(0.33, 0.36, 0.3, 14), turban, 0, 3.28, -0.02);
-		add(new THREE.SphereGeometry(0.33, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), turban, 0, 3.42, -0.02).scale.y = 0.55;
-		// The wooden tablet held against his chest, with its rounded handle on top
-		const tablet = add(new THREE.BoxGeometry(0.62, 0.8, 0.06), board, 0, 2.05, 0.4);
-		tablet.rotation.x = -0.35;
-		const grip = add(cyl(0.11, 0.11, 0.06, 12), board, 0, 2.5, 0.25);
-		grip.rotation.x = Math.PI / 2 - 0.35;
-		for (let i = 0; i < 3; i++) {
-			const line = add(new THREE.BoxGeometry(0.42, 0.04, 0.02), ink, 0, 2.21 - i * 0.15, 0.39 + i * 0.055);
-			line.rotation.x = -0.35;
-		}
-		g.userData.stages = [[base, board, ink], [robe, band], [skin, turban]];
+		// The wolofal poet with his writing tablet, a little more colour for each right answer:
+		// the plinth and the tablet, then his boubou, then his face and turban
+		const plinth = tinted({ plinth: "#e9b730" }, "#7d766d")("plinth");
+		add(cyl(1.15, 1.35, 0.5, 12), plinth, 0, 0.25, 0);
+		add(cyl(1.0, 1.08, 0.12, 12), plinth, 0, 0.56, 0);
+		const wood = new Set(["board", "pen", "beads"]);
+		const part = (p) => tinted(POET, wood.has(p) ? "#7d766d" : "#a59d92")(p);
+		const eye = toon("#15110d");
+		const poet = buildPoet((p) => (p === "eye" ? eye : part(p)));
+		poet.scale.setScalar(1.05);
+		poet.position.y = 0.62;
+		shade(poet);
+		g.add(poet);
+		g.userData.stages = [[plinth, ...["board", "ink", "pen", "beads"].map(part)], ["robe", "band"].map(part), ["skin", "turban", "beard", "lips", "white"].map(part)];
 		g.userData.eyes = [];
 		return g;
 	}
