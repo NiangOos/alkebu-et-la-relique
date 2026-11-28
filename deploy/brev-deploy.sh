@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 git pull --ff-only || true
 
-docker compose -f deploy/docker-compose.yml up -d --build
+VERSION=$(git rev-parse --short HEAD) docker compose -f deploy/docker-compose.yml up -d --build
 
 echo "Waiting for the public address..."
 for _ in $(seq 1 30); do

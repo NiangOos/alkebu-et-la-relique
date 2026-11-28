@@ -18,6 +18,6 @@ git fetch -q origin main
 	echo "== $(date '+%F %T') $(git rev-parse --short HEAD) -> $(git rev-parse --short origin/main)"
 	git reset -q --hard origin/main
 	git log --oneline -1
-	docker compose -f deploy/docker-compose.yml up -d --build web 2>&1 | tail -3
+	VERSION=$(git rev-parse --short HEAD) docker compose -f deploy/docker-compose.yml up -d --build web 2>&1 | tail -3
 	echo "ok"
 } >>"$LOG" 2>&1
