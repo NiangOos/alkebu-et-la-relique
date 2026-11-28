@@ -469,6 +469,43 @@ function buildStatue(id) {
 		g.userData.eyes = eyes;
 		return g;
 	}
+	if (id === "diourbel") {
+		// The wolofal poet with his writing tablet, a little more colour for each right answer
+		const tint = (from, to) => {
+			const m = toon(from);
+			m.userData.locked = new THREE.Color(from);
+			m.userData.open = new THREE.Color(to);
+			return m;
+		};
+		const S = "#a59d92";
+		const D = "#7d766d";
+		const base = tint(D, "#e9b730");
+		const board = tint(D, "#8a5a2e");
+		const ink = tint(S, "#1d1712");
+		const robe = tint(S, "#f0e4c8");
+		const band = tint(S, "#2e5aa8");
+		const skin = tint(S, "#5a3624");
+		const turban = tint(S, "#fbf7ee");
+		add(cyl(1.15, 1.35, 0.5, 12), base, 0, 0.25, 0);
+		add(cone(0.85, 2.0, 12), robe, 0, 1.5, 0);
+		add(cyl(0.7, 0.78, 0.14, 12), band, 0, 0.95, 0);
+		add(cyl(0.24, 0.32, 0.45, 10), robe, 0, 2.6, 0);
+		add(new THREE.SphereGeometry(0.3, 14, 10), skin, 0, 3.02, 0);
+		add(cyl(0.33, 0.36, 0.3, 14), turban, 0, 3.28, -0.02);
+		add(new THREE.SphereGeometry(0.33, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), turban, 0, 3.42, -0.02).scale.y = 0.55;
+		// The wooden tablet held against his chest, with its rounded handle on top
+		const tablet = add(new THREE.BoxGeometry(0.62, 0.8, 0.06), board, 0, 2.05, 0.4);
+		tablet.rotation.x = -0.35;
+		const grip = add(cyl(0.11, 0.11, 0.06, 12), board, 0, 2.5, 0.25);
+		grip.rotation.x = Math.PI / 2 - 0.35;
+		for (let i = 0; i < 3; i++) {
+			const line = add(new THREE.BoxGeometry(0.42, 0.04, 0.02), ink, 0, 2.21 - i * 0.15, 0.39 + i * 0.055);
+			line.rotation.x = -0.35;
+		}
+		g.userData.stages = [[base, board, ink], [robe, band], [skin, turban]];
+		g.userData.eyes = [];
+		return g;
+	}
 	add(cyl(1.15, 1.35, 0.5, 12), dark, 0, 0.25, 0);
 	const stele = add(new THREE.BoxGeometry(1.0, 2.4, 0.4), stone, 0, 1.7, 0);
 	stele.rotation.y = 0.2;

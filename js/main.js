@@ -8,6 +8,8 @@ import { createInput } from "./input.js";
 import { createSabarChallenge } from "./music.js";
 import { createFlight } from "./flight.js";
 import { createStrategy } from "./strategy.js";
+import { createPoetChallenge } from "./poet.js";
+import { INTRO as POET_INTRO, WIN as POET_WIN, LOSE as POET_LOSE } from "./riddles.js";
 import { createBackdrops } from "./backdrop.js";
 import { getEngine } from "./audio.js";
 import { startSharing } from "./share.js";
@@ -297,6 +299,7 @@ const HINTS = {
 	music: [["D F J K", "frapper"], ["Clic", "frapper aussi"], ["Échap", "quitter"]],
 	fly: [],
 	strategy: [["ZQSD", "avancer"], ["Clic", "case voisine"], ["Espace", "attendre"], ["R", "recommencer"], ["Échap", "quitter"]],
+	puzzle: [["ZQSD", "marcher"], ["1 2 3", "répondre"], ["Entrée", "continuer"], ["Échap", "quitter"]],
 };
 // Modes where the mouse turns the camera; the others need the cursor
 const LOOK = new Set(["play", "dialog", "fly"]);
@@ -332,6 +335,7 @@ function showPrompt(text) {
 
 // ---------- Dialogs ----------
 
+const POET_FIGURE = "Le poète du wolofal";
 const LINES = {
 	saintlouis: [
 		["Alkebu", "Une statue... On dirait qu'elle me regarde."],
@@ -347,7 +351,21 @@ const LINES = {
 		["Le griot de la relique", "Aide Malaw à rejoindre son cavalier. Les soldats regardent droit devant eux : passe sur leurs côtés ou derrière eux."],
 		["Le griot de la relique", "Et méfie-toi du train. Il faut choisir le bon moment."],
 	],
+	diourbel: [
+		["Alkebu", "Un homme de pierre, une tablette contre lui... et un grand tableau vide derrière."],
+		["Le griot de la relique", "C'est un poète du Baol. Ses mots dorment dans la pierre, et ses lettres se sont effacées."],
+		["Le griot de la relique", "Il va te poser des énigmes. Marche jusqu'à la tablette de la bonne réponse."],
+		["Le griot de la relique", "Chaque bonne réponse lui rend une lettre."],
+		// Unnamed until his letters come back: the name is the reward
+		...POET_INTRO.map(([, line]) => [POET_FIGURE, line]),
+	],
 };
+const DONE_LINES = {
+	saintlouis: [["Ndaté Yalla Mbodj", "Le rythme est en toi maintenant. Le Cayor t'attend."]],
+	louga: [["Lat Dior", "Malaw et moi veillons sur le Cayor. Merci, Alkebu."]],
+	diourbel: [[POET_WIN[0][0], "Mes lettres brillent de nouveau. Va, et écris ta propre histoire."]],
+};
+let poetTried = false;
 const STORY_LOUGA = [
 	["Lat Dior", "Malaw ! Mon fidèle compagnon. Merci, petite."],
 	["Lat Dior", "Je suis Lat Dior Ngoné Latyr Diop, damel du Cayor. Au dix-neuvième siècle, j'ai défendu mon royaume."],
@@ -366,7 +384,8 @@ const STORY = [
 	["Alkebu", "Le Cayor... Je crois que la relique m'appelle là-bas."],
 ];
 const linesFor = (r) =>
-	done.has(r.def.id) ? (r.def.id === "louga" ? [["Lat Dior", "Malaw et moi veillons sur le Cayor. Merci, Alkebu."]] : [["Ndaté Yalla Mbodj", "Le rythme est en toi maintenant. Le Cayor t'attend."]]) :
+	done.has(r.def.id) ? DONE_LINES[r.def.id] || [["Le griot de la relique", "Cette histoire est réveillée."]] :
+	r.def.id === "diourbel" && poetTried ? [[POET_FIGURE, "Te revoilà, petite. Écoute bien, voici d'autres énigmes."]] :
 	LINES[r.def.id] || [
 		["Le griot de la relique", `${r.def.figure}. ${r.def.teaser}`],
 		["Le griot de la relique", "Cette histoire s'ouvrira plus tard dans la relique."],
@@ -420,6 +439,7 @@ function advance() {
 	if (onEnd) return onEnd();
 	if (region.def.id === "saintlouis" && !done.has("saintlouis")) startSabar(region);
 	if (region.def.id === "louga" && !done.has("louga")) startStrategy(region);
+	if (region.def.id === "diourbel" && !done.has("diourbel")) startPoet(region);
 }
 
 // ---------- The Saint-Louis sabar ----------
@@ -454,7 +474,9 @@ const strategy = createStrategy({
 		if (world.walkable(near.x, near.z)) player.pos.copy(near);
 		openDialog(louga, STORY_LOUGA, () => {
 			completeActive(louga);
-			toast("Le Cayor est réveillé", "Fin de la démo : 12 royaumes dorment encore");
+			toast("Le Cayor est réveillé", "Le Baol s'ouvre");
+			// The car rapide comes back for the road to Diourbel
+			setTimeout(() => mode === "play" && travel(world.regions.get("diourbel")), 2200);
 		});
 	},
 	onQuit() {
@@ -462,6 +484,45 @@ const strategy = createStrategy({
 		setMode("play");
 	},
 });
+
+// ---------- The Diourbel riddles ----------
+
+// The way the challenge is laid out: from the statue towards the clearest landing spot
+const poetDir = new THREE.Vector3();
+const poet = createPoetChallenge({
+	alkebu,
+	camera,
+	onWin(stats) {
+		const r = world.regions.get("diourbel");
+		// She walks up to the poet for his story
+		const near = r.spot.clone().addScaledVector(poetDir, 3.4);
+		if (world.walkable(near.x, near.z)) player.pos.copy(near);
+		openDialog(r, POET_WIN, () => {
+			completeActive(r);
+			toast("Le Baol est réveillé", stats.wrong ? `Trois lettres, ${stats.wrong} erreur${stats.wrong > 1 ? "s" : ""}` : "Sans une seule erreur");
+			setTimeout(() => mode === "play" && toast("Fin de la démo", "11 royaumes dorment encore"), 3000);
+		});
+	},
+	onLose() {
+		const r = world.regions.get("diourbel");
+		poetTried = true;
+		openDialog(r, POET_LOSE.map(([, line]) => [POET_FIGURE, line]), () => world.setActive(nextActive()));
+	},
+	onQuit() {
+		poetTried = true;
+		world.setActive(nextActive());
+		setMode("play");
+	},
+});
+
+function startPoet(region) {
+	showPrompt(null);
+	const a = arrival(region);
+	poetDir.set(a.x - region.spot.x, 0, a.z - region.spot.z).normalize();
+	setMode("puzzle");
+	world.setActive(null);
+	poet.start(region, player, poetDir);
+}
 
 function startStrategy(region) {
 	showPrompt(null);
@@ -565,13 +626,28 @@ function updatePlay(dt, inp) {
 	orbit.yaw -= inp.dragX * 0.006;
 	orbit.pitch = Math.min(1.1, Math.max(0.06, orbit.pitch + inp.dragY * 0.004));
 	orbit.dist = Math.min(16, Math.max(3.5, orbit.dist + inp.wheel * 0.01));
+	walk(dt, orbit.yaw);
 
+	const here = world.regionAt(player.pos.x, player.pos.z);
+	if (here && here !== player.region) {
+		player.region = here;
+		toast(here.def.name, here.def.figure);
+	}
+
+	const a = world.active;
+	const near = a && a.spot.distanceTo(player.pos) < 4.2;
+	showPrompt(near ? (a.def.id === "saintlouis" ? "Réveiller la statue" : "Écouter le griot") : null);
+	if (near && (inp.pressed.has("KeyE") || inp.pressed.has("Enter"))) openDialog(a);
+}
+
+// Walking relative to the camera: yaw is the way the camera looks
+function walk(dt, yaw) {
 	const { x, y, run } = input.axis();
 	move.set(0, 0, 0);
 	if (x || y) {
-		const fx = -Math.sin(orbit.yaw);
-		const fz = -Math.cos(orbit.yaw);
-		move.set(fx * y + Math.cos(orbit.yaw) * x, 0, fz * y - Math.sin(orbit.yaw) * x).normalize();
+		const fx = -Math.sin(yaw);
+		const fz = -Math.cos(yaw);
+		move.set(fx * y + Math.cos(yaw) * x, 0, fz * y - Math.sin(yaw) * x).normalize();
 	}
 	const speed = run ? 10 : 5.5;
 	const want = move.lengthSq() ? (run ? 1.6 : 1) : 0;
@@ -590,17 +666,6 @@ function updatePlay(dt, inp) {
 	}
 	alkebu.group.position.copy(player.pos);
 	alkebu.group.rotation.y = player.facing;
-
-	const here = world.regionAt(player.pos.x, player.pos.z);
-	if (here && here !== player.region) {
-		player.region = here;
-		toast(here.def.name, here.def.figure);
-	}
-
-	const a = world.active;
-	const near = a && a.spot.distanceTo(player.pos) < 4.2;
-	showPrompt(near ? (a.def.id === "saintlouis" ? "Réveiller la statue" : "Écouter le griot") : null);
-	if (near && (inp.pressed.has("KeyE") || inp.pressed.has("Enter"))) openDialog(a);
 }
 
 function updateMap(inp) {
@@ -647,6 +712,12 @@ function frame(now) {
 	else if (mode === "map") updateMap(inp);
 	else if (mode === "music") challenge.update(dt, inp);
 	else if (mode === "strategy") strategy.update(dt, inp);
+	else if (mode === "puzzle") {
+		walk(dt, poet.yaw);
+		poet.constrain(player.pos);
+		alkebu.group.position.copy(player.pos);
+		poet.update(dt, inp);
+	}
 	else if (mode === "title") {
 		if (inp.pressed.has("Enter") || inp.pressed.has("Space") || inp.click) playIntro();
 	}
@@ -657,7 +728,7 @@ function frame(now) {
 		player.move += (0 - player.move) * Math.min(1, dt * 10);
 		if (inp.pressed.has("Enter") || inp.pressed.has("Space") || inp.pressed.has("KeyE") || inp.click) advance();
 	}
-	if (mode !== "play") player.move *= 0.85;
+	if (mode !== "play" && mode !== "puzzle") player.move *= 0.85;
 	flight.update(dt);
 	backdrops.update(dt);
 	alkebu.update(dt, player.move);
@@ -668,14 +739,15 @@ function frame(now) {
 	}
 	else if (mode === "music") challenge.cameraTarget(desiredPos, desiredLook);
 	else if (mode === "strategy") strategy.cameraTarget(desiredPos, desiredLook);
+	else if (mode === "puzzle") poet.cameraTarget(desiredPos, desiredLook);
 	else if (dialog?.stage) dialog.stage(desiredPos, desiredLook);
 	else if (mode === "dialog" && dialog) talkCamera(desiredPos, desiredLook);
 	else (mode === "map" ? mapCamera : playCamera)(desiredPos, desiredLook);
-	const k = 1 - Math.exp(-dt * (mode === "map" ? 2.6 : mode === "music" || mode === "strategy" ? 3 : mode === "fly" ? 5 : 9));
+	const k = 1 - Math.exp(-dt * (mode === "map" ? 2.6 : mode === "music" || mode === "strategy" || mode === "puzzle" ? 3 : mode === "fly" ? 5 : 9));
 	// During the challenges the picture slides away from the panel: right of it on a wide screen,
 	// above it on a phone held upright, where the panel sits at the bottom
 	const upright = innerWidth < innerHeight;
-	const shift = mode === "music" ? (upright ? 0.27 : 0.2) : mode === "strategy" ? (upright ? 0.2 : 0.13) : 0;
+	const shift = mode === "music" ? (upright ? 0.27 : 0.2) : mode === "strategy" ? (upright ? 0.2 : 0.13) : mode === "puzzle" ? (upright ? 0.27 : 0.13) : 0;
 	viewShift += (shift - viewShift) * Math.min(1, dt * 3);
 	if (viewShift > 0.002) camera.setViewOffset(innerWidth, innerHeight, upright ? 0 : -innerWidth * viewShift, upright ? innerHeight * viewShift : 0, innerWidth, innerHeight);
 	else if (camera.view?.enabled) camera.clearViewOffset();
@@ -704,6 +776,7 @@ addEventListener("resize", () => {
 function skipChallenge() {
 	if (mode === "music") challenge.skip();
 	else if (mode === "strategy") strategy.skip();
+	else if (mode === "puzzle") poet.skip();
 }
 $("dev-skip").addEventListener("click", skipChallenge);
 
@@ -787,4 +860,4 @@ requestAnimationFrame((now) => {
 });
 
 // Handy from the console while building
-window.alkebu = { world, player, orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), completeActive, challenge, strategy, backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
+window.alkebu = { world, player, orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
