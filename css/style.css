@@ -350,7 +350,9 @@ body[data-mode="dialog"] .hint { opacity: 0; }
 	font-size: 11px;
 	text-transform: uppercase;
 }
-body[data-mode="music"] .dev-skip, body[data-mode="strategy"] .dev-skip, body[data-mode="puzzle"] .dev-skip { display: flex; }
+body[data-mode="music"] .dev-skip, body[data-mode="strategy"] .dev-skip, body[data-mode="puzzle"] .dev-skip, body[data-mode="skill"] .dev-skip { display: flex; }
+/* The pirogue panel sits on the right, so the skip button moves left */
+body[data-mode="skill"] .dev-skip { right: auto; left: 20px; }
 
 /* Intro film, between the title card and the first step on the relic */
 .intro {
@@ -729,6 +731,38 @@ body[data-mode="puzzle"] .hint { left: auto; right: 20px; }
 .poet .msg { font-weight: 600; font-size: 14px; line-height: 1.45; }
 .poet .go[hidden] { display: none; }
 
+/* The Dakar surf bar: the panel stands on the right, the open sea stays visible on the left */
+.strategy.pirogue { left: auto; right: max(16px, 3vw); transform: translateX(30px); }
+.strategy.pirogue.on { transform: none; }
+.pirogue .strip {
+	position: relative;
+	height: 34px;
+	margin-top: 12px;
+	border-radius: 10px;
+	border: 2px solid rgba(0, 0, 0, 0.5);
+	background: linear-gradient(90deg, #1f5f99, #2f86c9);
+	overflow: hidden;
+}
+/* The bar spans 40 to 53 of a 64 lane, the sand starts at the end */
+.pirogue .strip .bar { position: absolute; top: 0; bottom: 0; left: 62.5%; width: 20.3%; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.55) 0 3px, rgba(255, 255, 255, 0.15) 3px 8px); }
+.pirogue .strip .sand { position: absolute; top: 0; bottom: 0; right: 0; width: 5%; background: #e9cf8f; }
+.pirogue .strip .boat {
+	position: absolute;
+	top: 50%;
+	width: 22px;
+	height: 10px;
+	margin: -5px 0 0 -11px;
+	border-radius: 0 0 50% 50% / 0 0 100% 100%;
+	background: linear-gradient(180deg, #c8322a 0 30%, #f6f1e4 30% 70%, #2457a8 70%);
+	border: 1.5px solid var(--ink);
+	z-index: 2;
+}
+.pirogue .strip .wave { position: absolute; top: 3px; bottom: 3px; width: 4px; margin-left: -2px; border-radius: 2px; background: rgba(255, 255, 255, 0.55); }
+.pirogue .strip .wave.breaking { width: 6px; margin-left: -3px; background: #fff; box-shadow: 0 0 6px #fff; }
+.pirogue .strip .wave[hidden] { display: none; }
+.pirogue .strip-legend { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #f3c9a0; }
+.pirogue .stats { margin-top: 10px; display: flex; justify-content: space-between; font-size: 14px; }
+
 /* An answer written on a tablet in the world */
 .tablet-tag {
 	pointer-events: auto;
@@ -852,7 +886,7 @@ body.touchscreen .prompt { bottom: calc(190px + env(safe-area-inset-bottom)); pa
 	pointer-events: none;
 }
 .stick.on { border-color: var(--gold-hi); }
-body[data-mode="play"] .stick, body[data-mode="puzzle"] .stick { display: block; }
+body[data-mode="play"] .stick, body[data-mode="puzzle"] .stick, body[data-mode="skill"] .stick { display: block; }
 /* During the riddles the panel takes the left side: the stick moves to the right */
 body[data-mode="puzzle"] .stick { left: auto; right: calc(22px + env(safe-area-inset-right)); }
 
@@ -913,12 +947,15 @@ body[data-mode="play"] .map-btn, body[data-mode="map"] .map-btn { display: block
 	/* The riddle panel sits at the bottom: the stick and the skip button stay above it */
 	body[data-mode="puzzle"] .stick { bottom: calc(44vh + 22px); width: 104px; height: 104px; }
 	body[data-mode="puzzle"] .dev-skip { bottom: auto; top: 64px; }
+	.strategy.pirogue { left: 8px; right: 8px; }
+	body[data-mode="skill"] .stick { bottom: calc(44vh + 22px); width: 104px; height: 104px; }
+	body[data-mode="skill"] .dev-skip { bottom: auto; top: 64px; left: auto; right: 12px; }
 	.dialog .line { font-size: 17px; }
 }
 
 /* Phone on its side: little height, so the panels use all of it and the top bar steps aside */
 @media (max-height: 520px) and (orientation: landscape) {
-	body[data-mode="music"] .hud-top, body[data-mode="strategy"] .hud-top, body[data-mode="puzzle"] .hud-top { display: none; }
+	body[data-mode="music"] .hud-top, body[data-mode="strategy"] .hud-top, body[data-mode="puzzle"] .hud-top, body[data-mode="skill"] .hud-top { display: none; }
 	.music { top: 8px; bottom: 8px; left: calc(8px + env(safe-area-inset-left)); width: min(360px, 46vw); }
 	.music header { padding: 8px 12px 6px; }
 	.music h2 { font-size: 17px; }
