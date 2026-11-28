@@ -70,16 +70,41 @@ export function createInput(target) {
 		alt = false;
 	});
 
+	// Every finger on the screen, so two of them can pinch the map
+	const fingers = new Map();
+	let pinch = 1;
+	let spread = 0;
+	const gap = () => {
+		const [a, b] = [...fingers.values()];
+		return Math.hypot(a.x - b.x, a.y - b.y);
+	};
 	target.addEventListener("pointerdown", (e) => {
 		// A click on the game takes the mouse back after Échap or Alt+Tab
 		if (e.pointerType === "mouse" && look && !alt && !locked()) lock();
-		down = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: 0 };
+		fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+		if (fingers.size === 1) down = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: 0 };
+		else if (fingers.size === 2) {
+			// A pinch is never a tap
+			spread = gap();
+			if (down) down.moved = Infinity;
+		}
 		if (e.isTrusted) target.setPointerCapture(e.pointerId);
 	});
 	target.addEventListener("pointermove", (e) => {
 		pointer.x = e.clientX;
 		pointer.y = e.clientY;
 		pointer.inside = true;
+		const f = fingers.get(e.pointerId);
+		if (f) {
+			f.x = e.clientX;
+			f.y = e.clientY;
+		}
+		if (fingers.size >= 2) {
+			const g = gap();
+			if (spread > 0 && g > 0) pinch *= g / spread;
+			spread = g;
+			return;
+		}
 		if (!down) return;
 		dragX += e.clientX - down.lastX;
 		dragY += e.clientY - down.lastY;
@@ -88,11 +113,24 @@ export function createInput(target) {
 		down.lastY = e.clientY;
 	});
 	const up = (e) => {
+		fingers.delete(e.pointerId);
+		spread = 0;
+		if (fingers.size === 1) {
+			// Back to one finger after a pinch: it drags on from where it is, without a jump
+			const [f] = fingers.values();
+			down = { x: f.x, y: f.y, lastX: f.x, lastY: f.y, moved: Infinity };
+			return;
+		}
+		if (fingers.size) return;
 		if (down && down.moved < 8) click = { x: e.clientX, y: e.clientY };
 		down = null;
 	};
 	target.addEventListener("pointerup", up);
-	target.addEventListener("pointercancel", () => (down = null));
+	target.addEventListener("pointercancel", (e) => {
+		fingers.delete(e.pointerId);
+		spread = 0;
+		if (!fingers.size) down = null;
+	});
 	target.addEventListener("pointerleave", () => (pointer.inside = false));
 	target.addEventListener("wheel", (e) => {
 		e.preventDefault();
@@ -157,7 +195,9 @@ export function createInput(target) {
 		},
 		// Everything that happened since the last frame
 		frame() {
-			const out = { pressed, dragX, dragY, wheel, click };
+			// pinch: how much two fingers spread apart since the last frame (2 = twice as far)
+			const out = { pressed, dragX, dragY, wheel, click, pinch };
+			pinch = 1;
 			pressed = new Set();
 			dragX = dragY = wheel = 0;
 			click = null;

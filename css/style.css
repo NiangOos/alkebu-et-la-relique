@@ -52,6 +52,9 @@ body[data-mode="map"] #app canvas { cursor: pointer; }
 	white-space: nowrap;
 }
 body[data-mode="map"] .label { opacity: 1; }
+/* Fourteen names on a phone: a little smaller so neighbours overlap less */
+body.touchscreen .label { font-size: 12px; gap: 4px; }
+body.touchscreen .label i { width: 18px; height: 18px; font-size: 11px; }
 .label i {
 	display: grid;
 	place-items: center;
@@ -679,6 +682,31 @@ body[data-mode="strategy"] .hint { left: auto; right: 20px; }
 }
 .strategy .actions button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .strategy .actions kbd { font-size: 11px; }
+
+/* Zoom buttons, only on the map: right side, above the map button on a phone */
+.map-zoom {
+	position: fixed;
+	right: calc(28px + env(safe-area-inset-right));
+	bottom: calc(80px + env(safe-area-inset-bottom));
+	display: none;
+	flex-direction: column;
+	gap: 10px;
+	z-index: 5;
+}
+body[data-mode="map"] .map-zoom { display: flex; }
+body.touchscreen .map-zoom { bottom: calc(140px + env(safe-area-inset-bottom)); }
+.map-zoom button {
+	width: 56px;
+	height: 56px;
+	border-radius: 50%;
+	border: 3px solid var(--ink);
+	background: var(--cream);
+	color: var(--ink);
+	font: 400 30px/1 var(--display);
+	box-shadow: 0 4px 0 var(--ink);
+	cursor: pointer;
+}
+.map-zoom button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 
 /* ---------- Touch screens ---------- */
 html, body { touch-action: none; -webkit-tap-highlight-color: transparent; }

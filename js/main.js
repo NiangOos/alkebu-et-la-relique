@@ -233,12 +233,43 @@ function talkCamera(target, look) {
 	avoidDecor(target, look, r);
 }
 
+// The map can be zoomed (wheel, pinch, + and − buttons) and moved around (drag) once zoomed in.
+// zoom 1 shows the whole relic; the pan can never take the view past its edges.
+const mapView = { zoom: 1, pan: new THREE.Vector3() };
+const MAP_ZOOM = { min: 1, max: 5 };
+const MAP_LOOK = new THREE.Vector3(0, 0, 6);
+// How far back the map camera sits (in units of its offset) for the whole relic to fit the screen.
+// The width uses the real horizontal field of view, which a phone held upright makes much narrower.
+function mapFit() {
+	const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+	// A little extra on the sides: the names stick out past the islands at both ends
+	const across = ((world.size.w / 2) / tanH) * 1.14;
+	const down = world.size.h * 1.05 * 0.95 * 1.185;
+	return Math.max(across, down) / 1.185;
+}
+function clampMap() {
+	mapView.zoom = Math.min(MAP_ZOOM.max, Math.max(MAP_ZOOM.min, mapView.zoom));
+	const room = 1 - 1 / mapView.zoom;
+	const w = (world.size.w / 2) * room;
+	const h = (world.size.h / 2) * room;
+	mapView.pan.x = Math.min(w, Math.max(-w, mapView.pan.x));
+	mapView.pan.z = Math.min(h, Math.max(-h, mapView.pan.z));
+}
+function zoomMap(factor) {
+	mapView.zoom *= factor;
+	clampMap();
+}
+// Opening the map: the whole relic on a computer, the island she stands on a little closer on a phone
+function resetMap() {
+	mapView.zoom = touch ? 1.5 : 1;
+	mapView.pan.set(0, 0, 0);
+	if (player.region && touch) mapView.pan.copy(player.region.center).sub(world.center).sub(MAP_LOOK).setY(0);
+	clampMap();
+}
 function mapCamera(target, look) {
-	look.copy(world.center).add(new THREE.Vector3(0, 0, 6));
-	const aspect = innerWidth / innerHeight;
-	// Back off enough for the whole relic to fit the screen
-	const fit = Math.max(world.size.h * 1.05, world.size.w / aspect) * 0.95;
-	target.copy(look).add(new THREE.Vector3(0, fit * 1.05, fit * 0.55));
+	look.copy(world.center).add(MAP_LOOK).add(mapView.pan);
+	const fit = mapFit();
+	target.copy(look).add(new THREE.Vector3(0, fit * 1.05, fit * 0.55).divideScalar(mapView.zoom));
 }
 
 const desiredPos = new THREE.Vector3();
@@ -254,7 +285,7 @@ function snapCamera() {
 const HINTS = {
 	// The look hint follows the mouse: Alt to get the cursor while it is locked, a click to lock it again
 	play: [["ZQSD", "marcher"], ["Maj", "courir"], null, ["M", "carte"]],
-	map: [["Survol", "découvrir"], ["Clic", "voyager"], ["M", "revenir"]],
+	map: [["Survol", "découvrir"], ["Clic", "voyager"], ["Molette", "zoom"], ["Glisser", "déplacer"], ["M", "revenir"]],
 	dialog: [["Entrée", "continuer"]],
 	title: [],
 	music: [["D F J K", "frapper"], ["Clic", "frapper aussi"], ["Échap", "quitter"]],
@@ -493,9 +524,11 @@ function toggleMap() {
 		setMode("play");
 	} else {
 		showPrompt(null);
+		resetMap();
 		setMode("map");
 	}
 }
+for (const b of document.querySelectorAll("[data-zoom]")) b.addEventListener("click", () => zoomMap(Number(b.dataset.zoom)));
 
 const flight = createFlight({ scene, world, alkebu, camera });
 
@@ -565,6 +598,16 @@ function updatePlay(dt, inp) {
 }
 
 function updateMap(inp) {
+	if (inp.wheel) zoomMap(Math.exp(-inp.wheel * 0.0015));
+	if (inp.pinch !== 1) zoomMap(inp.pinch);
+	if (inp.dragX || inp.dragY) {
+		// The map follows the finger: one screen pixel is this many world units at the current zoom
+		const fit = mapFit() / mapView.zoom;
+		const per = (2 * Math.hypot(fit * 1.05, fit * 0.55) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / innerHeight;
+		mapView.pan.x -= inp.dragX * per;
+		mapView.pan.z -= inp.dragY * per * 1.13;
+		clampMap();
+	}
 	const p = input.pointer;
 	const region = p.inside && !input.dragging ? pick(p.x, p.y) : null;
 	setHover(region);

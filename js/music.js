@@ -19,7 +19,7 @@ const EARLY = 0.14;
 const LATE = 0.1;
 // The gauge: where it starts, and what a missed stroke or a wrong key takes away
 const GAUGE_START = 0.1;
-const COST = 0.04;
+const COST = 0.01;
 // Playing this share of the song perfectly is enough to fill the gauge
 const NEEDED = 0.7;
 // What a "Bien" is worth next to a "Parfait"
