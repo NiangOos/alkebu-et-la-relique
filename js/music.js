@@ -1,6 +1,7 @@
 // The music challenge: strokes fall onto the four buttons of Alkebu's drum while the band plays.
 // The gauge starts at 10 %: every good stroke fills it, a missed stroke or a wrong key empties it a little.
-// Reaching the end of the song wakes Ndaté Yalla; at 0 % the sabar falls silent and the player starts again.
+// At 100 % Ndaté Yalla wakes at once and the sabar stops; reaching the end of the song without falling to 0 % wakes her too.
+// At 0 % the sabar falls silent and the player starts again.
 import * as THREE from "three";
 import { getEngine, subEngine, sabar } from "./audio.js";
 import { buildChart, buildBacking, START, BAR } from "./song.js";
@@ -260,6 +261,7 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		gauge = Math.min(1, gauge + gain * (perfect ? 1 : GOOD));
 		advance();
 		progressChanged();
+		if (gauge >= 1 - 1e-9) win();
 	}
 
 	// The first stroke not played yet
@@ -296,10 +298,14 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		}
 	}
 
+	// She is awake: the strokes still to come vanish and the band fades out over the landing
 	function win() {
 		state = "won";
 		wonAt = time;
 		setMessage("");
+		for (const n of chart) if (!n.done) n.done = "skip";
+		next = chart.length;
+		if (band) band.gain.gain.setTargetAtTime(0, engine.ctx.currentTime, 0.35);
 	}
 
 	function setMessage(html) {
@@ -364,7 +370,7 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 			if (hurt === 0) drawProgress();
 		}
 		// Only what is about to sound is scheduled, so losing stops the band within a beat
-		if (!paused && (state === "play" || state === "won")) {
+		if (!paused && state === "play") {
 			while (evNext < backing.length && backing[evNext].t < clock + 0.12) {
 				const ev = backing[evNext++];
 				ev.play(band, engine.ctx.currentTime + Math.max(0, ev.t - clock));
@@ -485,7 +491,7 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 			const n = chart[k];
 			const y = hitY - (n.t - clock) * px;
 			if (y < top - 30 * d) break;
-			if (n.done === "hit") continue;
+			if (n.done === "hit" || n.done === "skip") continue;
 			if (n.done === "miss") {
 				const fade = 1 - (y - hitY) / (H - hitY);
 				if (fade > 0) note(buttonX(n.lane), y, n.lane, 0.9, Math.min(0.85, fade), 0, true);
