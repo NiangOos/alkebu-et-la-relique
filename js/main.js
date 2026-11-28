@@ -731,15 +731,16 @@ function updatePlay(dt, inp) {
 
 // Walking relative to the camera: yaw is the way the camera looks
 function walk(dt, yaw) {
-	const { x, y, run } = input.axis();
+	const { x, y, run, amount } = input.axis();
 	move.set(0, 0, 0);
 	if (x || y) {
 		const fx = -Math.sin(yaw);
 		const fz = -Math.cos(yaw);
 		move.set(fx * y + Math.cos(yaw) * x, 0, fz * y - Math.sin(yaw) * x).normalize();
 	}
-	const speed = run ? 10 : 5.5;
-	const want = move.lengthSq() ? (run ? 1.6 : 1) : 0;
+	// The stick sets the pace: a light push walks slowly, and the steps slow down with it
+	const speed = run ? 10 : 5.5 * amount;
+	const want = move.lengthSq() ? (run ? 1.6 : amount) : 0;
 	player.move += (want - player.move) * Math.min(1, dt * 10);
 	if (move.lengthSq()) {
 		const nx = player.pos.x + move.x * speed * dt;

@@ -16,6 +16,9 @@ export function createInput(target) {
 	let down = null;
 	const pointer = { x: innerWidth / 2, y: innerHeight / 2, inside: false };
 	const stick = { x: 0, y: 0 };
+	// How long the stick has been held against its rim, in seconds: a held push runs
+	let rim = 0;
+	let rimAt = 0;
 
 	// ---------- Mouse look ----------
 	let look = false;
@@ -217,11 +220,19 @@ export function createInput(target) {
 			// A small dead zone, so a resting thumb does not drift
 			const sx = Math.abs(stick.x) > 0.15 ? stick.x : 0;
 			const sy = Math.abs(stick.y) > 0.15 ? stick.y : 0;
+			const keys = k("KeyD", "ArrowRight", "KeyA", "ArrowLeft", "KeyW", "ArrowUp", "KeyS", "ArrowDown");
+			// The stick walks as far as it is pushed: a nudge is a slow step, three quarters of the way a full walk
+			const push = Math.hypot(stick.x, stick.y);
+			const amount = keys ? 1 : Math.min(1, Math.max(0, (push - 0.15) / 0.6));
+			// Running on a phone takes the stick held against its rim for a moment, not just a thumb at the edge
+			const now = performance.now() / 1000;
+			rim = push > 0.95 ? rim + Math.min(0.1, now - rimAt) : 0;
+			rimAt = now;
 			return {
 				x: clamp(k("KeyD", "ArrowRight") - k("KeyA", "ArrowLeft") + sx),
 				y: clamp(k("KeyW", "ArrowUp") - k("KeyS", "ArrowDown") + sy),
-				// Pushing the stick to the rim runs
-				run: k("ShiftLeft", "ShiftRight") === 1 || Math.hypot(stick.x, stick.y) > 0.92,
+				amount,
+				run: k("ShiftLeft", "ShiftRight") === 1 || rim > 1,
 			};
 		},
 	};
