@@ -9,6 +9,7 @@ import { createSabarChallenge } from "./music.js";
 import { createFlight } from "./flight.js";
 import { createStrategy } from "./strategy.js";
 import { createPoetChallenge } from "./poet.js";
+import { createPirogueChallenge } from "./pirogue.js";
 import { INTRO as POET_INTRO, WIN as POET_WIN, LOSE as POET_LOSE } from "./riddles.js";
 import { createBackdrops } from "./backdrop.js";
 import { getEngine } from "./audio.js";
@@ -131,12 +132,14 @@ function arrival(region) {
 	const s = region.spot;
 	const back = orbit.dist * Math.cos(0.32);
 	let best = null;
-	for (const d of [9, 7, 5]) {
+	// The small pieces (the Lebu peninsula) only have room close to their figure
+	for (const d of [9, 7, 5, 3.6]) {
+		if (best && d < 5) break;
 		for (let k = 0; k < 16; k++) {
 			const a = (k / 16) * Math.PI * 2;
 			const ux = Math.sin(a), uz = Math.cos(a);
 			const x = s.x + ux * d, z = s.z + uz * d;
-			if (!world.walkable(x, z, 1)) continue;
+			if (!world.walkable(x, z, d < 5 ? 0.5 : 1)) continue;
 			const cx = x + ux * back, cz = z + uz * back;
 			let room = 4;
 			for (const v of [...region.volumes, ...world.landmarks.volumes]) if (v.y1 > 1) room = Math.min(room, Math.hypot(v.x - cx, v.z - cz) - v.r);
@@ -300,6 +303,7 @@ const HINTS = {
 	fly: [],
 	strategy: [["ZQSD", "avancer"], ["Clic", "case voisine"], ["Espace", "attendre"], ["R", "recommencer"], ["Échap", "quitter"]],
 	puzzle: [["ZQSD", "marcher"], ["1 2 3", "répondre"], ["Entrée", "continuer"], ["Échap", "quitter"]],
+	skill: [["D →", "ramer fort"], ["Q ←", "attendre"], ["Z S", "monter / descendre"], ["Échap", "quitter"]],
 };
 // Modes where the mouse turns the camera; the others need the cursor
 const LOOK = new Set(["play", "dialog", "fly"]);
@@ -359,11 +363,27 @@ const LINES = {
 		// Unnamed until his letters come back: the name is the reward
 		...POET_INTRO.map(([, line]) => [POET_FIGURE, line]),
 	],
+	dakar: [
+		["Alkebu", "La mer ! Et ce pêcheur de pierre qui regarde le large..."],
+		["Le griot de la relique", "C'est un pêcheur lébou. Les Lébous vivent sur cette presqu'île depuis des siècles, de Yoff à Rufisque."],
+		["Le griot de la relique", "Sa pirogue est restée au large. Pour la ramener, il faut passer la barre : là où les vagues se brisent avant la plage."],
+		["Le griot de la relique", "Laisse passer une vague, puis rame de toutes tes forces avant que la suivante ne casse sur toi."],
+		["Alkebu", "Je vais la ramener."],
+	],
 };
+const STORY_DAKAR = [
+	["Le pêcheur lébou", "Ma pirogue ! Tu as passé la barre comme une vraie fille de Yoff."],
+	["Le pêcheur lébou", "Nous, les Lébous, sommes les premiers habitants de cette presqu'île. Nos villages s'appellent Yoff, Ngor, Ouakam, Hann..."],
+	["Le pêcheur lébou", "À la fin du dix-huitième siècle, nos anciens se sont libérés du Cayor et ont gouverné eux-mêmes leur pays, avec Dial Diop."],
+	["Le pêcheur lébou", "Chaque pirogue est peinte à la main, avec ses couleurs, son nom et ses porte-bonheur. Chacune raconte une famille."],
+	["Le pêcheur lébou", "Aujourd'hui encore, la pêche nourrit le Sénégal. Prends soin de la mer, Alkebu : elle nous fait vivre."],
+	["Alkebu", "Merci. Je n'oublierai pas la barre de Yoff."],
+];
 const DONE_LINES = {
 	saintlouis: [["Ndaté Yalla Mbodj", "Le rythme est en toi maintenant. Le Cayor t'attend."]],
 	louga: [["Lat Dior", "Malaw et moi veillons sur le Cayor. Merci, Alkebu."]],
 	diourbel: [[POET_WIN[0][0], "Mes lettres brillent de nouveau. Va, et écris ta propre histoire."]],
+	dakar: [["Le pêcheur lébou", "La mer est calme aujourd'hui. Merci encore, Alkebu."]],
 };
 let poetTried = false;
 const STORY_LOUGA = [
@@ -412,6 +432,7 @@ const FACES = {
 	"Ndaté Yalla Mbodj": "assets/portrait-ndate.webp",
 	"Lat Dior": "assets/portrait-latdior.webp",
 	"Le griot de la relique": "assets/portrait-griot.webp",
+	"Le pêcheur lébou": "assets/portrait-pecheur.webp",
 };
 for (const src of Object.values(FACES)) new Image().src = src;
 function showLine() {
@@ -440,6 +461,7 @@ function advance() {
 	if (region.def.id === "saintlouis" && !done.has("saintlouis")) startSabar(region);
 	if (region.def.id === "louga" && !done.has("louga")) startStrategy(region);
 	if (region.def.id === "diourbel" && !done.has("diourbel")) startPoet(region);
+	if (region.def.id === "dakar" && !done.has("dakar")) startPirogue(region);
 }
 
 // ---------- The Saint-Louis sabar ----------
@@ -500,7 +522,8 @@ const poet = createPoetChallenge({
 		openDialog(r, POET_WIN, () => {
 			completeActive(r);
 			toast("Le Baol est réveillé", stats.wrong ? `Trois lettres, ${stats.wrong} erreur${stats.wrong > 1 ? "s" : ""}` : "Sans une seule erreur");
-			setTimeout(() => mode === "play" && toast("Fin de la démo", "11 royaumes dorment encore"), 3000);
+			// The car rapide takes her on to the sea
+			setTimeout(() => mode === "play" && travel(world.regions.get("dakar")), 2200);
 		});
 	},
 	onLose() {
@@ -524,6 +547,33 @@ function startPoet(region) {
 	poet.start(region, player, poetDir);
 	// The painting stands well behind the poet's board
 	backdrops.raise(region.def.id, player.pos, 10.5);
+}
+
+// ---------- The Dakar surf bar ----------
+
+const pirogue = createPirogueChallenge({
+	alkebu,
+	camera,
+	onWin(stats) {
+		const r = world.regions.get("dakar");
+		openDialog(r, STORY_DAKAR, () => {
+			completeActive(r);
+			toast("Le pays lébou est réveillé", `${stats.fish} poisson${stats.fish > 1 ? "s" : ""} sur ${stats.total}, ${stats.capsized ? `${stats.capsized} chavirage${stats.capsized > 1 ? "s" : ""}` : "sans chavirer"}`);
+			setTimeout(() => mode === "play" && toast("Fin de la démo", "10 royaumes dorment encore"), 3000);
+		});
+	},
+	onQuit() {
+		world.setActive(nextActive());
+		setMode("play");
+	},
+});
+
+function startPirogue(region) {
+	showPrompt(null);
+	setMode("skill");
+	world.setActive(null);
+	backdrops.raise(region.def.id, { x: region.spot.x - 10, z: region.spot.z }, 7);
+	pirogue.start(region, player);
 }
 
 function startStrategy(region) {
@@ -714,6 +764,7 @@ function frame(now) {
 	else if (mode === "map") updateMap(inp);
 	else if (mode === "music") challenge.update(dt, inp);
 	else if (mode === "strategy") strategy.update(dt, inp);
+	else if (mode === "skill") pirogue.update(dt, inp, input.axis());
 	else if (mode === "puzzle") {
 		walk(dt, poet.yaw);
 		poet.constrain(player.pos);
@@ -742,16 +793,17 @@ function frame(now) {
 	else if (mode === "music") challenge.cameraTarget(desiredPos, desiredLook);
 	else if (mode === "strategy") strategy.cameraTarget(desiredPos, desiredLook);
 	else if (mode === "puzzle") poet.cameraTarget(desiredPos, desiredLook);
+	else if (mode === "skill") pirogue.cameraTarget(desiredPos, desiredLook);
 	else if (dialog?.stage) dialog.stage(desiredPos, desiredLook);
 	else if (mode === "dialog" && dialog) talkCamera(desiredPos, desiredLook);
 	else (mode === "map" ? mapCamera : playCamera)(desiredPos, desiredLook);
-	const k = 1 - Math.exp(-dt * (mode === "map" ? 2.6 : mode === "music" || mode === "strategy" || mode === "puzzle" ? 3 : mode === "fly" ? 5 : 9));
+	const k = 1 - Math.exp(-dt * (mode === "map" ? 2.6 : mode === "music" || mode === "strategy" || mode === "puzzle" || mode === "skill" ? 3 : mode === "fly" ? 5 : 9));
 	// During the challenges the picture slides away from the panel: right of it on a wide screen,
 	// above it on a phone held upright, where the panel sits at the bottom
 	const upright = innerWidth < innerHeight;
-	const shift = mode === "music" ? (upright ? 0.27 : 0.2) : mode === "strategy" ? (upright ? 0.2 : 0.13) : mode === "puzzle" ? (upright ? 0.27 : 0.13) : 0;
+	const shift = mode === "music" ? (upright ? 0.27 : 0.2) : mode === "strategy" ? (upright ? 0.2 : 0.13) : mode === "puzzle" ? (upright ? 0.27 : 0.13) : mode === "skill" ? (upright ? 0.15 : -0.09) : 0;
 	viewShift += (shift - viewShift) * Math.min(1, dt * 3);
-	if (viewShift > 0.002) camera.setViewOffset(innerWidth, innerHeight, upright ? 0 : -innerWidth * viewShift, upright ? innerHeight * viewShift : 0, innerWidth, innerHeight);
+	if (Math.abs(viewShift) > 0.002) camera.setViewOffset(innerWidth, innerHeight, upright ? 0 : -innerWidth * viewShift, upright ? innerHeight * viewShift : 0, innerWidth, innerHeight);
 	else if (camera.view?.enabled) camera.clearViewOffset();
 	camPos.lerp(desiredPos, k);
 	camLook.lerp(desiredLook, k);
@@ -779,6 +831,7 @@ function skipChallenge() {
 	if (mode === "music") challenge.skip();
 	else if (mode === "strategy") strategy.skip();
 	else if (mode === "puzzle") poet.skip();
+	else if (mode === "skill") pirogue.skip();
 }
 $("dev-skip").addEventListener("click", skipChallenge);
 
@@ -862,4 +915,4 @@ requestAnimationFrame((now) => {
 });
 
 // Handy from the console while building
-window.alkebu = { world, player, orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
+window.alkebu = { world, player, orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };

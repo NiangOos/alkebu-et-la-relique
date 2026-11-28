@@ -37,7 +37,7 @@ export const REGIONS = [
 	{ id: "kaffrine", name: "Ndoukoumane", the: "le Ndoukoumane", ground: "#cc9358", border: corners("dkf kk g3 g4 kt j1 kf1 dl2"), decor: ["stones", "baobab", "baobab"], challenge: "puzzle", figure: "Les cercles de Wanar", teaser: "Des pierres debout depuis plus de mille ans." },
 	{ id: "diourbel", name: "Baol", the: "le Baol", ground: "#dba65d", border: corners("tdd tdf dfk dkf dl2 dl1 tni"), decor: ["baobab", "hut"], challenge: "puzzle", figure: "Le poète du wolofal", teaser: "Des lettres anciennes à retrouver, une à une." },
 	{ id: "thies", name: "Diander", the: "le Diander", ground: "#ccb86c", border: corners("dk3 mbo joal tf tdf tdd tni tn kay dk4"), decor: ["baobab", "hut", "palm"], challenge: "puzzle", figure: "Senghor et la tapisserie", teaser: "Un motif à tisser, fil après fil." },
-	{ id: "dakar", name: "Pays lébou", the: "le pays lébou", labelShift: [-9, 0], ground: "#e9c47c", border: corners("dk1 dk2 dk3 dk4 dk5"), decor: ["house", "house", "palm"], challenge: "skill", figure: "Le pêcheur lébou", teaser: "Ramène la pirogue à travers les vagues." },
+	{ id: "dakar", name: "Pays lébou", the: "le pays lébou", labelShift: [-9, 0], spot: [-17.356, 14.733], ground: "#e9c47c", border: corners("dk1 dk2 dk3 dk4 dk5"), decor: ["house", "house", "palm"], challenge: "skill", figure: "Le pêcheur lébou", teaser: "Ramène la pirogue à travers les vagues." },
 ];
 
 export const CHALLENGES = {
@@ -49,7 +49,7 @@ export const CHALLENGES = {
 };
 
 // The demo order: one region open at the start, the next one unlocked by the first
-export const ORDER = ["saintlouis", "louga", "diourbel"];
+export const ORDER = ["saintlouis", "louga", "diourbel", "dakar"];
 
 // Longitude / latitude to world units: x to the east, -z to the north
 export const SCALE = 30;

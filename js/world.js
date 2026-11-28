@@ -469,6 +469,41 @@ function buildStatue(id) {
 		g.userData.eyes = eyes;
 		return g;
 	}
+	if (id === "dakar") {
+		// The Lebu fisherman looking out to sea, his paddle in hand
+		const tint = (from, to) => {
+			const m = toon(from);
+			m.userData.locked = new THREE.Color(from);
+			m.userData.open = new THREE.Color(to);
+			return m;
+		};
+		const S = "#a59d92";
+		const D = "#7d766d";
+		const base = tint(D, "#2f86c9");
+		const paddle = tint(D, "#8a5a2e");
+		const coat = tint(S, "#f0b62a");
+		const trousers = tint(S, "#2c4f8f");
+		const skin = tint(S, "#5a3624");
+		const cap = tint(S, "#2e3f9a");
+		const pompom = tint(S, "#f6f1e4");
+		add(cyl(1.0, 1.2, 0.5, 12), base, 0, 0.25, 0);
+		for (const s of [-1, 1]) add(cyl(0.16, 0.19, 1.0, 8), trousers, 0.2 * s, 1.0, 0);
+		add(cyl(0.42, 0.55, 1.2, 10), coat, 0, 2.0, 0);
+		add(new THREE.SphereGeometry(0.42, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), coat, 0, 2.58, 0).scale.y = 0.6;
+		add(cyl(0.15, 0.18, 0.18, 8), skin, 0, 2.78, 0);
+		add(new THREE.SphereGeometry(0.29, 14, 10), skin, 0, 3.08, 0);
+		add(cyl(0.29, 0.31, 0.26, 14), cap, 0, 3.3, 0);
+		add(new THREE.SphereGeometry(0.12, 10, 8), pompom, 0, 3.5, 0);
+		// One arm along the paddle planted at his side
+		const arm = add(cyl(0.11, 0.12, 0.85, 8), coat, 0.52, 2.1, 0.15);
+		arm.rotation.z = 0.35;
+		const shaft = add(cyl(0.05, 0.05, 3.0, 6), paddle, 0.72, 1.85, 0.25);
+		shaft.rotation.z = -0.08;
+		add(new THREE.BoxGeometry(0.34, 0.75, 0.06), paddle, 0.6, 0.65, 0.25);
+		g.userData.stages = [[base, paddle], [coat, trousers], [skin, cap, pompom]];
+		g.userData.eyes = [];
+		return g;
+	}
 	if (id === "diourbel") {
 		// The wolofal poet with his writing tablet, a little more colour for each right answer
 		const tint = (from, to) => {
