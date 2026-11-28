@@ -4,10 +4,11 @@ Jeu web en 3D (Three.js) fait pendant la Goethe Game Jam 2026 à Dakar, sur le t
 
 Alkebu, une fille d'aujourd'hui, est aspirée dans une relique : une carte du Sénégal en 14 îles flottantes, une par région, chacune portant le nom du royaume d'antan qui s'y trouvait. Chaque royaume dort. Pour le réveiller, elle relève un défi lié à une grande figure de son histoire, puis repart en car rapide volant vers le suivant.
 
-La démo contient deux royaumes :
+La démo contient trois royaumes :
 
 - **Le Waalo** (Saint-Louis) : le sabar de Ndaté Yalla Mbodj. Le griot joue une phrase, Alkebu la reprend sur D F J K. La jauge part de 10 % : chaque bon coup la remplit, une note ratée ou une mauvaise touche la fait baisser. Va au bout du morceau sans tomber à 0 % pour réveiller la reine, sinon il faut recommencer.
 - **Le Cayor** (Louga) : le chemin de Malaw. Un plateau au tour par tour pour ramener le cheval de Lat Dior jusqu'à lui, sans se faire voir des soldats ni écraser par le train.
+- **Le Baol** (Diourbel) : les énigmes du poète du wolofal. Le poète pose cinq questions sur l'histoire du Baol, tirées parmi dix. Chaque réponse est écrite sur une tablette en bois : Alkebu marche jusqu'au cercle de la tablette choisie. Une bonne réponse fait voler une lettre arabe sur le grand tableau du poète. Trois lettres (ك ت ب, la racine du mot « écrire ») le réveillent, trois erreurs le rendorment. Questions et règles écrites par Tafouiny.
 
 ## Lancer le jeu
 
@@ -47,6 +48,7 @@ Pendant un défi, le bouton « Passer le défi » (ou la touche N) le compte com
 - E ou Entrée pour parler, M pour la carte
 - Sabar : D F J K (ou clic sur les boutons du tambour)
 - Plateau de Louga : ZQSD ou clic sur une case voisine, Espace pour attendre, R pour recommencer
+- Énigmes du Baol : marcher jusqu'au cercle d'une tablette, ou 1 2 3, ou clic sur la tablette, Entrée pour continuer
 
 Sur téléphone ou tablette (debout ou couché) :
 
@@ -54,6 +56,7 @@ Sur téléphone ou tablette (debout ou couché) :
 - Toucher le bouton qui apparaît près d'une statue pour parler, toucher la boîte de dialogue pour continuer, bouton « Carte »
 - Sabar : taper sur les boutons du tambour
 - Plateau de Louga : toucher une case voisine, boutons « Attendre » et « Recommencer »
+- Énigmes du Baol : marcher jusqu'au cercle d'une tablette (joystick à droite) ou toucher la tablette, bouton « Continuer »
 - La croix du panneau quitte le défi
 
 ## Organisation du code
@@ -66,6 +69,7 @@ Sur téléphone ou tablette (debout ou couché) :
 | `js/alkebu.js` | Alkebu en 3D : chargement du modèle, attente, marche, mains sur le sabar, assise dans le car (formes simples en secours) |
 | `js/music.js`, `js/song.js` | Le défi du sabar et sa partition |
 | `js/strategy.js`, `js/board-logic.js`, `js/figures.js` | Le plateau de Louga, ses règles et ses pièces |
+| `js/riddles.js`, `js/poet.js` | Les énigmes du Baol et leurs règles, la scène des tablettes et du tableau |
 | `js/car.js`, `js/flight.js` | Le car rapide et les vols entre régions |
 | `js/backdrop.js` | Les décors peints qui se lèvent derrière les statues |
 | `js/audio.js` | Les sons, tous générés en code (Web Audio) |

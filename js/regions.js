@@ -49,7 +49,7 @@ export const CHALLENGES = {
 };
 
 // The demo order: one region open at the start, the next one unlocked by the first
-export const ORDER = ["saintlouis", "louga"];
+export const ORDER = ["saintlouis", "louga", "diourbel"];
 
 // Longitude / latitude to world units: x to the east, -z to the north
 export const SCALE = 30;
