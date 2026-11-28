@@ -64,6 +64,7 @@ const world = buildWorld(scene);
 const alkebu = createAlkebu();
 scene.add(alkebu.group);
 const input = createInput(renderer.domElement);
+input.onMouseLock = () => drawHints();
 input.attachStick($("stick"));
 // Every on-screen button sends the key it stands for
 for (const el of document.querySelectorAll("[data-key]")) {
@@ -251,7 +252,8 @@ function snapCamera() {
 // ---------- HUD ----------
 
 const HINTS = {
-	play: [["ZQSD", "marcher"], ["Maj", "courir"], ["Glisser", "regarder"], ["M", "carte"]],
+	// The look hint follows the mouse: Alt to get the cursor while it is locked, a click to lock it again
+	play: [["ZQSD", "marcher"], ["Maj", "courir"], null, ["M", "carte"]],
 	map: [["Survol", "découvrir"], ["Clic", "voyager"], ["M", "revenir"]],
 	dialog: [["Entrée", "continuer"]],
 	title: [],
@@ -259,11 +261,19 @@ const HINTS = {
 	fly: [],
 	strategy: [["ZQSD", "avancer"], ["Clic", "case voisine"], ["Espace", "attendre"], ["R", "recommencer"], ["Échap", "quitter"]],
 };
+// Modes where the mouse turns the camera; the others need the cursor
+const LOOK = new Set(["play", "dialog", "fly"]);
+function drawHints() {
+	const list = HINTS[mode];
+	if (!list) return;
+	const look = input.mouseLocked ? ["Alt", "curseur"] : ["Clic", "regarder"];
+	$("hint").innerHTML = list.map((h) => h || look).map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join("");
+}
 function setMode(next) {
 	mode = next;
 	document.body.dataset.mode = next;
-	const list = HINTS[next];
-	if (list) $("hint").innerHTML = list.map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join("");
+	if (!touch) input.mouseLook(LOOK.has(next));
+	drawHints();
 }
 
 let toastTimer = 0;

@@ -1,6 +1,8 @@
 // Keyboard, pointer and touch, read once per frame.
 // Keys use e.code, so ZQSD on an AZERTY keyboard and WASD on a QWERTY one are the same physical keys.
 // On a phone, on-screen buttons send the same key codes and a thumb stick stands in for the arrows.
+// With a mouse, exploring locks the pointer to the game: moving the mouse turns the camera, no button held.
+// Holding Alt gives the cursor back for as long as it is held.
 
 const BLOCK = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]);
 
@@ -15,7 +17,38 @@ export function createInput(target) {
 	const pointer = { x: innerWidth / 2, y: innerHeight / 2, inside: false };
 	const stick = { x: 0, y: 0 };
 
+	// ---------- Mouse look ----------
+	let look = false;
+	let alt = false;
+	const locked = () => document.pointerLockElement === target;
+	let onLockChange = () => {};
+	function lock() {
+		if (!look || alt || locked()) return;
+		try {
+			// Without a recent key press or click the browser may refuse: the next click on the game locks it
+			const p = target.requestPointerLock();
+			if (p && p.catch) p.catch(() => {});
+		} catch {}
+	}
+	function unlock() {
+		if (locked()) document.exitPointerLock();
+	}
+	document.addEventListener("pointerlockchange", () => onLockChange(locked()));
+	// A free mouse sweeps wider than a drag: turn a little slower per pixel
+	const LOOK_SPEED = 0.6;
+	addEventListener("mousemove", (e) => {
+		if (!locked()) return;
+		dragX += e.movementX * LOOK_SPEED;
+		dragY += e.movementY * LOOK_SPEED;
+	});
+
 	addEventListener("keydown", (e) => {
+		if (e.key === "Alt") {
+			// Alone, Alt would move the focus to the browser menu
+			e.preventDefault();
+			alt = true;
+			unlock();
+		}
 		if (BLOCK.has(e.code)) e.preventDefault();
 		if (!e.repeat) {
 			pressed.add(e.code);
@@ -24,10 +57,22 @@ export function createInput(target) {
 		}
 		held.add(e.code);
 	});
-	addEventListener("keyup", (e) => held.delete(e.code));
-	addEventListener("blur", () => held.clear());
+	addEventListener("keyup", (e) => {
+		held.delete(e.code);
+		if (e.key === "Alt") {
+			e.preventDefault();
+			alt = false;
+			lock();
+		}
+	});
+	addEventListener("blur", () => {
+		held.clear();
+		alt = false;
+	});
 
 	target.addEventListener("pointerdown", (e) => {
+		// A click on the game takes the mouse back after Échap or Alt+Tab
+		if (e.pointerType === "mouse" && look && !alt && !locked()) lock();
 		down = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: 0 };
 		if (e.isTrusted) target.setPointerCapture(e.pointerId);
 	});
@@ -57,6 +102,18 @@ export function createInput(target) {
 	return {
 		held,
 		pointer,
+		// Exploring: lock the mouse to the camera. Challenges and the map keep the cursor.
+		mouseLook(on) {
+			look = on;
+			if (on) lock();
+			else unlock();
+		},
+		get mouseLocked() {
+			return locked();
+		},
+		set onMouseLock(fn) {
+			onLockChange = fn;
+		},
 		// An on-screen button acts like a key press
 		press(code) {
 			pressed.add(code);
