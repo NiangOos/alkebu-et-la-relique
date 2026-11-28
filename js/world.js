@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { REGIONS, CHALLENGES, project } from "./regions.js";
 import { toon, paintable, setPaint, noOutline, rng, hash } from "./toon.js";
-import { buildHorse, buildKing, HORSE, KING } from "./figures.js";
+import { buildHorse, buildKing, buildQueen, HORSE, KING, QUEEN, SADDLE } from "./figures.js";
 
 const DEPTH = 2.2;
 const BEVEL = 0.35;
@@ -404,69 +404,56 @@ function buildStatue(id) {
 		g.add(m);
 		return m;
 	};
+	// Stone that knows the colour it will take back when the figure wakes, one material per part
+	const cache = new Map();
+	const tinted = (colors, stone = "#a59d92") => (part) => {
+		const key = `${part}/${colors[part]}/${stone}`;
+		if (!cache.has(key)) {
+			const m = toon(stone);
+			m.userData.locked = new THREE.Color(stone);
+			m.userData.open = new THREE.Color(colors[part]);
+			cache.set(key, m);
+		}
+		return cache.get(key);
+	};
+	const shade = (o) => o.traverse((m) => {
+		if (m.isMesh) m.receiveShadow = true;
+	});
 	if (id === "louga") {
 		// Lat Dior on Malaw, in stone until the board is won
-		const cache = new Map();
-		const tinted = (colors) => (part) => {
-			const key = colors[part];
-			if (!cache.has(key)) {
-				const m = toon("#a59d92");
-				m.userData.locked = new THREE.Color("#a59d92");
-				m.userData.open = new THREE.Color(key);
-				cache.set(key, m);
-			}
-			return cache.get(key);
-		};
 		add(cyl(1.35, 1.55, 0.5, 12), dark, 0, 0.25, 0);
+		add(cyl(1.25, 1.35, 0.12, 12), stone, 0, 0.56, 0);
 		const figure = new THREE.Group();
 		figure.add(buildHorse(tinted(HORSE)));
+		// A little smaller than life next to Malaw, his hips still on the saddle
 		const king = buildKing(tinted(KING), true);
-		king.position.y = -0.6;
+		king.scale.setScalar(0.85);
+		king.position.set(0, SADDLE * 0.15, -0.04);
 		figure.add(king);
-		figure.scale.setScalar(1.35);
-		figure.position.y = 0.5;
-		figure.traverse((m) => {
-			if (m.isMesh) m.receiveShadow = true;
-		});
+		figure.scale.setScalar(1.3);
+		figure.position.y = 0.62;
+		shade(figure);
 		g.add(figure);
 		g.userData.stages = [[...cache.values()]];
 		g.userData.eyes = [];
 		return g;
 	}
 	if (id === "saintlouis") {
-		// Stone that knows the colour it will take back when the sabar wakes her
-		const tint = (from, to) => {
-			const m = toon(from);
-			m.userData.locked = new THREE.Color(from);
-			m.userData.open = new THREE.Color(to);
-			return m;
-		};
-		const S = "#a59d92";
-		const D = "#7d766d";
-		const base = tint(D, "#e9b730");
-		const robe = tint(S, "#3a3f9a");
-		const band = tint(S, "#c8322a");
-		const wrap = tint(S, "#e9b730");
-		const skin = tint(S, "#5a3624");
-		const scarf = tint(S, "#c8322a");
-		const wood = tint(D, "#6b3d22");
-		const bowl = tint(D, "#e9b730");
-		add(cyl(1.15, 1.35, 0.5, 12), base, 0, 0.25, 0);
-		add(cone(0.75, 1.9, 12), robe, 0, 1.45, 0);
-		add(cyl(0.63, 0.7, 0.14, 12), band, 0, 0.98, 0);
-		add(cyl(0.22, 0.3, 0.5, 10), wrap, 0, 2.55, 0);
-		add(new THREE.SphereGeometry(0.3, 14, 10), skin, 0, 3.0, 0);
-		add(cyl(0.34, 0.26, 0.42, 12), scarf, 0, 3.32, -0.03);
-		// The pipe she is known for
-		const pipe = add(cyl(0.03, 0.03, 0.5, 6), wood, 0.25, 2.88, 0.32);
-		pipe.rotation.set(Math.PI / 2.4, 0, -0.5);
-		add(cyl(0.07, 0.05, 0.12, 8), bowl, 0.42, 2.95, 0.5);
-		// Closed eyes that open near the end of the song
+		// Ndaté Yalla on a two-step plinth. Her colours come back in four steps with the sabar:
+		// the plinth, the gown, her face and head wrap, then her jewels and her pipe.
+		const plinth = tinted({ plinth: "#e9b730" }, "#7d766d")("plinth");
+		add(cyl(1.15, 1.35, 0.5, 12), plinth, 0, 0.25, 0);
+		add(cyl(1.0, 1.08, 0.12, 12), plinth, 0, 0.56, 0);
 		const eye = toon("#15110d");
-		const eyes = [-1, 1].map((s) => add(new THREE.SphereGeometry(0.045, 8, 6), eye, 0.1 * s, 3.04, 0.27));
-		for (const e of eyes) e.scale.y = 0.15;
-		g.userData.stages = [[base], [robe, band], [wrap, skin, scarf], [wood, bowl]];
-		g.userData.eyes = eyes;
+		const queen = buildQueen((part) => (part === "eye" ? eye : tinted(QUEEN, part === "brow" || part === "pipe" ? "#7d766d" : "#a59d92")(part)));
+		queen.scale.setScalar(1.05);
+		queen.position.y = 0.62;
+		shade(queen);
+		g.add(queen);
+		const stage = (...parts) => parts.map((p) => tinted(QUEEN, p === "brow" || p === "pipe" ? "#7d766d" : "#a59d92")(p));
+		g.userData.stages = [[plinth], stage("robe", "trim"), stage("skin", "wrap", "dots", "lips", "brow"), stage("gold", "amber", "pipe", "bowl")];
+		g.userData.eyes = queen.userData.eyes;
+		for (const e of g.userData.eyes) e.scale.y = 0.15;
 		return g;
 	}
 	add(cyl(1.15, 1.35, 0.5, 12), dark, 0, 0.25, 0);
@@ -665,7 +652,12 @@ export function buildWorld(scene) {
 			def, group, island, top, inner, sideMat, el,
 			mats: [topMat, ...decor.map((m) => m.material)],
 			// What the camera must not go through
-			blockers: [...decor, ...statue.children],
+			// Every mesh of the statue, however deep in its groups
+			blockers: [...decor, ...(() => {
+				const list = [];
+				statue.traverse((o) => o.isMesh && list.push(o));
+				return list;
+			})()],
 			decor,
 			statue,
 			colliders,

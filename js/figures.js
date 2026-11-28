@@ -1,64 +1,300 @@
-// Carved figurines for the Louga board, and the same shapes in stone for the statue.
+// Carved figurines for the Louga board, and the same shapes in stone for the statues.
 // Each builder takes mat(part) so the caller decides: plain toon colours, or stone that can be painted.
+// Shapes follow the painted portraits: gowns turned on a lathe, jointed limbs, draped cloth and jewels.
 import * as THREE from "three";
 
-export const HORSE = { coat: "#7a4322", mane: "#1b1410", blanket: "#c8322a", trim: "#e9b730", hoof: "#2a2320", eye: "#15110d" };
-export const KING = { robe: "#2f3f8f", trim: "#e9b730", skin: "#4a2c1c", hat: "#c8322a", sash: "#f4efe4", eye: "#15110d" };
+export const HORSE = { coat: "#8a4a22", dark: "#5e3216", mane: "#1b1410", blaze: "#f4efe4", blanket: "#c8322a", trim: "#e9b730", leather: "#4a2c1c", hoof: "#2a2320", eye: "#15110d" };
+export const KING = { robe: "#2f3f8f", trim: "#e9b730", skin: "#4a2c1c", hat: "#b8282a", sash: "#f1e6cc", beard: "#15110d", leather: "#6b3d22", eye: "#15110d" };
+export const QUEEN = { robe: "#2d3a8c", trim: "#e9b730", skin: "#5a3624", wrap: "#2f4fa8", dots: "#f4efe4", gold: "#e9b730", amber: "#d9701e", lips: "#4a2018", brow: "#15110d", pipe: "#6b3d22", bowl: "#8a5a2e", eye: "#15110d" };
 export const SOLDIER = { coat: "#4a5a7a", belt: "#2a2320", skin: "#c99a76", kepi: "#a8322a", top: "#2a2320", eye: "#15110d" };
 
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const UP = V(0, 1, 0);
+
 function builder(group, mat) {
-	return (geo, part, x, y, z, rx = 0, ry = 0, rz = 0) => {
+	const add = (geo, part, x, y, z, rx = 0, ry = 0, rz = 0, parent = group) => {
 		const m = new THREE.Mesh(geo, mat(part));
 		m.position.set(x, y, z);
 		m.rotation.set(rx, ry, rz);
 		m.castShadow = true;
+		parent.add(m);
+		return m;
+	};
+	// A limb or a strap from a to b, thicker at a (ra) than at b (rb)
+	add.seg = (part, a, b, ra, rb = ra, sides = 10) => {
+		const d = b.clone().sub(a);
+		const m = new THREE.Mesh(new THREE.CylinderGeometry(rb, ra, d.length(), sides), mat(part));
+		m.position.copy(a).addScaledVector(d, 0.5);
+		m.quaternion.setFromUnitVectors(UP, d.normalize());
+		m.castShadow = true;
 		group.add(m);
 		return m;
 	};
+	// A round joint, so two segments meet without a gap
+	add.ball = (part, p, r, sx = 1, sy = 1, sz = 1) => {
+		const m = add(new THREE.SphereGeometry(r, 14, 10), part, p.x, p.y, p.z);
+		m.scale.set(sx, sy, sz);
+		return m;
+	};
+	// A gown or a cap turned on a lathe: [radius, height] pairs from the bottom up
+	add.lathe = (part, profile, y = 0, sides = 28) => add(new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), sides), part, 0, y, 0);
+	// A rolled cloth or a tail along a smooth curve
+	add.tube = (part, points, r, segs = 24) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), segs, r, 8), part, 0, 0, 0);
+	// A ring lying around an axis (default: the vertical)
+	add.ring = (part, p, radius, tube, axis = UP) => {
+		const m = add(new THREE.TorusGeometry(radius, tube, 8, 28), part, p.x, p.y, p.z);
+		m.quaternion.setFromUnitVectors(V(0, 0, 1), axis.clone().normalize());
+		return m;
+	};
+	// A wide sleeve hanging from the shoulder like a bell
+	add.sleeve = (part, a, b, ra, rb) => {
+		const d = b.clone().sub(a);
+		const m = new THREE.Mesh(new THREE.CylinderGeometry(ra, rb, d.length(), 16, 1, true), mat(part));
+		m.material.side = THREE.DoubleSide;
+		m.position.copy(a).addScaledVector(d, 0.5);
+		m.quaternion.setFromUnitVectors(V(0, -1, 0), d.normalize());
+		m.castShadow = true;
+		group.add(m);
+		return m;
+	};
+	return add;
 }
 const cyl = (t, b, h, s = 10) => new THREE.CylinderGeometry(t, b, h, s);
 
-// Malaw, facing +z, about 1.5 long and 1.45 high at the head
+// The saddle top, where Lat Dior sits on Malaw
+export const SADDLE = 1.3;
+
+// Malaw, a chestnut with a white blaze, facing +z: about 2.1 long nose to tail and 1.75 high at the ears
 export function buildHorse(mat) {
 	const g = new THREE.Group();
 	const add = builder(g, mat);
-	add(new THREE.CapsuleGeometry(0.3, 0.62, 4, 10), "coat", 0, 0.85, 0, Math.PI / 2);
-	for (const [x, z] of [[-0.16, 0.36], [0.16, 0.36], [-0.16, -0.36], [0.16, -0.36]]) {
-		add(cyl(0.075, 0.065, 0.62, 7), "coat", x, 0.36, z);
-		add(cyl(0.08, 0.085, 0.09, 8), "hoof", x, 0.045, z);
-	}
-	add(cyl(0.13, 0.19, 0.6, 9), "coat", 0, 1.17, 0.42, 0.55);
-	add(new THREE.BoxGeometry(0.21, 0.22, 0.48), "coat", 0, 1.43, 0.7, 0.45);
-	add(new THREE.BoxGeometry(0.06, 0.12, 0.5), "mane", 0, 1.32, 0.33, 0.55);
+	// Barrel, chest and hindquarters
+	add(new THREE.CapsuleGeometry(0.3, 0.6, 6, 16), "coat", 0, 0.97, 0, Math.PI / 2);
+	add.ball("coat", V(0, 1.0, 0.4), 0.31, 0.92, 1, 0.9);
+	add.ball("coat", V(0, 1.02, -0.42), 0.32, 1.02, 1, 0.92);
+	// Legs: forearm and cannon in front, gaskin and hock behind, each ending in a fetlock and a hoof
 	for (const s of [-1, 1]) {
-		add(new THREE.ConeGeometry(0.04, 0.12, 5), "coat", 0.07 * s, 1.6, 0.58);
-		add(new THREE.SphereGeometry(0.025, 6, 5), "eye", 0.105 * s, 1.47, 0.72);
+		const fx = 0.15 * s;
+		add.seg("coat", V(fx, 0.9, 0.42), V(fx, 0.5, 0.45), 0.085, 0.06);
+		add.ball("coat", V(fx, 0.5, 0.45), 0.062);
+		add.seg("dark", V(fx, 0.5, 0.45), V(fx, 0.13, 0.46), 0.048, 0.042);
+		add.ball("dark", V(fx, 0.12, 0.47), 0.055);
+		add(cyl(0.06, 0.075, 0.09, 10), "hoof", fx, 0.045, 0.48);
+		const bx = 0.16 * s;
+		add.seg("coat", V(bx, 0.98, -0.42), V(bx, 0.55, -0.52), 0.11, 0.07);
+		add.ball("coat", V(bx, 0.55, -0.52), 0.065);
+		add.seg("dark", V(bx, 0.55, -0.52), V(bx, 0.13, -0.45), 0.05, 0.042);
+		add.ball("dark", V(bx, 0.12, -0.45), 0.055);
+		add(cyl(0.06, 0.075, 0.09, 10), "hoof", bx, 0.045, -0.44);
 	}
-	add(cyl(0.03, 0.08, 0.6, 6), "mane", 0, 0.82, -0.62, -0.5);
-	add(new THREE.BoxGeometry(0.66, 0.05, 0.58), "trim", 0, 1.14, -0.02);
-	add(new THREE.BoxGeometry(0.62, 0.07, 0.52), "blanket", 0, 1.16, -0.02);
+	// Neck and head, the muzzle a little darker, the blaze down the front of the face
+	add.seg("coat", V(0, 1.1, 0.52), V(0, 1.56, 0.84), 0.17, 0.11, 14);
+	add.ball("coat", V(0, 1.6, 0.88), 0.12, 0.9, 1, 1.05);
+	const brow = V(0, 1.64, 0.92);
+	const nose = V(0, 1.4, 1.2);
+	add.seg("coat", brow, nose, 0.1, 0.075, 14);
+	add.ball("dark", nose, 0.085, 0.95, 0.9, 1.1);
+	const along = nose.clone().sub(brow).normalize();
+	const front = V(0, along.z, -along.y);
+	add.seg("blaze", brow.clone().addScaledVector(front, 0.088).addScaledVector(along, 0.03), nose.clone().addScaledVector(front, 0.07).addScaledVector(along, -0.05), 0.03, 0.022, 6);
+	for (const s of [-1, 1]) {
+		add(new THREE.ConeGeometry(0.035, 0.13, 6), "coat", 0.055 * s, 1.75, 0.86, -0.25, 0, -0.15 * s);
+		add.ball("eye", V(0.083 * s, 1.6, 0.98), 0.022);
+		add.ball("mane", V(0.05 * s, 1.37, 1.27), 0.014);
+	}
+	// Mane along the crest and a forelock between the ears
+	const crest = [];
+	for (let i = 0; i <= 6; i++) {
+		const k = i / 6;
+		crest.push(V(0, 1.28 + k * 0.42, 0.43 + k * 0.4).add(V(0, 0.09 - k * 0.02, -0.07)));
+	}
+	add.tube("mane", crest, 0.045, 20);
+	for (let i = 0; i < 6; i++) {
+		const p = crest[i].clone().lerp(crest[i + 1], 0.5);
+		add.seg("mane", p, p.clone().add(V(i % 2 ? 0.07 : -0.07, -0.12, -0.05)), 0.035, 0.012, 6);
+	}
+	add.seg("mane", V(0, 1.72, 0.9), V(0, 1.64, 1.0), 0.04, 0.015, 6);
+	// Tail, swept back and down
+	add.tube("mane", [V(0, 1.12, -0.72), V(0, 1.02, -0.92), V(0, 0.75, -1.0), V(0, 0.5, -0.98)], 0.055);
+	add.seg("mane", V(0, 0.55, -0.98), V(0, 0.35, -0.95), 0.05, 0.01, 6);
+	// Bridle: noseband and cheek straps with gold studs, reins resting on the neck
+	add.ring("leather", nose.clone().addScaledVector(along, -0.06), 0.09, 0.014, along);
+	for (const s of [-1, 1]) {
+		const cheek = V(0.085 * s, 1.5, 1.04);
+		add.seg("leather", V(0.07 * s, 1.72, 0.88), cheek, 0.012, 0.012, 5);
+		add.ball("trim", cheek, 0.022);
+		add.ball("trim", V(0.08 * s, 1.68, 0.9), 0.018);
+		add.seg("leather", V(0.07 * s, 1.38, 1.13), V(0.12 * s, 1.38, 0.45), 0.01, 0.01, 5);
+	}
+	// Red saddle cloth over the barrel, gold borders and tassels, the seat on top
+	const cloth = add(new THREE.CylinderGeometry(0.325, 0.325, 0.62, 24, 1, true, Math.PI - 2.0, 4.0), "blanket", 0, 0.97, -0.02, Math.PI / 2);
+	cloth.material.side = THREE.DoubleSide;
+	for (const z of [-0.33, 0.29]) add(new THREE.CylinderGeometry(0.335, 0.335, 0.05, 24, 1, true, Math.PI - 2.0, 4.0), "trim", 0, 0.97, z, Math.PI / 2).material.side = THREE.DoubleSide;
+	for (const s of [-1, 1]) {
+		add(new THREE.BoxGeometry(0.03, 0.04, 0.62), "trim", 0.297 * s, 0.84, -0.02);
+		for (const z of [-0.24, -0.02, 0.2]) add(new THREE.ConeGeometry(0.03, 0.1, 6), "trim", 0.3 * s, 0.77, z, Math.PI);
+	}
+	add(new THREE.CylinderGeometry(0.2, 0.22, 0.06, 16), "leather", 0, SADDLE - 0.03, -0.02);
 	return g;
 }
 
-// Lat Dior standing: wide indigo robe, gold trim, red hat, white sash
+// Lat Dior: indigo boubou with gold borders, white shawl over the shoulder, tall red cap, beard and a leather amulet.
+// Standing he is about 2 high; seated, his hips rest at SADDLE on Malaw's back.
 export function buildKing(mat, seated = false) {
 	const g = new THREE.Group();
 	const add = builder(g, mat);
-	const base = seated ? 0.95 : 0;
-	if (!seated) add(cyl(0.22, 0.55, 1.15, 12), "robe", 0, 0.58, 0);
-	// Seated: legs hang along the horse's flanks once the figure is lowered 0.6 onto the saddle
-	else for (const s of [-1, 1]) add(cyl(0.08, 0.11, 0.6, 7), "robe", 0.34 * s, 1.55, 0.08, 0.2, 0, -0.12 * s);
-	add(cyl(0.2, 0.26, 0.55, 12), "robe", 0, base + 1.4 - (seated ? 0.3 : 0), 0);
-	add(cyl(0.56, 0.56, 0.05, 12), "trim", 0, seated ? 0 : 0.05, 0).visible = !seated;
-	add(new THREE.BoxGeometry(0.1, 0.62, 0.48), "sash", 0, base + 1.4 - (seated ? 0.3 : 0), 0.02, 0, 0, 0.5);
-	const top = base + (seated ? 1.38 : 1.68);
-	add(new THREE.SphereGeometry(0.17, 14, 10), "skin", 0, top + 0.18, 0);
-	add(cyl(0.15, 0.16, 0.2, 12), "hat", 0, top + 0.35, 0);
-	add(cyl(0.19, 0.19, 0.03, 12), "trim", 0, top + 0.26, 0);
-	for (const s of [-1, 1]) {
-		add(new THREE.SphereGeometry(0.022, 6, 5), "eye", 0.06 * s, top + 0.2, 0.15);
-		add(cyl(0.055, 0.05, 0.5, 7), "robe", 0.25 * s, top - 0.32, 0.05, -0.2, 0, 0.18 * s);
+	const hip = seated ? SADDLE : 0.95;
+	if (!seated) {
+		// The long boubou down to the ground, with a gold hem
+		add.lathe("robe", [[0, 0.02], [0.5, 0.02], [0.49, 0.2], [0.42, 0.6], [0.35, 0.95], [0.31, 1.2]]);
+		add.ring("trim", V(0, 0.1, 0), 0.49, 0.025);
+	} else {
+		// Legs down the flanks, the robe falling over them, feet in gold stirrups
+		for (const s of [-1, 1]) {
+			const knee = V(0.34 * s, hip - 0.2, 0.16);
+			const foot = V(0.36 * s, hip - 0.62, 0.08);
+			add.seg("robe", V(0.14 * s, hip + 0.02, 0.02), knee, 0.12, 0.095);
+			add.ball("robe", knee, 0.095);
+			add.seg("robe", knee, foot, 0.09, 0.07);
+			add(new THREE.BoxGeometry(0.1, 0.07, 0.2), "leather", foot.x, foot.y - 0.03, foot.z + 0.05);
+			add.ring("trim", V(foot.x, foot.y - 0.06, foot.z + 0.04), 0.06, 0.012, V(1, 0, 0));
+			add.sleeve("robe", V(0.2 * s, hip + 0.1, 0), V(0.38 * s, hip - 0.35, 0.02), 0.18, 0.28);
+		}
 	}
+	// Chest and shoulders under the boubou
+	add.lathe("robe", [[0.27, 0], [0.3, 0.18], [0.31, 0.42], [0.27, 0.58], [0.16, 0.67], [0.08, 0.71], [0, 0.71]], hip);
+	const neckY = hip + 0.7;
+	add.ring("trim", V(0, neckY - 0.02, 0.01), 0.1, 0.022);
+	// Gold borders down the front of the boubou
+	for (const s of [-1, 1]) add.seg("trim", V(0.06 * s, hip + 0.04, 0.3), V(0.06 * s, neckY - 0.06, 0.12), 0.018, 0.018, 6);
+	// Arms: wide sleeves, hands forward on the reins when he rides, down by his sides when he stands
+	for (const s of [-1, 1]) {
+		const shoulder = V(0.25 * s, neckY - 0.08, 0);
+		const elbow = seated ? V(0.32 * s, hip + 0.33, 0.2) : V(0.36 * s, hip + 0.25, 0.08);
+		const hand = seated ? V(0.12 * s, hip + 0.08, 0.45) : V(0.36 * s, hip - 0.12, 0.16);
+		add.sleeve("robe", shoulder, elbow.clone().add(V(0.04 * s, -0.08, 0)), 0.1, 0.24);
+		add.seg("robe", shoulder, elbow, 0.075, 0.065);
+		add.seg("skin", elbow, hand, 0.05, 0.042);
+		add.ball("skin", hand, 0.055);
+	}
+	// The white shawl over his left shoulder, across the chest to the right hip
+	add.tube("sash", [V(0.2, neckY - 0.02, -0.2), V(0.22, neckY + 0.02, 0.02), V(0.1, neckY - 0.22, 0.29), V(-0.14, hip + 0.22, 0.29), V(-0.3, hip + 0.06, 0.12)], 0.07);
+	// Leather amulet on a cord
+	add.ring("leather", V(0, neckY - 0.08, 0.1), 0.13, 0.008, V(0, 0.85, 0.5));
+	add(new THREE.BoxGeometry(0.09, 0.11, 0.035), "leather", 0, neckY - 0.25, 0.3);
+	// Head: neck, face, beard, ears, eyes
+	add.seg("skin", V(0, neckY - 0.04, 0), V(0, neckY + 0.1, 0.01), 0.07, 0.07);
+	const head = V(0, neckY + 0.24, 0.02);
+	add.ball("skin", head, 0.17, 0.93, 1.08, 1);
+	add.ball("beard", head.clone().add(V(0, -0.09, 0.05)), 0.135, 1, 0.75, 0.92);
+	add(new THREE.BoxGeometry(0.1, 0.022, 0.03), "beard", head.x, head.y - 0.03, head.z + 0.16);
+	add(new THREE.ConeGeometry(0.028, 0.07, 6), "skin", head.x, head.y + 0.01, head.z + 0.17, Math.PI / 2);
+	for (const s of [-1, 1]) {
+		add.ball("eye", head.clone().add(V(0.06 * s, 0.045, 0.145)), 0.022);
+		add(new THREE.BoxGeometry(0.06, 0.015, 0.02), "beard", head.x + 0.06 * s, head.y + 0.085, head.z + 0.158, -0.3, 0, 0);
+		add.ball("skin", head.clone().add(V(0.165 * s, 0.01, -0.01)), 0.035, 0.6, 1, 1);
+	}
+	// Tall red cap, leaning back a little, with a studded gold band
+	const capBase = head.clone().add(V(0, 0.12, -0.01));
+	add(cyl(0.135, 0.165, 0.34, 18), "hat", capBase.x, capBase.y + 0.17, capBase.z - 0.02, -0.12);
+	add.ring("trim", capBase.clone().add(V(0, 0.03, 0)), 0.165, 0.025);
+	for (let i = 0; i < 8; i++) {
+		const a = (i / 8) * Math.PI * 2;
+		add.ball("trim", capBase.clone().add(V(Math.sin(a) * 0.185, 0.03, Math.cos(a) * 0.185)), 0.018);
+	}
+	return g;
+}
+
+// Ndaté Yalla Mbodj standing, about 2.85 high: indigo boubou embroidered in gold, tall tie-dyed head wrap,
+// gold earrings, a gold collar and amber beads, her pipe raised in the right hand.
+// g.userData.eyes are her eyes, so the statue can open them when she wakes.
+export function buildQueen(mat) {
+	const g = new THREE.Group();
+	const add = builder(g, mat);
+	// The gown, flaring to the ground, and its gold hem
+	const gown = [[0, 0.02], [0.66, 0.02], [0.64, 0.12], [0.56, 0.5], [0.47, 0.95], [0.4, 1.3], [0.37, 1.55], [0.36, 1.72], [0.31, 1.86], [0.2, 1.95], [0.11, 2.0], [0, 2.0]];
+	add.lathe("robe", gown);
+	const radiusAt = (y) => {
+		for (let i = 1; i < gown.length; i++) {
+			const [r1, h1] = gown[i - 1], [r2, h2] = gown[i];
+			if (y <= h2) return r1 + ((r2 - r1) * (y - h1)) / (h2 - h1 || 1);
+		}
+		return 0;
+	};
+	add.ring("trim", V(0, 0.09, 0), radiusAt(0.09) + 0.01, 0.028);
+	add.ring("trim", V(0, 0.26, 0), radiusAt(0.26) + 0.01, 0.016);
+	// Embroidered borders down the front, following the gown
+	for (const s of [-1, 1]) {
+		const pts = [];
+		for (let y = 0.14; y <= 1.86; y += 0.12) pts.push(V(0.09 * s * (1 - y / 2.4), y, radiusAt(y) + 0.005));
+		add.tube("trim", pts, 0.02, 30);
+	}
+	add.ring("trim", V(0, 1.97, 0.01), 0.13, 0.022);
+	// Left arm down along the gown, right arm raised with the pipe; both in wide sleeves
+	const shoulderL = V(0.3, 1.84, 0), shoulderR = V(-0.3, 1.84, 0);
+	const elbowL = V(0.44, 1.42, 0.06), handL = V(0.4, 1.08, 0.2);
+	const elbowR = V(-0.44, 1.5, 0.12), handR = V(-0.34, 1.86, 0.3);
+	add.sleeve("robe", shoulderL, V(0.48, 1.22, 0.04), 0.12, 0.25);
+	add.sleeve("robe", shoulderR, V(-0.5, 1.32, 0.06), 0.12, 0.25);
+	for (const [sh, el, ha] of [[shoulderL, elbowL, handL], [shoulderR, elbowR, handR]]) {
+		add.seg("robe", sh, el, 0.08, 0.07);
+		add.ball("robe", el, 0.07);
+		add.seg("skin", el, ha, 0.05, 0.042);
+		add.ball("skin", ha, 0.058);
+	}
+	// Gold bangles on the raised wrist
+	const fore = handR.clone().sub(elbowR).normalize();
+	for (let i = 0; i < 3; i++) add.ring("gold", elbowR.clone().lerp(handR, 0.62 + i * 0.09), 0.058, 0.014, fore);
+	// The pipe: stem out from the hand, bowl at the end
+	const bowl = V(-0.62, 1.97, 0.72);
+	add.seg("pipe", handR.clone().add(V(-0.02, 0.02, 0.04)), bowl, 0.016, 0.014, 6);
+	add(cyl(0.05, 0.035, 0.09, 10), "bowl", bowl.x, bowl.y + 0.03, bowl.z);
+	// Neck, gold collar, amber beads and the round gold pendant
+	add.seg("skin", V(0, 1.94, 0), V(0, 2.13, 0.01), 0.085, 0.08);
+	for (let i = 0; i < 3; i++) add.ring("gold", V(0, 1.99 + i * 0.035, 0.005), 0.1 - i * 0.004, 0.016);
+	for (let i = 0; i < 18; i++) {
+		const a = (i / 18) * Math.PI * 2;
+		const front = (Math.cos(a) + 1) / 2;
+		const y = 1.95 - front * 0.16;
+		const r = radiusAt(y) + 0.012;
+		add.ball("amber", V(Math.sin(a) * r, y, Math.cos(a) * r), 0.032, 1, 0.9, 1);
+	}
+	const pendant = add(cyl(0.065, 0.065, 0.025, 16), "gold", 0, 1.74, radiusAt(1.74) + 0.035, Math.PI / 2 - 0.15);
+	add.ball("amber", V(0, 1.74, pendant.position.z + 0.015), 0.022);
+	// Head: face, lips, nose, brows and eyes (closed until she wakes)
+	const head = V(0, 2.28, 0.02);
+	add.ball("skin", head, 0.19, 0.92, 1.08, 0.98);
+	add(new THREE.ConeGeometry(0.034, 0.08, 6), "skin", head.x, head.y - 0.02, head.z + 0.19, Math.PI / 2);
+	add(new THREE.BoxGeometry(0.085, 0.026, 0.03), "lips", head.x, head.y - 0.105, head.z + 0.182);
+	const eyes = [];
+	for (const s of [-1, 1]) {
+		eyes.push(add.ball("eye", head.clone().add(V(0.068 * s, 0.035, 0.162)), 0.03, 1, 1, 0.6));
+		add(new THREE.BoxGeometry(0.075, 0.016, 0.02), "brow", head.x + 0.068 * s, head.y + 0.085, head.z + 0.178, -0.3, 0, -0.18 * s);
+		// Large gold earrings: a ring with a disc inside
+		const ear = head.clone().add(V(0.185 * s, -0.09, 0));
+		add.ring("gold", ear, 0.055, 0.014, V(1, 0, 0));
+		add(cyl(0.035, 0.035, 0.012, 12), "gold", ear.x, ear.y, ear.z, 0, 0, Math.PI / 2);
+	}
+	// The tall head wrap, wound up and back, dotted white like tie-dye, a gold medallion at the front
+	const turns = [[0.2, 0.075, 2.38, 0.0, -0.22], [0.18, 0.08, 2.5, -0.04, -0.3], [0.15, 0.08, 2.62, -0.08, -0.38]];
+	for (const [R, r, y, z, tilt] of turns) {
+		const wrap = add(new THREE.TorusGeometry(R, r, 10, 28), "wrap", 0, y, z, Math.PI / 2 + tilt);
+		for (let i = 0; i < 9; i++) {
+			const a = (i / 9) * Math.PI * 2 + y * 3;
+			const dot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), mat("dots"));
+			dot.position.set(Math.cos(a) * (R + r * 0.92), Math.sin(a) * (R + r * 0.92), (i % 3 - 1) * r * 0.45);
+			dot.scale.set(1, 1, 0.5);
+			wrap.add(dot);
+		}
+	}
+	add.ball("wrap", V(0, 2.72, -0.12), 0.17, 1.05, 0.82, 1.15);
+	for (let i = 0; i < 6; i++) {
+		const a = (i / 6) * Math.PI * 2;
+		add.ball("dots", V(Math.sin(a) * 0.16, 2.76, -0.12 + Math.cos(a) * 0.18), 0.022);
+	}
+	add(cyl(0.06, 0.06, 0.02, 16), "gold", 0, 2.43, 0.25, Math.PI / 2 - 0.25);
+	add.ball("gold", V(0, 2.37, 0.25), 0.02);
+	g.userData.eyes = eyes;
 	return g;
 }
 
