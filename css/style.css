@@ -765,6 +765,8 @@ body[data-mode="puzzle"] .hint { left: auto; right: 20px; }
 }
 .pirogue .strip-legend { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #f3c9a0; }
 .pirogue .stats { margin-top: 10px; display: flex; justify-content: space-between; font-size: 14px; }
+/* Eight fish aboard: the count turns green, the fisherman will take the pirogue */
+.pirogue .stats .fish.enough b { color: #7fd36b; }
 /* The wave is close: a big cue in the middle of the sea */
 .jump-cue {
 	position: fixed;
