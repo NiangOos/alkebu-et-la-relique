@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { toon, noOutline, setPaint } from "./toon.js";
 import { mergeByMaterial } from "./figures.js";
 import { getEngine, sting, kora } from "./audio.js";
+import { createDakarScore } from "./score.js";
 
 // Along the run: s = 0 out at sea, s = LANE at the beach. Across it: x, positive to the right on screen.
 const LANE = 260;
@@ -280,6 +281,8 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 	let hits = 0;
 	let finale = 0;
 	let phase = "";
+	// The run's music and the sea around it
+	const score = createDakarScore();
 	let ashore = false;
 	let msgTime = 0;
 	let cue = false;
@@ -449,6 +452,7 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 	function setPhase(p) {
 		if (phase === p) return;
 		phase = p;
+		score.setLevel({ ready: 0, rocks: 1, bar: 2, beach: 3 }[p]);
 		const [title, tip] = {
 			ready: ["Au large", `Ramène au moins ${FISH_NEEDED} poissons d'or sur la plage de Yoff.`],
 			rocks: ["Les rochers", "Glisse à gauche ou à droite (← →) pour changer de voie. Attrape les poissons d'or."],
@@ -478,6 +482,7 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 		region = r;
 		player = p;
 		engine = getEngine();
+		score.start();
 		// The run ends at the tip of the peninsula, facing the open Atlantic to the west
 		const tip = region.top.reduce((a, b) => (b.x < a.x ? b : a));
 		beach.set(tip.x + 0.6, 0, tip.z);
@@ -551,6 +556,7 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 	// won: the sea and the beached pirogue stay below the fisherman
 	function stop(won = false) {
 		mode = "off";
+		score.stop();
 		clearClouds(false);
 		cue = false;
 		jumpCue.classList.remove("on");
@@ -571,6 +577,7 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 		boat.air = -1;
 		boat.jumpY = 0;
 		sting(engine, false);
+		score.fail();
 		const missing = FISH_NEEDED - fish;
 		say(`Il manque ${missing} poisson${missing > 1 ? "s" : ""} ! Le pêcheur en veut au moins ${FISH_NEEDED}. On repart au large…`, "bad");
 	}
@@ -584,6 +591,7 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 		boat.air = -1;
 		boat.jumpY = 0;
 		sting(engine, true);
+		score.win();
 		say("La pirogue est sur la plage !", "good");
 		setPhase("beach");
 	}
@@ -606,6 +614,7 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 		boat.safe = 1;
 		boat.shake = 0.6;
 		splash(pirogue.position.clone().setY(SEA_Y + 0.6), t.kind === "wave" ? 1.3 : 0.7);
+		score.hit(t.kind === "wave");
 		sting(engine, false);
 		say(text + (lost ? " Un poisson tombe à l'eau." : ""), "bad");
 	}
@@ -683,13 +692,17 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 		} else if (mode === "run") {
 			if (any(inp, LEFT)) boat.lane = Math.max(-1, boat.lane - 1);
 			if (any(inp, RIGHT)) boat.lane = Math.min(1, boat.lane + 1);
-			if (any(inp, JUMPS) && boat.air < 0) boat.air = 0;
+			if (any(inp, JUMPS) && boat.air < 0) {
+				boat.air = 0;
+				score.jump();
+			}
 			boat.x += (boat.lane * GAP - boat.x) * Math.min(1, dt * 12);
 			if (boat.air >= 0) {
 				boat.air += dt;
 				if (boat.air >= JUMP) {
 					boat.air = -1;
 					splash(pirogue.position.clone().setY(SEA_Y + 0.3), 0.4);
+					score.land();
 				}
 			}
 			boat.jumpY = boat.air >= 0 ? JUMP_H * Math.sin((Math.PI * boat.air) / JUMP) : 0;
@@ -725,7 +738,11 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 			// The next wave close ahead: tell her to jump, in the middle of the screen
 			const next = things.find((t) => t.kind === "wave" && !t.done && t.s > boat.s);
 			const close = !!next && next.s - boat.s < 5 && boat.air < 0 && boat.safe <= 0;
-			if (close !== cue) jumpCue.classList.toggle("on", (cue = close));
+			if (close !== cue) {
+				jumpCue.classList.toggle("on", (cue = close));
+				// The wave is heard rising before it breaks
+				if (cue) score.wave();
+			}
 			if (clock - msgTime > 2.4 && $(".msg").textContent) say("");
 
 			if (boat.s > BAR0 - 12 && phase === "rocks") {

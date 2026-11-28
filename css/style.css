@@ -1059,9 +1059,10 @@ body[data-mode="play"] .gallery-btn, body[data-mode="map"] .gallery-btn { displa
 body.touchscreen .gallery-btn {
 	top: auto;
 	right: calc(28px + env(safe-area-inset-right));
-	bottom: calc(132px + env(safe-area-inset-bottom));
-	width: 62px;
-	height: 62px;
+	/* Between the talk prompt above and the map button below, clear of both */
+	bottom: calc(124px + env(safe-area-inset-bottom));
+	width: 56px;
+	height: 56px;
 	padding: 0;
 	flex-direction: column;
 	justify-content: center;

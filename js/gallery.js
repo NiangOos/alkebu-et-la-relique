@@ -31,6 +31,8 @@ const PAINTINGS = {
 	},
 };
 
+import { getEngine, chime } from "./audio.js";
+
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -131,6 +133,7 @@ export function createGallery({ order, regions, isDone, sleeping, onOpen, onClos
 		lastFocus = document.activeElement;
 		draw();
 		wall.classList.add("on");
+		chime(getEngine(), getEngine().ctx.currentTime, 0.6);
 		onOpen();
 		wall.querySelector(".gallery-close").focus();
 		// Looked at once: no longer new, but the frames that were new keep their reveal for this visit
@@ -163,6 +166,9 @@ export function createGallery({ order, regions, isDone, sleeping, onOpen, onClos
 	// A painting won: a small copy of it flies from the middle of the screen into the button
 	function unlock(id) {
 		refresh();
+		// The glass rings as the painting is won, again as it lands in the button
+		const e = getEngine();
+		chime(e, e.ctx.currentTime + 0.5, 1);
 		const p = PAINTINGS[id];
 		if (!p || reduced()) return;
 		const img = new Image();
@@ -185,6 +191,7 @@ export function createGallery({ order, regions, isDone, sleeping, onOpen, onClos
 			{ duration: 2200, delay: 500, easing: "cubic-bezier(.55,0,.3,1)", fill: "backwards" },
 		);
 		anim.onfinish = () => {
+			chime(e, e.ctx.currentTime, 0.45);
 			img.remove();
 			button.classList.remove("bump");
 			void button.offsetWidth;

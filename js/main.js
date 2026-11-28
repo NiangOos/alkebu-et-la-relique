@@ -17,6 +17,7 @@ import { getEngine } from "./audio.js";
 import { speak, hush, prefetch } from "./speech.js";
 import { startSharing } from "./share.js";
 import { createGallery } from "./gallery.js";
+import { createSoundtrack } from "./score.js";
 import { REGIONS, CHALLENGES, ORDER } from "./regions.js";
 
 const $ = (id) => document.getElementById(id);
@@ -459,9 +460,11 @@ function drawHints() {
 	const look = input.mouseLocked ? ["Alt", "curseur"] : ["Clic", "regarder"];
 	$("hint").innerHTML = list.map((h) => h || look).map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join("");
 }
+const soundtrack = createSoundtrack();
 function setMode(next) {
 	mode = next;
 	document.body.dataset.mode = next;
+	soundtrack.mode(next);
 	if (!touch) input.mouseLook(LOOK.has(next));
 	drawHints();
 }
@@ -991,7 +994,10 @@ function frame(now) {
 	if (flags.has("debug") && inp.pressed.has("KeyP")) completeActive();
 	if (inp.pressed.has("KeyN")) skipChallenge();
 
-	if (mode === "play") updatePlay(dt, inp);
+	if (mode === "play") {
+		updatePlay(dt, inp);
+		soundtrack.region(player.region?.def.id);
+	}
 	else if (mode === "map") updateMap(inp);
 	else if (mode === "music") challenge.update(dt, inp);
 	else if (mode === "strategy") strategy.update(dt, inp);

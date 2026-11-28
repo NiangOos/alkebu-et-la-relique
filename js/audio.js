@@ -324,3 +324,159 @@ export function sting(e, good, when = e.ctx.currentTime) {
 	if (good) [293.66, 349.23, 440, 587.33].forEach((f, i) => tone(e, when + i * 0.09, { from: f * 1.004, to: f, glide: 0.02, peak: 0.22, decay: 0.6, type: "triangle" }));
 	else tone(e, when, { from: 240, to: 140, glide: 0.3, peak: 0.3, decay: 0.45, type: "triangle" });
 }
+
+// ------------------------------ Sea, wind and birds ------------------------------
+
+// A looping noise through a filter, its volume breathing with a slow wave: the bed of surf and wind
+function bed(e, { type, freq, q = 0.7, period, depth }) {
+	const { ctx } = e;
+	const src = ctx.createBufferSource();
+	src.buffer = e.noise;
+	src.loop = true;
+	src.playbackRate.value = 0.5 + Math.random() * 0.1;
+	const filter = ctx.createBiquadFilter();
+	filter.type = type;
+	filter.frequency.value = freq;
+	filter.Q.value = q;
+	const swell = ctx.createGain();
+	swell.gain.value = 1 - depth;
+	const lfo = ctx.createOscillator();
+	lfo.frequency.value = 1 / period;
+	const amount = ctx.createGain();
+	amount.gain.value = depth;
+	lfo.connect(amount).connect(swell.gain);
+	src.connect(filter).connect(swell);
+	src.start(ctx.currentTime, Math.random());
+	lfo.start();
+	return { out: swell, filter, stop: (t) => [src, lfo].forEach((s) => s.stop(t)) };
+}
+
+// The sea: a low roll of surf, a hiss of foam, set(level) from 0 to about 1.5
+export function sea(e) {
+	const { ctx } = e;
+	const gain = ctx.createGain();
+	gain.gain.value = 0;
+	gain.connect(e.bus);
+	const surf = bed(e, { type: "lowpass", freq: 420, period: 7, depth: 0.55 });
+	const foam = bed(e, { type: "highpass", freq: 2600, period: 7, depth: 0.7 });
+	const foamGain = ctx.createGain();
+	foamGain.gain.value = 0.25;
+	surf.out.connect(gain);
+	foam.out.connect(foamGain).connect(gain);
+	return {
+		set(level, time = 0.8) {
+			gain.gain.setTargetAtTime(level * 0.22, ctx.currentTime, time / 3);
+		},
+		stop() {
+			const t = ctx.currentTime;
+			gain.gain.setTargetAtTime(0, t, 0.4);
+			surf.stop(t + 2);
+			foam.stop(t + 2);
+		},
+	};
+}
+
+// Wind over the dunes: a soft band of noise whose colour drifts slowly
+export function wind(e) {
+	const { ctx } = e;
+	const gain = ctx.createGain();
+	gain.gain.value = 0;
+	gain.connect(e.bus);
+	const air = bed(e, { type: "bandpass", freq: 520, q: 0.5, period: 11, depth: 0.6 });
+	const drift = ctx.createOscillator();
+	drift.frequency.value = 1 / 17;
+	const drawn = ctx.createGain();
+	drawn.gain.value = 260;
+	drift.connect(drawn).connect(air.filter.frequency);
+	drift.start();
+	air.out.connect(gain);
+	return {
+		set(level, time = 1.2) {
+			gain.gain.setTargetAtTime(level * 0.09, ctx.currentTime, time / 3);
+		},
+		stop() {
+			const t = ctx.currentTime;
+			gain.gain.setTargetAtTime(0, t, 0.4);
+			air.stop(t + 2);
+			drift.stop(t + 2);
+		},
+	};
+}
+
+// A small bird: two or three quick rising chirps
+export function chirp(e, when = e.ctx.currentTime, volume = 1) {
+	const base = 2400 + Math.random() * 1400;
+	const n = 2 + Math.floor(Math.random() * 2);
+	for (let i = 0; i < n; i++) {
+		const t = when + i * (0.09 + Math.random() * 0.04);
+		tone(e, t, { from: base * 0.82, to: base * (1.05 + Math.random() * 0.1), glide: 0.05, peak: 0.035 * volume, decay: 0.06, attack: 0.008 });
+	}
+}
+
+// A gull over the beach: a falling cry with a little crack in it
+export function gull(e, when = e.ctx.currentTime, volume = 1) {
+	const { ctx } = e;
+	for (const [at, f] of [[0, 1500], [0.22, 1380]]) {
+		const t = when + at;
+		const o = ctx.createOscillator();
+		o.type = "sawtooth";
+		o.frequency.setValueAtTime(f, t);
+		o.frequency.exponentialRampToValueAtTime(f * 0.68, t + 0.18);
+		const bp = ctx.createBiquadFilter();
+		bp.type = "bandpass";
+		bp.frequency.value = 1700;
+		bp.Q.value = 3;
+		const g = envelope(ctx, t, 0.03 * volume, 0.02, 0.2);
+		o.connect(bp).connect(g).connect(e.bus);
+		o.start(t);
+		o.stop(t + 0.3);
+	}
+}
+
+// ------------------------------ The pirogue ------------------------------
+
+// Water thrown up: a burst of noise falling from bright to dull
+export function splash(e, when = e.ctx.currentTime, power = 1) {
+	const { ctx } = e;
+	const src = ctx.createBufferSource();
+	src.buffer = e.noise;
+	const filter = ctx.createBiquadFilter();
+	filter.type = "bandpass";
+	filter.Q.value = 0.8;
+	filter.frequency.setValueAtTime(2600, when);
+	filter.frequency.exponentialRampToValueAtTime(380, when + 0.45 * power);
+	src.connect(filter).connect(envelope(ctx, when, 0.5 * Math.min(1.4, power), 0.006, 0.5 * power)).connect(e.bus);
+	src.start(when, Math.random() * 0.4);
+	src.stop(when + 0.6 * power + 0.1);
+	tone(e, when, { from: 160, to: 70, glide: 0.12, peak: 0.25 * power, decay: 0.18 });
+}
+
+// Air rushing past: a jump up, or a wave rising ahead when `up` is false and the sweep is slow
+export function whoosh(e, when = e.ctx.currentTime, { length = 0.45, from = 500, to = 2200, peak = 0.22 } = {}) {
+	const { ctx } = e;
+	const src = ctx.createBufferSource();
+	src.buffer = e.noise;
+	const filter = ctx.createBiquadFilter();
+	filter.type = "bandpass";
+	filter.Q.value = 1.2;
+	filter.frequency.setValueAtTime(from, when);
+	filter.frequency.exponentialRampToValueAtTime(to, when + length);
+	const g = ctx.createGain();
+	g.gain.setValueAtTime(0.0001, when);
+	g.gain.exponentialRampToValueAtTime(peak, when + length * 0.6);
+	g.gain.exponentialRampToValueAtTime(0.0001, when + length);
+	src.connect(filter).connect(g).connect(e.bus);
+	src.start(when, Math.random() * 0.4);
+	src.stop(when + length + 0.05);
+}
+
+// ------------------------------ Sous-verres ------------------------------
+
+// Glass touched: bright inharmonic partials ringing out, rolled up a C major chord
+export function chime(e, when = e.ctx.currentTime, volume = 1) {
+	[1046.5, 1318.5, 1568, 2093].forEach((f, i) => {
+		const t = when + i * 0.07;
+		tone(e, t, { from: f, to: f, glide: 0.01, peak: 0.07 * volume, decay: 1.4 });
+		tone(e, t, { from: f * 2.76, to: f * 2.76, glide: 0.01, peak: 0.018 * volume, decay: 0.5 });
+	});
+}
