@@ -376,23 +376,24 @@ export function sea(e) {
 	};
 }
 
-// Wind over the dunes: a soft band of noise whose colour drifts slowly
+// Wind over the dunes: a dark, soft rush of air. It barely breathes on its own (a strong swell sounds like surf):
+// the gusts come from set(), raised for a few seconds and let go again
 export function wind(e) {
 	const { ctx } = e;
 	const gain = ctx.createGain();
 	gain.gain.value = 0;
 	gain.connect(e.bus);
-	const air = bed(e, { type: "bandpass", freq: 520, q: 0.5, period: 11, depth: 0.6 });
+	const air = bed(e, { type: "lowpass", freq: 340, q: 0.4, period: 9, depth: 0.2 });
 	const drift = ctx.createOscillator();
 	drift.frequency.value = 1 / 17;
 	const drawn = ctx.createGain();
-	drawn.gain.value = 260;
+	drawn.gain.value = 90;
 	drift.connect(drawn).connect(air.filter.frequency);
 	drift.start();
 	air.out.connect(gain);
 	return {
 		set(level, time = 1.2) {
-			gain.gain.setTargetAtTime(level * 0.09, ctx.currentTime, time / 3);
+			gain.gain.setTargetAtTime(level * 0.06, ctx.currentTime, time / 3);
 		},
 		stop() {
 			const t = ctx.currentTime;

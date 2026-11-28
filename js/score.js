@@ -1,7 +1,7 @@
 // The game's background music and ambience, all synthesized like the rest of the sound.
 // A small step sequencer plays a loop for each challenge that has no music of its own; the Dakar run gets an
 // adaptive score that follows the boat (layers come in at the rocks, peak on the surf bar, resolve on the beach).
-// Between challenges the relic has wind and birds, and the sea near the coast.
+// Between challenges the relic is mostly quiet: birds, a gust of wind now and then, and the sea in Dakar only.
 import { getEngine, sabar, lambe, bass, kora, shaker, tama, sea, wind, chirp, gull, splash, whoosh } from "./audio.js";
 
 // Notes in hertz
@@ -272,15 +272,31 @@ export function createSoundtrack() {
 		engine = getEngine();
 		air = wind(engine);
 		shore = sea(engine);
-		// A bird now and then while she walks
+		// A bird now and then while she walks, and a gust of wind once in a while: a steady bed of noise
+		// tires the ear, short gusts with quiet between them do not
 		birds = setInterval(() => {
-			if (outside && Math.random() < 0.55) chirp(engine, engine.ctx.currentTime + Math.random(), 0.9);
-		}, 2600);
+			const t = engine.ctx.currentTime;
+			if (outside && Math.random() < 0.55) chirp(engine, t + Math.random(), 0.9);
+			if (gustEnd && t > gustEnd) {
+				air.set(0, 4);
+				gustEnd = 0;
+				nextGust = t + 15 + Math.random() * 20;
+			} else if (outside && !gustEnd && t > nextGust) {
+				air.set(0.7 + Math.random() * 0.3, 3);
+				gustEnd = t + 4 + Math.random() * 3;
+			}
+		}, 1300);
 	}
+	let gustEnd = 0;
+	let nextGust = 6;
 
 	function ambience() {
-		air.set(outside ? 1 : 0);
-		shore.set(outside && nearSea ? 0.55 : 0);
+		if (!outside && gustEnd) {
+			air.set(0, 1);
+			gustEnd = 0;
+		}
+		// The sea only while walking on the Lebu peninsula, and low: the Dakar run brings its own surf
+		shore.set(outside && nearSea && current === null ? 0.3 : 0, 2);
 	}
 
 	return {
@@ -294,13 +310,13 @@ export function createSoundtrack() {
 				loops[next].start(1.5);
 			}
 			current = loop ? next : null;
-			// Wind and birds while exploring, talking or on the map; the challenges and the flight have their own sound
-			outside = next === "play" || next === "dialog" || next === "map";
+			// Birds and gusts while exploring or talking; the map is a still view, the challenges and the flight have their own sound
+			outside = next === "play" || next === "dialog";
 			ambience();
 		},
-		// The sea comes in on the coast: the Lebu peninsula and the river mouth at Saint-Louis
+		// The sea is heard on the Lebu peninsula only
 		region(id) {
-			const coast = id === "dakar" || id === "saintlouis";
+			const coast = id === "dakar";
 			if (coast === nearSea || !engine) return;
 			nearSea = coast;
 			ambience();
