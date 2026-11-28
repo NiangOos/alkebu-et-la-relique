@@ -717,25 +717,10 @@ function startGame() {
 }
 
 // ---------- Intro film ----------
-// Played from the title card. Its last frame is the game's opening view, so the film melts into play.
+// Played from the title card, on music alone. Its last frame is the game's opening view, so the film melts into play.
 const introEl = $("intro");
 const introVideo = $("intro-video");
-const introCaption = $("intro-caption");
 let introOver = false;
-// The grandfather's narration, timed on the film (seconds)
-const INTRO_LINES = [
-	[0.2, 6.3, "Dakar, aujourd'hui... Alkebu court, rit... et ne sait pas encore d'où elle vient."],
-	[6.6, 11.7, "Chez sa grand-mère dort une relique... le Sénégal, en quatorze royaumes."],
-	[11.9, 15.2, "Il suffit d'un geste... et la relique l'emporte."],
-	[15.3, 20.1, "Là-bas, les royaumes d'antan dorment... Leurs héros sont devenus pierre."],
-	[20.3, 23.6, "Réveille-les, Alkebu... Un royaume après l'autre."],
-];
-introVideo.addEventListener("timeupdate", () => {
-	const t = introVideo.currentTime;
-	const line = INTRO_LINES.find(([a, b]) => t >= a && t < b);
-	if (line && introCaption.textContent !== line[2]) introCaption.textContent = line[2];
-	introCaption.classList.toggle("on", !!line);
-});
 function playIntro() {
 	getEngine();
 	setMode("intro");

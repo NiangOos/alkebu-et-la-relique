@@ -384,7 +384,7 @@ body[data-mode="music"] .dev-skip, body[data-mode="strategy"] .dev-skip { displa
 .intro-skip:hover { background: var(--wood-2); }
 .intro-skip:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
 body.touchscreen .intro-skip kbd { display: none; }
-/* The grandfather's lines, in the game's own type, over the film and on arrival */
+/* The grandfather's welcome, in the game's own type, when Alkebu lands */
 .voice-caption {
 	position: absolute;
 	left: 50%;
