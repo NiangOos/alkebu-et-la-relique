@@ -86,7 +86,9 @@ Sur téléphone ou tablette (debout ou couché) :
 | `js/tapestry.js` | La tapisserie de Thiès : le métier à tisser, les six bandes à remettre en ordre |
 | `js/car.js`, `js/flight.js` | Le car rapide et les vols entre régions |
 | `js/backdrop.js` | Les décors peints qui se lèvent derrière les statues |
+| `js/gallery.js` | Les sous-verres : chaque région réveillée donne son décor peint, accroché au mur des sous-verres (touche V) |
 | `js/audio.js` | Les sons, tous générés en code (Web Audio) |
+| `js/score.js` | Les musiques de fond : la course de Dakar qui suit la pirogue, les boucles de Louga, du Baol et de Thiès, le vent, les oiseaux et la mer entre les défis |
 | `js/share.js` | QR code pour rejoindre et alerte de nouvelle version |
 | `serve.py` | Serveur local sans cache, ouvert au réseau, qui répond aux demandes par morceaux (sans quoi un iPhone ne lit pas la vidéo) |
 | `assets/` | Portraits, décors, affiche et modèle 3D d'Alkebu (`alkebu.glb`, animation d'attente dans `alkebu-idle.glb`), film d'intro (`intro.mp4`), accueil en wolof (`welcome-wolof.mp3`) et voix des dialogues (`voice/`, une réplique par fichier, retrouvée par son texte dans `js/voices.js`) ; `assets/ref/` garde ses fiches |
