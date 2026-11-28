@@ -2,6 +2,7 @@
 // Each builder takes mat(part) so the caller decides: plain toon colours, or stone that can be painted.
 // Shapes follow the painted portraits: gowns turned on a lathe, jointed limbs, draped cloth and jewels.
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export const HORSE = { coat: "#8a4a22", dark: "#5e3216", mane: "#1b1410", blaze: "#f4efe4", blanket: "#c8322a", trim: "#e9b730", leather: "#4a2c1c", hoof: "#2a2320", eye: "#15110d" };
 export const KING = { robe: "#2f3f8f", trim: "#e9b730", skin: "#4a2c1c", hat: "#b8282a", sash: "#f1e6cc", beard: "#15110d", leather: "#6b3d22", lips: "#3a1a12", white: "#f4efe4", eye: "#15110d" };
@@ -34,24 +35,24 @@ function builder(group, mat) {
 	};
 	// A round joint, so two segments meet without a gap
 	add.ball = (part, p, r, sx = 1, sy = 1, sz = 1) => {
-		const m = add(new THREE.SphereGeometry(r, 14, 10), part, p.x, p.y, p.z);
+		const m = add(new THREE.SphereGeometry(r, 12, 8), part, p.x, p.y, p.z);
 		m.scale.set(sx, sy, sz);
 		return m;
 	};
 	// A gown or a cap turned on a lathe: [radius, height] pairs from the bottom up
-	add.lathe = (part, profile, y = 0, sides = 28) => add(new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), sides), part, 0, y, 0);
+	add.lathe = (part, profile, y = 0, sides = 20) => add(new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), sides), part, 0, y, 0);
 	// A rolled cloth or a tail along a smooth curve
-	add.tube = (part, points, r, segs = 24) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), segs, r, 8), part, 0, 0, 0);
+	add.tube = (part, points, r, segs = 16) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), segs, r, 6), part, 0, 0, 0);
 	// A ring lying around an axis (default: the vertical)
 	add.ring = (part, p, radius, tube, axis = UP) => {
-		const m = add(new THREE.TorusGeometry(radius, tube, 8, 28), part, p.x, p.y, p.z);
+		const m = add(new THREE.TorusGeometry(radius, tube, 6, 20), part, p.x, p.y, p.z);
 		m.quaternion.setFromUnitVectors(V(0, 0, 1), axis.clone().normalize());
 		return m;
 	};
 	// A wide sleeve hanging from the shoulder like a bell
 	add.sleeve = (part, a, b, ra, rb) => {
 		const d = b.clone().sub(a);
-		const m = new THREE.Mesh(new THREE.CylinderGeometry(ra, rb, d.length(), 16, 1, true), mat(part));
+		const m = new THREE.Mesh(new THREE.CylinderGeometry(ra, rb, d.length(), 12, 1, true), mat(part));
 		m.material.side = THREE.DoubleSide;
 		m.position.copy(a).addScaledVector(d, 0.5);
 		m.quaternion.setFromUnitVectors(V(0, -1, 0), d.normalize());
@@ -78,9 +79,9 @@ function builder(group, mat) {
 			eye.position.copy(c);
 			group.add(eye);
 			eye.lookAt(c.clone().add(c.clone().sub(head)));
-			const white = add(new THREE.SphereGeometry(0.034 * k, 14, 10), "white", 0, 0, 0, 0, 0, 0, eye);
+			const white = add(new THREE.SphereGeometry(0.034 * k, 10, 6), "white", 0, 0, 0, 0, 0, 0, eye);
 			white.scale.set(1.3, 0.72, 0.45);
-			const pupil = add(new THREE.SphereGeometry(0.017 * k, 10, 8), "eye", 0, 0, 0.012 * k, 0, 0, 0, eye);
+			const pupil = add(new THREE.SphereGeometry(0.017 * k, 8, 6), "eye", 0, 0, 0.012 * k, 0, 0, 0, eye);
 			pupil.scale.set(1, 1.1, 0.5);
 			add(new THREE.BoxGeometry(0.09 * k, 0.008 * k, 0.012 * k), brow, 0, 0.022 * k, 0.006 * k, 0, 0, 0, eye);
 			eyes.push(eye);
@@ -105,6 +106,39 @@ function builder(group, mat) {
 	return add;
 }
 const cyl = (t, b, h, s = 10) => new THREE.CylinderGeometry(t, b, h, s);
+// A figure made of many small pieces costs one draw per piece (twice with the ink outline, again for its shadow).
+// This bakes its pieces into one mesh per material, in the root's own space, so it moves and turns as before.
+// Kept apart: what is in `keep` (and its children), sprites, and meshes painted with several materials.
+export function mergeByMaterial(root, keep = []) {
+	root.updateMatrixWorld(true);
+	const skip = new Set();
+	for (const k of keep) if (k) k.traverse((o) => skip.add(o));
+	const toLocal = root.matrixWorld.clone().invert();
+	const byMat = new Map();
+	const merged = [];
+	root.traverse((o) => {
+		if (!o.isMesh || skip.has(o) || Array.isArray(o.material) || o.isSkinnedMesh) return;
+		let geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(toLocal, o.matrixWorld));
+		if (geo.index) geo = geo.toNonIndexed();
+		// Every piece must carry the same attributes to be merged
+		for (const name of Object.keys(geo.attributes)) if (!["position", "normal", "uv"].includes(name)) geo.deleteAttribute(name);
+		if (!geo.attributes.uv) geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+		if (!byMat.has(o.material)) byMat.set(o.material, { list: [], shadow: false });
+		const entry = byMat.get(o.material);
+		entry.list.push(geo);
+		entry.shadow ||= o.castShadow;
+		merged.push(o);
+	});
+	for (const o of merged) o.removeFromParent();
+	for (const [mat, { list, shadow }] of byMat) {
+		const m = new THREE.Mesh(mergeGeometries(list), mat);
+		m.castShadow = shadow;
+		m.receiveShadow = true;
+		root.add(m);
+	}
+	return root;
+}
+
 
 // The saddle top, where Lat Dior sits on Malaw
 export const SADDLE = 1.3;
@@ -321,7 +355,7 @@ export function buildQueen(mat) {
 	// The tall head wrap, wound up and back, dotted white like tie-dye, a gold medallion at the front
 	const turns = [[0.2, 0.075, 2.38, 0.0, -0.22], [0.18, 0.08, 2.5, -0.04, -0.3], [0.15, 0.08, 2.62, -0.08, -0.38]];
 	for (const [R, r, y, z, tilt] of turns) {
-		const wrap = add(new THREE.TorusGeometry(R, r, 10, 28), "wrap", 0, y, z, Math.PI / 2 + tilt);
+		const wrap = add(new THREE.TorusGeometry(R, r, 8, 20), "wrap", 0, y, z, Math.PI / 2 + tilt);
 		for (let i = 0; i < 9; i++) {
 			const a = (i / 9) * Math.PI * 2 + y * 3;
 			const dot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), mat("dots"));
@@ -416,7 +450,7 @@ export function buildPoet(mat) {
 	// The turban: wound round, wide and low, a fold at the front and a tail of cloth down his back
 	// Sitting high on the head and tipped back, so his forehead shows
 	const turns = [[0.19, 0.07, 2.44, -0.02, -0.32], [0.2, 0.075, 2.52, -0.04, -0.2], [0.17, 0.075, 2.6, -0.06, -0.08]];
-	for (const [Rt, rt, y, z, tilt] of turns) add(new THREE.TorusGeometry(Rt, rt, 10, 28), "turban", 0, y, z, Math.PI / 2 + tilt);
+	for (const [Rt, rt, y, z, tilt] of turns) add(new THREE.TorusGeometry(Rt, rt, 8, 20), "turban", 0, y, z, Math.PI / 2 + tilt);
 	add.ball("turban", V(0, 2.65, -0.05), 0.18, 1.05, 0.6, 1.05);
 	add.tube("turban", [V(-0.15, 2.53, 0.13), V(0, 2.48, 0.19), V(0.15, 2.55, 0.12)], 0.032, 10);
 	add.tube("turban", [V(0.06, 2.5, -0.22), V(0.1, 2.18, -0.3), V(0.12, 1.78, -0.36)], 0.05, 14);

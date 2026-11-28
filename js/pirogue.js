@@ -4,6 +4,7 @@
 // catch the golden fish, and on the surf bar swipe up to jump over the waves that cross every lane.
 import * as THREE from "three";
 import { toon, noOutline, setPaint } from "./toon.js";
+import { mergeByMaterial } from "./figures.js";
 import { getEngine, sting, kora } from "./audio.js";
 
 // Along the run: s = 0 out at sea, s = LANE at the beach. Across it: x, positive to the right on screen.
@@ -375,7 +376,7 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 			}
 		} else if (kind === "boat") {
 			// Another pirogue heading out to sea, bow toward us
-			const p = buildPirogue();
+			const p = mergeByMaterial(buildPirogue());
 			p.rotation.y = Math.PI;
 			p.position.y = 0.15;
 			t.hull = p;
@@ -398,6 +399,7 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 	});
 
 	const pirogue = buildPirogue();
+	mergeByMaterial(pirogue, [pirogue.userData.flag]);
 	sea.add(pirogue);
 
 	// Spray when the boat hits something or lands
@@ -663,6 +665,10 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 			if (t.kind === "boat" && near) t.s -= OUT_SPEED * dt;
 			if (t.kind === "wave" && near && mode !== "finale") t.s += WAVE_SPEED * dt;
 			const bob = t.kind === "fish" ? 0.7 + Math.abs(Math.sin(clock * 2.6 + t.phase)) * 0.4 : t.kind === "boat" ? 0.05 * Math.sin(clock * 2 + t.phase) : 0;
+			// Only what is near the boat is drawn: the run holds some forty things, a dozen at a time on screen
+			const rel = t.s - boat.s;
+			t.g.visible = (!t.done || t.kind !== "fish") && rel > -8 && rel < 90;
+			if (!t.g.visible) continue;
 			t.g.position.copy(at(t.s, t.kind === "wave" ? 0 : t.lane * GAP, SEA_Y + bob));
 			if (t.kind === "wave") t.sp.position.copy(right).multiplyScalar(t.fishLane * GAP).setY(3.1);
 			if (t.sp) t.sp.material.rotation = Math.cos(clock * 2.6 + t.phase) * 0.5;

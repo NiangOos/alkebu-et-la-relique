@@ -30,10 +30,11 @@ const app = $("app");
 const touch = matchMedia("(pointer: coarse)").matches;
 document.body.classList.toggle("touchscreen", touch);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2));
+// A phone draws every pixel twice (the ink outline): a little fewer of them keeps it smooth
+renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.25 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = touch ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 app.appendChild(renderer.domElement);
 
 const labels = new CSS2DRenderer();
@@ -149,13 +150,87 @@ const camPos = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 let mode = "play";
 
-// A free place near a region's spot, facing it
-// Where she lands, facing the statue: of the open spots around it, the one whose view behind her
-// (where the camera will be) is the farthest from any tree, roof or rock
+// The car rapide's footprint on the ground: 1.8 wide, 4.6 long with its wings, as a circle
+const CAR_ROOM = 2.4;
+
+// Where Alkebu can really walk to from the statue: a flood fill over the island from the places
+// where she can talk to it, done once per island (and again when a raised painting changes its colliders)
+const reachCache = new Map();
+function reachOf(region) {
+	const key = region.colliders.length;
+	const hit = reachCache.get(region);
+	if (hit && hit.key === key) return hit.test;
+	const S = 0.5;
+	const xs = region.top.map((p) => p.x), zs = region.top.map((p) => p.z);
+	const x0 = Math.min(...xs), z0 = Math.min(...zs);
+	const nx = Math.ceil((Math.max(...xs) - x0) / S) + 1, nz = Math.ceil((Math.max(...zs) - z0) / S) + 1;
+	const ok = new Uint8Array(nx * nz);
+	const seen = new Uint8Array(nx * nz);
+	const queue = [];
+	for (let i = 0; i < nx; i++) {
+		for (let j = 0; j < nz; j++) {
+			const x = x0 + i * S, z = z0 + j * S;
+			if (world.walkable(x, z) !== region) continue;
+			ok[i * nz + j] = 1;
+			if (Math.hypot(x - region.spot.x, z - region.spot.z) < 4.2) {
+				seen[i * nz + j] = 1;
+				queue.push(i * nz + j);
+			}
+		}
+	}
+	while (queue.length) {
+		const c = queue.pop();
+		const i = (c / nz) | 0, j = c % nz;
+		for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+			const a = i + di, b = j + dj;
+			if (a < 0 || b < 0 || a >= nx || b >= nz) continue;
+			const k = a * nz + b;
+			if (ok[k] && !seen[k]) {
+				seen[k] = 1;
+				queue.push(k);
+			}
+		}
+	}
+	const test = (x, z) => {
+		const i = Math.round((x - x0) / S), j = Math.round((z - z0) / S);
+		return i >= 0 && j >= 0 && i < nx && j < nz && seen[i * nz + j] === 1;
+	};
+	reachCache.set(region, { key, test });
+	return test;
+}
+
+// A clear place for the car beside her: to her side first, then a little behind, never on the statue
+function carSpot(region, x, z, ux, uz) {
+	const sx = -uz, sz = ux;
+	for (const [a, b] of [[1, 0], [-1, 0], [1, 0.6], [-1, 0.6], [0.7, 1], [-0.7, 1], [0, 1.2], [1.4, 0], [-1.4, 0]]) {
+		const cx = x + (sx * a + ux * b) * 3.2, cz = z + (sz * a + uz * b) * 3.2;
+		if (Math.hypot(cx - region.spot.x, cz - region.spot.z) < 4) continue;
+		if (world.roomFor(cx, cz, CAR_ROOM) === region) return { x: cx, z: cz };
+	}
+	return null;
+}
+
+// Beside an island too small to land on: a point just off its edge, in the air, away from any other island
+function hoverSpot(region, x, z, ux, uz) {
+	const sx = -uz, sz = ux;
+	for (const d of [3.4, 4.4, 5.4]) {
+		for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [1, 1], [-1, 1], [0, -1]]) {
+			const len = Math.hypot(a, b);
+			const cx = x + ((sx * a + ux * b) / len) * d, cz = z + ((sz * a + uz * b) / len) * d;
+			if (!world.regionAt(cx, cz) && !world.walkable(cx, cz, 0)) return { x: cx, z: cz, hover: true };
+		}
+	}
+	return null;
+}
+
+// Where she lands, facing the statue: of the open spots she can walk from to the statue, and that leave
+// room for the car beside her, the one whose view behind her (where the camera will be) is the clearest
 function arrival(region) {
 	const s = region.spot;
 	const back = orbit.dist * Math.cos(0.32);
+	const reach = reachOf(region);
 	let best = null;
+	let fallback = null;
 	// The small pieces (the Lebu peninsula) only have room close to their figure
 	for (const d of [9, 7, 5, 3.6]) {
 		if (best && d < 5) break;
@@ -163,7 +238,10 @@ function arrival(region) {
 			const a = (k / 16) * Math.PI * 2;
 			const ux = Math.sin(a), uz = Math.cos(a);
 			const x = s.x + ux * d, z = s.z + uz * d;
-			if (!world.walkable(x, z, d < 5 ? 0.5 : 1)) continue;
+			if (!world.walkable(x, z, d < 5 ? 0.5 : 1) || !reach(x, z)) continue;
+			const car = carSpot(region, x, z, ux, uz);
+			fallback ||= { x, z, facing: Math.atan2(-ux, -uz), score: -Infinity };
+			if (!car) continue;
 			const cx = x + ux * back, cz = z + uz * back;
 			let room = 4;
 			for (const v of [...region.volumes, ...world.landmarks.volumes]) if (v.y1 > 1) room = Math.min(room, Math.hypot(v.x - cx, v.z - cz) - v.r);
@@ -176,10 +254,30 @@ function arrival(region) {
 				if (ahead > 0.6 && dist < 18) clutter += (1 - dist / 18) * 1.5;
 			}
 			const score = room - clutter + (d === 9 ? 0.2 : 0);
-			if (!best || score > best.score + 1e-6) best = { x, z, facing: Math.atan2(-ux, -uz), score };
+			if (!best || score > best.score + 1e-6) best = { x, z, facing: Math.atan2(-ux, -uz), score, car };
 		}
 	}
-	return best || { x: region.center.x, z: region.center.z, facing: Math.PI };
+	if (best) return best;
+	// A piece too small for the car (the Lebu peninsula): she lands where she can reach the statue,
+	// as far from it as the ground allows, and the car hovers beside the island instead of landing on it
+	let spot = fallback;
+	if (!spot) {
+		const xs = region.top.map((p) => p.x), zs = region.top.map((p) => p.z);
+		let far = -1;
+		for (let x = Math.min(...xs); x <= Math.max(...xs); x += 0.25) {
+			for (let z = Math.min(...zs); z <= Math.max(...zs); z += 0.25) {
+				if (world.walkable(x, z) !== region || !reach(x, z)) continue;
+				const d = Math.min(4, Math.hypot(x - s.x, z - s.z));
+				if (d > far + 1e-6) {
+					far = d;
+					spot = { x, z, facing: Math.atan2(s.x - x, s.z - z) };
+				}
+			}
+		}
+	}
+	if (!spot) return { x: region.center.x, z: region.center.z, facing: Math.PI };
+	const ux = -Math.sin(spot.facing), uz = -Math.cos(spot.facing);
+	return { ...spot, car: hoverSpot(region, spot.x, spot.z, ux, uz) };
 }
 
 // at: a fixed offset from the statue instead of the clearest spot, for a view that must match a picture
@@ -875,6 +973,8 @@ function updateMap(inp) {
 }
 
 let viewShift = 0;
+// The names fade out for a moment after leaving the map
+let labelsUntil = 0;
 let last = performance.now();
 let time = 0;
 function frame(now) {
@@ -945,7 +1045,9 @@ function frame(now) {
 
 	world.update(dt, time, camera);
 	effect.render(scene, camera);
-	labels.render(scene, camera);
+	// The island names only show on the map: placing them every frame elsewhere is wasted work
+	if (mode === "map") labelsUntil = time + 0.8;
+	if (time < labelsUntil) labels.render(scene, camera);
 	requestAnimationFrame(frame);
 }
 
@@ -1045,4 +1147,4 @@ requestAnimationFrame((now) => {
 });
 
 // Handy from the console while building
-window.alkebu = { world, player, orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), tapestry, startTapestry: () => startTapestry(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
+window.alkebu = { renderer, scene, world, player, arrival: (id) => arrival(world.regions.get(id)), orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), tapestry, startTapestry: () => startTapestry(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };

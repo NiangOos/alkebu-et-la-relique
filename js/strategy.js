@@ -2,7 +2,7 @@
 // The player guides Malaw to Lat Dior, one square per turn, past the soldiers and the train.
 import * as THREE from "three";
 import { LEVELS, parseLevel, initial, step, trainCells, nextTrainCell, watched } from "./board-logic.js";
-import { buildHorse, buildKing, buildSoldier, buildEngine, buildWagon, HORSE, KING, SOLDIER, TRAIN } from "./figures.js";
+import { buildHorse, buildKing, buildSoldier, buildEngine, buildWagon, mergeByMaterial, HORSE, KING, SOLDIER, TRAIN } from "./figures.js";
 import { toon, noOutline, setPaint } from "./toon.js";
 import { getEngine, hooves, whistle, sting } from "./audio.js";
 
@@ -158,7 +158,11 @@ export function createStrategy({ alkebu, camera, onWin, onQuit }) {
 
 		const marks = { red: [], orange: [], hint: [] };
 		pieces = { horse, soldiers, train, king, marks };
-		for (const o of [horse, ...soldiers, ...train, king]) o.traverse((m) => m.isMesh && (m.castShadow = true));
+		for (const o of [horse, ...soldiers, ...train, king]) {
+			o.traverse((m) => m.isMesh && (m.castShadow = true));
+			// Each piece moves as a whole: its parts can be one mesh per colour
+			mergeByMaterial(o);
+		}
 	}
 
 	// ---------- Placing pieces ----------

@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { REGIONS, CHALLENGES, project } from "./regions.js";
 import { toon, paintable, setPaint, noOutline, rng, hash } from "./toon.js";
-import { buildHorse, buildKing, buildQueen, buildPoet, buildSenghor, HORSE, KING, QUEEN, POET, SENGHOR, SADDLE } from "./figures.js";
+import { buildHorse, buildKing, buildQueen, buildPoet, buildSenghor, HORSE, KING, QUEEN, POET, SENGHOR, SADDLE, mergeByMaterial } from "./figures.js";
 
 const DEPTH = 2.2;
 const BEVEL = 0.35;
@@ -347,35 +347,6 @@ function volume(geo, out) {
 // How much ground each kind needs around its centre when the decor is laid out
 const ROOM = { baobab: 1.5, hut: 3.05, palm: 1.4, dune: 1.7, acacia: 1.7, hill: 1.7, rock: 1.4, salt: 1.5, stones: 1.7, house: 1.5 };
 
-// A statue is made of many small pieces, and each costs a draw (twice with the ink outline, again for its shadow).
-// Once its shape has given the colliders, its pieces are merged into one mesh per material: painting still works
-// material by material, and the eyes stay apart so they can open.
-function mergeStatue(statue) {
-	statue.updateMatrixWorld(true);
-	const keep = new Set();
-	for (const e of statue.userData.eyes || []) e.traverse((o) => keep.add(o));
-	const toLocal = statue.matrixWorld.clone().invert();
-	const byMat = new Map();
-	const merged = [];
-	statue.traverse((o) => {
-		if (!o.isMesh || keep.has(o)) return;
-		let geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(toLocal, o.matrixWorld));
-		if (geo.index) geo = geo.toNonIndexed();
-		// Every piece must carry the same attributes to be merged
-		for (const name of Object.keys(geo.attributes)) if (!["position", "normal", "uv"].includes(name)) geo.deleteAttribute(name);
-		if (!geo.attributes.uv) geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
-		if (!byMat.has(o.material)) byMat.set(o.material, []);
-		byMat.get(o.material).push(geo);
-		merged.push(o);
-	});
-	for (const o of merged) o.removeFromParent();
-	for (const [mat, list] of byMat) {
-		const m = new THREE.Mesh(mergeGeometries(list), mat);
-		m.castShadow = true;
-		m.receiveShadow = true;
-		statue.add(m);
-	}
-}
 
 // Dunes are soft: she may tread on their low rim, only their body stops her
 const LOW = { dune: 0.55 };
@@ -748,7 +719,8 @@ export function buildWorld(scene) {
 			footprint(g, colliders);
 			volume(g, volumes);
 		});
-		mergeStatue(statue);
+		// Once its shape has given the colliders, one mesh per material; the eyes stay apart so they can open
+		mergeByMaterial(statue, statue.userData.eyes);
 		for (const m of decor) group.add(m);
 
 		const el = document.createElement("div");
@@ -810,6 +782,15 @@ export function buildWorld(scene) {
 			for (const r of regions.values()) {
 				if (!r.open || !pointIn(r.top, x, z) || edgeDist(r.top, x, z) < margin) continue;
 				if (r.colliders.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + BODY) ** 2)) return null;
+				return r;
+			}
+			return null;
+		},
+		// Room for something as wide as `radius` (the car rapide): on an open piece, clear of its edge and its decor
+		roomFor(x, z, radius) {
+			for (const r of regions.values()) {
+				if (!r.open || !pointIn(r.top, x, z) || edgeDist(r.top, x, z) < radius * 0.75) continue;
+				if (r.colliders.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + radius) ** 2)) return null;
 				return r;
 			}
 			return null;

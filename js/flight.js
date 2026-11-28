@@ -25,6 +25,7 @@ export function createFlight({ scene, world, alkebu, camera }) {
 	let bubbleUntil = 0;
 	let time = 0;
 	const pos = new THREE.Vector3();
+	const _dest = new THREE.Vector3();
 	const state = { yaw: 0, pitch: 0, roll: 0, fly: 0, thrust: 0 };
 
 	function say(text, seconds = 2.6) {
@@ -33,8 +34,16 @@ export function createFlight({ scene, world, alkebu, camera }) {
 		bubbleUntil = time + seconds;
 	}
 
-	// A place for the car next to a point, on an island when possible
+	// A place for the car next to a point: clear of trees, roofs and rocks when there is one,
+	// beside her first, then further around; on an island at least
 	function landing(at, h) {
+		for (const d of [SIDE, 3.6, 4.6]) {
+			for (let k = 0; k < 12; k++) {
+				const a = h + Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6);
+				const p = at.clone().add(new THREE.Vector3(Math.sin(a) * d, 0, Math.cos(a) * d));
+				if (world.roomFor(p.x, p.z, 2.4)) return p;
+			}
+		}
 		for (const s of [-1, 1]) {
 			const p = at.clone().addScaledVector(right(h), SIDE * s);
 			if (world.regionAt(p.x, p.z)) return p;
@@ -46,7 +55,8 @@ export function createFlight({ scene, world, alkebu, camera }) {
 		const dest = new THREE.Vector3(arrival.x, 0, arrival.z);
 		const h = Math.atan2(dest.x - from.x, dest.z - from.z);
 		const land1 = landing(from, h);
-		const land2 = landing(dest, h);
+		// The place chosen with her landing spot, when there is one
+		const land2 = arrival.car ? new THREE.Vector3(arrival.car.x, 0, arrival.car.z) : landing(dest, h);
 		const A = land1.clone().addScaledVector(fwd(h), 4).setY(HEIGHT);
 		const B = land2.clone().addScaledVector(fwd(h), -4).setY(HEIGHT);
 		const dist = A.distanceTo(B);
@@ -216,6 +226,12 @@ export function createFlight({ scene, world, alkebu, camera }) {
 			// High enough to see Alkebu over the roof of the back
 			look.copy(car.group.position).add(turn(0, 0, 6, state.yaw)).add(new THREE.Vector3(0, 1 - 2 * high, 0));
 			target.copy(car.group.position).add(turn(3, 7 + 2 * high, -10 - 3 * high, state.yaw));
+			// Coming down, the eye turns to where she will step out: the island stays in view
+			// even when the car hovers beside a piece too small to land on
+			if (name === "land") {
+				const u = THREE.MathUtils.clamp((r.t - r.phase.start) / (r.phase.end - r.phase.start), 0, 1);
+				look.lerp(_dest.copy(r.dest).setY(1.2), 0.65 * u * u * (3 - 2 * u));
+			}
 		}
 	}
 
