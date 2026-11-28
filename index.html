@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Alkebu et la relique</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="css/style.css">
+	<script type="importmap">
+		{
+			"imports": {
+				"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+				"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+			}
+		}
+	</script>
+</head>
+<body data-mode="play">
+	<div id="app"></div>
+	<div class="vignette"></div>
+
+	<header class="hud-top">
+		<div class="title"><b>Alkebu</b> et la relique</div>
+		<div class="pips" id="pips" aria-label="Les 14 régions"></div>
+	</header>
+
+	<div class="toast" id="toast" aria-live="polite"></div>
+	<div class="prompt" id="prompt"><kbd>E</kbd><span></span></div>
+	<div class="card" id="card"></div>
+	<div class="bubble" id="bubble"></div>
+
+	<div class="dialog" id="dialog" role="dialog" aria-live="polite">
+		<img class="face" alt="">
+		<div class="speaker"></div>
+		<p class="line"></p>
+		<div class="next">Entrée</div>
+	</div>
+
+	<section class="music" id="music" aria-label="Défi du sabar">
+		<header>
+			<h2>Le sabar de Ndaté Yalla</h2>
+			<div class="progress"><span><i></i><em></em><em></em><em></em></span><b>0 %</b></div>
+		</header>
+		<canvas></canvas>
+		<div class="msg"></div>
+	</section>
+
+	<section class="strategy" id="strategy" aria-label="Défi de stratégie">
+		<h2>Le chemin de Malaw</h2>
+		<div class="level"><b></b><span></span></div>
+		<p class="tip"></p>
+		<ul class="legend">
+			<li><i class="red"></i>Regard d'un soldat</li>
+			<li><i class="orange"></i>Le train arrive ici</li>
+			<li><i class="light"></i>Où Malaw peut aller</li>
+		</ul>
+		<div class="moves">Coups joués : <b>0</b></div>
+		<div class="msg"></div>
+	</section>
+
+	<button class="dev-skip" id="dev-skip" type="button"><kbd>N</kbd>Passer le défi<small>dev</small></button>
+	<footer class="hint" id="hint"></footer>
+	<div class="fade" id="fade"></div>
+	<div class="title-screen" id="title-screen">
+		<h1><b>Alkebu</b> et la relique</h1>
+		<p class="theme">Sunu Cosaan, Sunu Doole, Sunu ëllëg</p>
+		<p class="start"><kbd>Entrée</kbd> pour entrer dans la relique</p>
+	</div>
+	<div class="loading" id="loading"><b>La relique s'ouvre</b></div>
+
+	<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,655 @@
+// The relic: 14 carved islands floating over a golden light, in an evening sky.
+import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+import { REGIONS, CHALLENGES, project } from "./regions.js";
+import { toon, paintable, setPaint, noOutline, rng, hash } from "./toon.js";
+import { buildHorse, buildKing, HORSE, KING } from "./figures.js";
+
+const DEPTH = 2.2;
+const BEVEL = 0.35;
+// Half of the gap between two pieces
+const GAP = 0.6;
+const PLATE_Y = -3.15;
+// Dakar sits a little apart, like the peninsula on the wall map
+const DAKAR_SHIFT = -1.6;
+const WOOD = "#5b3a25";
+const GOLD = new THREE.Color("#ffc94d");
+
+// ---------- 2D polygon helpers, on the x / z plane ----------
+
+const signedArea = (pts) => pts.reduce((s, p, i) => {
+	const q = pts[(i + 1) % pts.length];
+	return s + p.x * q.z - q.x * p.z;
+}, 0) / 2;
+
+function pointIn(pts, x, z) {
+	let inside = false;
+	for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+		const a = pts[i];
+		const b = pts[j];
+		if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) inside = !inside;
+	}
+	return inside;
+}
+
+function edgeDist(pts, x, z) {
+	let best = Infinity;
+	for (let i = 0; i < pts.length; i++) {
+		const a = pts[i];
+		const b = pts[(i + 1) % pts.length];
+		const dx = b.x - a.x;
+		const dz = b.z - a.z;
+		const l = dx * dx + dz * dz;
+		const t = l ? Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l)) : 0;
+		best = Math.min(best, Math.hypot(a.x + dx * t - x, a.z + dz * t - z));
+	}
+	return best;
+}
+
+// Moves every edge inward by d, so neighbouring pieces leave a gap between them
+function inset(pts, d) {
+	const s = Math.sign(signedArea(pts));
+	const n = pts.length;
+	const normal = (a, b) => {
+		const dx = b.x - a.x;
+		const dz = b.z - a.z;
+		const l = Math.hypot(dx, dz) || 1;
+		return { x: (-dz / l) * s, z: (dx / l) * s };
+	};
+	return pts.map((p, i) => {
+		const n1 = normal(pts[(i - 1 + n) % n], p);
+		const n2 = normal(p, pts[(i + 1) % n]);
+		let mx = n1.x + n2.x;
+		let mz = n1.z + n2.z;
+		const ml = Math.hypot(mx, mz) || 1;
+		mx /= ml;
+		mz /= ml;
+		const len = d / Math.max(0.35, mx * n1.x + mz * n1.z);
+		return { x: p.x + mx * len, z: p.z + mz * len };
+	});
+}
+
+// The point furthest from every edge: a good place for a label or a spot
+function pole(pts) {
+	let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+	for (const p of pts) {
+		minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+		minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
+	}
+	let best = { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, d: -1 };
+	const N = 40;
+	for (let i = 0; i <= N; i++) {
+		for (let j = 0; j <= N; j++) {
+			const x = minX + ((maxX - minX) * i) / N;
+			const z = minZ + ((maxZ - minZ) * j) / N;
+			if (!pointIn(pts, x, z)) continue;
+			const d = edgeDist(pts, x, z);
+			if (d > best.d) best = { x, z, d };
+		}
+	}
+	return best;
+}
+
+// ---------- Textures ----------
+
+function speckle() {
+	const c = document.createElement("canvas");
+	c.width = c.height = 256;
+	const g = c.getContext("2d");
+	g.fillStyle = "#fff";
+	g.fillRect(0, 0, 256, 256);
+	const r = rng(7);
+	for (let i = 0; i < 700; i++) {
+		const v = (205 + r() * 40) | 0;
+		g.fillStyle = `rgb(${v},${v},${v})`;
+		g.beginPath();
+		g.arc(r() * 256, r() * 256, 1 + r() * 3, 0, Math.PI * 2);
+		g.fill();
+	}
+	const tex = new THREE.CanvasTexture(c);
+	tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+	tex.repeat.set(1 / 9, 1 / 9);
+	tex.colorSpace = THREE.SRGBColorSpace;
+	return tex;
+}
+
+function radial(stops, size = 256) {
+	const c = document.createElement("canvas");
+	c.width = c.height = size;
+	const g = c.getContext("2d");
+	const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+	for (const [at, col] of stops) grad.addColorStop(at, col);
+	g.fillStyle = grad;
+	g.fillRect(0, 0, size, size);
+	const tex = new THREE.CanvasTexture(c);
+	tex.colorSpace = THREE.SRGBColorSpace;
+	return tex;
+}
+
+function beamTexture() {
+	const c = document.createElement("canvas");
+	c.width = 4;
+	c.height = 128;
+	const g = c.getContext("2d");
+	const grad = g.createLinearGradient(0, 0, 0, 128);
+	grad.addColorStop(0, "rgba(255,170,50,0)");
+	grad.addColorStop(0.75, "rgba(255,170,50,0.16)");
+	grad.addColorStop(1, "rgba(255,200,90,0.45)");
+	g.fillStyle = grad;
+	g.fillRect(0, 0, 4, 128);
+	const tex = new THREE.CanvasTexture(c);
+	tex.colorSpace = THREE.SRGBColorSpace;
+	return tex;
+}
+
+// ---------- Decor, built from simple shapes and merged per colour ----------
+
+const place = (g, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+	g.applyMatrix4(new THREE.Matrix4().compose(
+		new THREE.Vector3(x, y, z),
+		new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+		new THREE.Vector3(sx, sy, sz),
+	));
+	return g;
+};
+const cyl = (top, bottom, h, seg = 7) => new THREE.CylinderGeometry(top, bottom, h, seg);
+const cone = (r, h, seg = 8) => new THREE.ConeGeometry(r, h, seg);
+const blob = (r) => new THREE.IcosahedronGeometry(r, 0);
+
+const HOUSE_COLORS = ["#efe0c0", "#f2a36b", "#79b9cf", "#e8d06a", "#f0c9a8"];
+
+const KINDS = {
+	baobab(r) {
+		const parts = [[place(cyl(0.55, 0.85, 2.6, 8), 0, 1.3, 0), "#8b6248"]];
+		for (let i = 0; i < 4; i++) {
+			const a = (i / 4) * Math.PI * 2 + r() * 0.6;
+			const g = cyl(0.12, 0.25, 1.4, 5);
+			g.translate(0, 0.7, 0);
+			g.rotateZ(0.75);
+			g.rotateY(a);
+			g.translate(0, 2.4, 0);
+			parts.push([g, "#8b6248"]);
+			parts.push([place(blob(0.7 + r() * 0.25), -0.95 * Math.cos(a), 3.45, 0.95 * Math.sin(a), 0, r() * 3, 0, 1, 0.7, 1), "#6c9a3c"]);
+		}
+		return parts;
+	},
+	hut(r) {
+		return [
+			[place(cyl(1.0, 1.05, 1.1, 10), 0, 0.55, 0), "#c7895a"],
+			[place(cone(1.45, 1.2, 10), 0, 1.7, 0), "#e2b65c"],
+			[place(new THREE.BoxGeometry(0.38, 0.62, 0.12), 0, 0.31, 1.0), "#4a2c1c"],
+			[place(cyl(0.04, 0.08, 0.35, 5), 0, 2.4, 0), "#9c6b42"],
+		];
+	},
+	palm(r) {
+		const parts = [];
+		const lean = 0.5 + r() * 0.5;
+		let x = 0;
+		for (let i = 0; i < 5; i++) {
+			const k = i / 4;
+			x = lean * k * k;
+			parts.push([place(cyl(0.12, 0.16, 0.72, 6), x, 0.36 + i * 0.66, 0, 0, 0, -0.18 * k), "#9c6b42"]);
+		}
+		const top = new THREE.Vector3(x, 3.3, 0);
+		for (let i = 0; i < 7; i++) {
+			const g = new THREE.BoxGeometry(0.22, 0.05, 1.7);
+			g.translate(0, 0, 0.85);
+			g.rotateX(0.35 + r() * 0.3);
+			g.rotateY((i / 7) * Math.PI * 2);
+			g.translate(top.x, top.y, top.z);
+			parts.push([g, "#3e8e43"]);
+		}
+		return parts;
+	},
+	dune(r, ground) {
+		const g = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+		return [[place(g, 0, -0.05, 0, 0, 0, 0, 3.2, 0.9 + r() * 0.5, 2.2), ground]];
+	},
+	acacia(r) {
+		return [
+			[place(cyl(0.1, 0.16, 1.9, 5), 0, 0.95, 0, 0, 0, 0.12), "#7a5236"],
+			[place(cyl(2.0, 1.6, 0.42, 8), 0.12, 2.0, 0), "#87a33f"],
+			[place(cyl(1.2, 1.0, 0.34, 7), 0.9, 2.35, 0.35), "#9ab34a"],
+		];
+	},
+	hill(r) {
+		return [
+			[place(cone(3.4, 2.4 + r() * 1.2, 7), 0, 1.1, 0), "#4f8a3e"],
+			[place(new THREE.DodecahedronGeometry(0.7), 1.6, 0.3, 1.2, 0, 0, 0, 1.2, 0.7, 1), "#8f8070"],
+		];
+	},
+	rock(r) {
+		return [
+			[place(new THREE.DodecahedronGeometry(0.75), 0, 0.3, 0, r(), r(), 0, 1.3, 0.7, 1), "#8f8070"],
+			[place(new THREE.DodecahedronGeometry(0.4), 0.9, 0.15, 0.4), "#a09080"],
+		];
+	},
+	salt(r) {
+		return [
+			[place(cyl(1.7, 1.7, 0.06, 14), 0, 0.03, 0), "#e8a2b8"],
+			[place(cone(0.65, 0.8, 8), 0.5, 0.4, -0.3), "#f6f2ea"],
+			[place(cone(0.45, 0.55, 8), -0.6, 0.27, 0.4), "#f6f2ea"],
+		];
+	},
+	stones(r) {
+		const parts = [];
+		for (let i = 0; i < 10; i++) {
+			const a = (i / 10) * Math.PI * 2;
+			const h = 1.0 + r() * 0.5;
+			parts.push([place(cyl(0.26, 0.32, h, 6), Math.cos(a) * 2.2, h / 2, Math.sin(a) * 2.2), "#a85a3c"]);
+		}
+		return parts;
+	},
+	house(r) {
+		const col = HOUSE_COLORS[(r() * HOUSE_COLORS.length) | 0];
+		const h = 1.3 + r() * 0.9;
+		return [
+			[place(new THREE.BoxGeometry(1.8, h, 1.8), 0, h / 2, 0), col],
+			[place(new THREE.BoxGeometry(1.95, 0.16, 1.95), 0, h + 0.08, 0), "#fbf3e4"],
+			[place(new THREE.BoxGeometry(0.42, 0.42, 0.06), 0.45, h * 0.6, 0.92), "#2f56c9"],
+		];
+	},
+};
+
+const flat = (g) => (g.index ? g.toNonIndexed() : g);
+
+// How wide each kind is on the ground, so Alkebu walks around it
+const FOOT = { baobab: 0.9, hut: 1.15, palm: 0.25, dune: 1.8, acacia: 0.25, hill: 2.6, rock: 0.9, salt: 0.6, stones: 0, house: 1.3 };
+
+function buildDecor(region, inner, ground, avoid) {
+	const r = rng(hash(region.id));
+	let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+	for (const p of inner) {
+		minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+		minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
+	}
+	const area = Math.abs(signedArea(inner));
+	const count = Math.max(6, Math.min(80, Math.round(area / 22)));
+	const spots = [];
+	for (let tries = 0; spots.length < count && tries < count * 40; tries++) {
+		const x = minX + r() * (maxX - minX);
+		const z = minZ + r() * (maxZ - minZ);
+		if (!pointIn(inner, x, z) || edgeDist(inner, x, z) < 2) continue;
+		if (avoid.some((a) => Math.hypot(a.x - x, a.z - z) < a.r)) continue;
+		if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < 2.8)) continue;
+		spots.push({ x, z });
+	}
+	const byColor = new Map();
+	const colliders = [];
+	for (const s of spots) {
+		const kind = region.decor[(r() * region.decor.length) | 0];
+		const k = 0.8 + r() * 0.5;
+		if (FOOT[kind]) colliders.push({ x: s.x, z: s.z, r: FOOT[kind] * k });
+		const m = new THREE.Matrix4().compose(
+			new THREE.Vector3(s.x, 0, s.z),
+			new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * Math.PI * 2, 0)),
+			new THREE.Vector3(k, k, k),
+		);
+		for (const [geo, color] of KINDS[kind](r, ground)) {
+			const g = flat(geo);
+			g.applyMatrix4(m);
+			if (!byColor.has(color)) byColor.set(color, []);
+			byColor.get(color).push(g);
+		}
+	}
+	const meshes = [];
+	for (const [color, list] of byColor) {
+		const mesh = new THREE.Mesh(mergeGeometries(list), paintable(color));
+		mesh.castShadow = true;
+		mesh.receiveShadow = true;
+		meshes.push(mesh);
+	}
+	return { meshes, colliders };
+}
+
+// The figure waiting at the spot. Saint-Louis has its queen in stone, the others a carved stele.
+function buildStatue(id) {
+	const stone = toon("#a59d92");
+	const dark = toon("#7d766d");
+	const g = new THREE.Group();
+	const add = (geo, mat, x, y, z) => {
+		const m = new THREE.Mesh(geo, mat);
+		m.position.set(x, y, z);
+		m.castShadow = true;
+		m.receiveShadow = true;
+		g.add(m);
+		return m;
+	};
+	if (id === "louga") {
+		// Lat Dior on Malaw, in stone until the board is won
+		const cache = new Map();
+		const tinted = (colors) => (part) => {
+			const key = colors[part];
+			if (!cache.has(key)) {
+				const m = toon("#a59d92");
+				m.userData.locked = new THREE.Color("#a59d92");
+				m.userData.open = new THREE.Color(key);
+				cache.set(key, m);
+			}
+			return cache.get(key);
+		};
+		add(cyl(1.35, 1.55, 0.5, 12), dark, 0, 0.25, 0);
+		const figure = new THREE.Group();
+		figure.add(buildHorse(tinted(HORSE)));
+		const king = buildKing(tinted(KING), true);
+		king.position.y = -0.6;
+		figure.add(king);
+		figure.scale.setScalar(1.35);
+		figure.position.y = 0.5;
+		figure.traverse((m) => {
+			if (m.isMesh) m.receiveShadow = true;
+		});
+		g.add(figure);
+		g.userData.stages = [[...cache.values()]];
+		g.userData.eyes = [];
+		return g;
+	}
+	if (id === "saintlouis") {
+		// Stone that knows the colour it will take back when the sabar wakes her
+		const tint = (from, to) => {
+			const m = toon(from);
+			m.userData.locked = new THREE.Color(from);
+			m.userData.open = new THREE.Color(to);
+			return m;
+		};
+		const S = "#a59d92";
+		const D = "#7d766d";
+		const base = tint(D, "#e9b730");
+		const robe = tint(S, "#3a3f9a");
+		const band = tint(S, "#c8322a");
+		const wrap = tint(S, "#e9b730");
+		const skin = tint(S, "#5a3624");
+		const scarf = tint(S, "#c8322a");
+		const wood = tint(D, "#6b3d22");
+		const bowl = tint(D, "#e9b730");
+		add(cyl(1.15, 1.35, 0.5, 12), base, 0, 0.25, 0);
+		add(cone(0.75, 1.9, 12), robe, 0, 1.45, 0);
+		add(cyl(0.63, 0.7, 0.14, 12), band, 0, 0.98, 0);
+		add(cyl(0.22, 0.3, 0.5, 10), wrap, 0, 2.55, 0);
+		add(new THREE.SphereGeometry(0.3, 14, 10), skin, 0, 3.0, 0);
+		add(cyl(0.34, 0.26, 0.42, 12), scarf, 0, 3.32, -0.03);
+		// The pipe she is known for
+		const pipe = add(cyl(0.03, 0.03, 0.5, 6), wood, 0.25, 2.88, 0.32);
+		pipe.rotation.set(Math.PI / 2.4, 0, -0.5);
+		add(cyl(0.07, 0.05, 0.12, 8), bowl, 0.42, 2.95, 0.5);
+		// Closed eyes that open near the end of the song
+		const eye = toon("#15110d");
+		const eyes = [-1, 1].map((s) => add(new THREE.SphereGeometry(0.045, 8, 6), eye, 0.1 * s, 3.04, 0.27));
+		for (const e of eyes) e.scale.y = 0.15;
+		g.userData.stages = [[base], [robe, band], [wrap, skin, scarf], [wood, bowl]];
+		g.userData.eyes = eyes;
+		return g;
+	}
+	add(cyl(1.15, 1.35, 0.5, 12), dark, 0, 0.25, 0);
+	const stele = add(new THREE.BoxGeometry(1.0, 2.4, 0.4), stone, 0, 1.7, 0);
+	stele.rotation.y = 0.2;
+	add(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), stone, 0, 2.9, 0).scale.set(1, 0.5, 0.4);
+	return g;
+}
+
+function buildClouds() {
+	const group = new THREE.Group();
+	const mat = toon("#fff1e6", { emissive: new THREE.Color("#3b2440") });
+	const r = rng(42);
+	const cluster = () => {
+		const list = [];
+		const n = 4 + ((r() * 4) | 0);
+		for (let i = 0; i < n; i++) {
+			const g = new THREE.IcosahedronGeometry(1, 1);
+			const s = 0.6 + r() * 0.7;
+			place(g, (i - n / 2) * 0.9 + r() * 0.4, r() * 0.4, r() * 0.8 - 0.4, 0, 0, 0, s, s * 0.75, s);
+			list.push(g);
+		}
+		return mergeGeometries(list);
+	};
+	for (let i = 0; i < 34; i++) {
+		const far = i >= 20;
+		const a = r() * Math.PI * 2;
+		const d = far ? 260 + r() * 140 : 40 + r() * 200;
+		const mesh = new THREE.Mesh(cluster(), mat);
+		const s = far ? 14 + r() * 14 : 5 + r() * 9;
+		mesh.scale.setScalar(s);
+		mesh.position.set(Math.cos(a) * d, far ? -10 + r() * 25 : -16 - r() * 26, Math.sin(a) * d);
+		mesh.rotation.y = r() * 3;
+		group.add(mesh);
+	}
+	return group;
+}
+
+function buildSky() {
+	const mat = noOutline(new THREE.ShaderMaterial({
+		side: THREE.BackSide,
+		depthWrite: false,
+		fog: false,
+		uniforms: {
+			top: { value: new THREE.Color("#221a52") },
+			mid: { value: new THREE.Color("#c8657e") },
+			hor: { value: new THREE.Color("#ffb35c") },
+			bot: { value: new THREE.Color("#3a2350") },
+		},
+		vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+		fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 hor; uniform vec3 bot; varying vec3 vP;
+			void main(){
+				float h = vP.y;
+				vec3 c = h >= 0.0 ? mix(hor, mid, smoothstep(0.0, 0.2, h)) : mix(hor, bot, smoothstep(0.0, 0.3, -h));
+				if (h > 0.2) c = mix(mid, top, smoothstep(0.2, 0.75, h));
+				gl_FragColor = vec4(c, 1.0);
+				#include <colorspace_fragment>
+			}`,
+	}));
+	const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), mat);
+	sky.renderOrder = -10;
+	const sun = new THREE.Sprite(new THREE.SpriteMaterial({
+		map: radial([[0, "rgba(255,246,214,1)"], [0.18, "rgba(255,214,130,0.95)"], [0.45, "rgba(255,160,80,0.35)"], [1, "rgba(255,140,60,0)"]]),
+		fog: false,
+		depthWrite: false,
+		transparent: true,
+	}));
+	sun.scale.setScalar(260);
+	return { sky, sun };
+}
+
+// The backlight: every piece drawn in gold, blurred, so the gaps glow like the wall map
+function buildPlate(all, box) {
+	const pad = 16;
+	const w = box.maxX - box.minX + pad * 2;
+	const h = box.maxZ - box.minZ + pad * 2;
+	const c = document.createElement("canvas");
+	c.width = 2048;
+	c.height = Math.round((2048 * h) / w);
+	const px = c.width / w;
+	const g = c.getContext("2d");
+	const tx = (x) => (x - box.minX + pad) * px;
+	const tz = (z) => (z - box.minZ + pad) * px;
+	g.lineJoin = "round";
+	for (const [blur, alpha, line] of [[60, 0.55, 5], [18, 1, 2.5]]) {
+		g.shadowColor = `rgba(255,180,60,${alpha})`;
+		g.shadowBlur = blur;
+		g.fillStyle = `rgba(255,214,110,${alpha})`;
+		g.strokeStyle = g.fillStyle;
+		g.lineWidth = line * px;
+		for (const pts of all) {
+			g.beginPath();
+			pts.forEach((p, i) => (i ? g.lineTo(tx(p.x), tz(p.z)) : g.moveTo(tx(p.x), tz(p.z))));
+			g.closePath();
+			g.fill();
+			g.stroke();
+		}
+	}
+	const tex = new THREE.CanvasTexture(c);
+	tex.colorSpace = THREE.SRGBColorSpace;
+	const plate = new THREE.Mesh(
+		new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2),
+		noOutline(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false })),
+	);
+	plate.position.set((box.minX + box.maxX) / 2, PLATE_Y, (box.minZ + box.maxZ) / 2);
+	return plate;
+}
+
+function buildMarker() {
+	const group = new THREE.Group();
+	const ring = new THREE.Mesh(
+		new THREE.RingGeometry(2.0, 2.6, 48).rotateX(-Math.PI / 2),
+		noOutline(new THREE.MeshBasicMaterial({ color: "#ffd36a", transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })),
+	);
+	ring.position.y = 0.06;
+	const beam = new THREE.Mesh(
+		new THREE.CylinderGeometry(1.7, 1.7, 46, 28, 1, true),
+		noOutline(new THREE.MeshBasicMaterial({ map: beamTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })),
+	);
+	beam.position.y = 23;
+	group.add(ring, beam);
+	return { group, ring, beam };
+}
+
+export function buildWorld(scene) {
+	const ground = speckle();
+	const regions = new Map();
+	const pickables = [];
+	const outlines = [];
+	const box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+
+	for (const def of REGIONS) {
+		const shift = def.id === "dakar" ? DAKAR_SHIFT : 0;
+		const pts = def.border.map((ll) => {
+			const p = project(ll);
+			return { x: p.x + shift, z: p.z };
+		});
+		for (const p of pts) {
+			box.minX = Math.min(box.minX, p.x); box.maxX = Math.max(box.maxX, p.x);
+			box.minZ = Math.min(box.minZ, p.z); box.maxZ = Math.max(box.maxZ, p.z);
+		}
+		outlines.push(pts);
+		const inner = inset(pts, GAP);
+		const top = inset(inner, BEVEL);
+
+		const group = new THREE.Group();
+		const shape = new THREE.Shape(inner.map((p) => new THREE.Vector2(p.x, -p.z)));
+		const geo = new THREE.ExtrudeGeometry(shape, {
+			depth: DEPTH, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: BEVEL, bevelOffset: -BEVEL, bevelSegments: 2, curveSegments: 1,
+		});
+		geo.rotateX(-Math.PI / 2);
+		geo.computeBoundingBox();
+		geo.translate(0, -geo.boundingBox.max.y, 0);
+		const topMat = paintable(def.ground, { map: ground });
+		const sideMat = toon(WOOD, { emissive: new THREE.Color(0, 0, 0) });
+		const island = new THREE.Mesh(geo, [topMat, sideMat]);
+		island.receiveShadow = true;
+		island.userData.id = def.id;
+		group.add(island);
+		pickables.push(island);
+
+		const center = pole(top);
+		let spot;
+		if (def.spot) {
+			const p = project(def.spot);
+			spot = { x: p.x + shift, z: p.z };
+		} else spot = { x: center.x, z: center.z };
+
+		const statue = buildStatue(def.id);
+		statue.position.set(spot.x, 0, spot.z);
+		group.add(statue);
+
+		const groundTone = "#" + new THREE.Color(def.ground).offsetHSL(0.01, 0.04, -0.07).getHexString();
+		const { meshes: decor, colliders } = buildDecor(def, inner, groundTone, [{ x: spot.x, z: spot.z, r: 12 }]);
+		colliders.push({ x: spot.x, z: spot.z, r: 1.5 });
+		for (const m of decor) group.add(m);
+
+		const el = document.createElement("div");
+		el.className = "label locked";
+		el.innerHTML = `<i>${CHALLENGES[def.challenge].icon}</i><b>${def.name}</b>`;
+		const label = new CSS2DObject(el);
+		label.position.set(center.x, 4, center.z);
+		group.add(label);
+
+		scene.add(group);
+		regions.set(def.id, {
+			def, group, island, top, inner, sideMat, el,
+			mats: [topMat, ...decor.map((m) => m.material)],
+			// What the camera must not go through
+			blockers: [...decor, ...statue.children],
+			decor,
+			statue,
+			colliders,
+			spot: new THREE.Vector3(spot.x, 0, spot.z),
+			center: new THREE.Vector3(center.x, 0, center.z),
+			open: false, paint: 0, lift: 0, liftTarget: 0,
+		});
+	}
+
+	scene.add(buildPlate(outlines, box));
+	const { sky, sun } = buildSky();
+	scene.add(sky, sun);
+	const clouds = buildClouds();
+	const mapCenter = new THREE.Vector3((box.minX + box.maxX) / 2, 0, (box.minZ + box.maxZ) / 2);
+	clouds.position.copy(mapCenter);
+	scene.add(clouds);
+	const marker = buildMarker();
+	let active = null;
+
+	const world = {
+		regions,
+		pickables,
+		center: mapCenter,
+		size: { w: box.maxX - box.minX, h: box.maxZ - box.minZ },
+
+		regionAt(x, z) {
+			for (const r of regions.values()) if (pointIn(r.top, x, z)) return r;
+			return null;
+		},
+		// Where Alkebu may stand: on an open piece, away from its edge
+		walkable(x, z, margin = 0.5) {
+			for (const r of regions.values()) {
+				if (!r.open || !pointIn(r.top, x, z) || edgeDist(r.top, x, z) < margin) continue;
+				if (r.colliders.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + 0.3) ** 2)) return null;
+				return r;
+			}
+			return null;
+		},
+		setOpen(id, instant = false) {
+			const r = regions.get(id);
+			r.open = true;
+			r.el.classList.remove("locked");
+			if (instant) {
+				r.paint = 1;
+				for (const m of r.mats) setPaint(m, 1);
+			}
+		},
+		setActive(id) {
+			active = id ? regions.get(id) : null;
+			for (const r of regions.values()) r.sideMat.emissive.setRGB(0, 0, 0);
+			if (!active) {
+				marker.group.removeFromParent();
+				return;
+			}
+			marker.group.position.copy(active.spot);
+			active.group.add(marker.group);
+		},
+		get active() {
+			return active;
+		},
+		update(dt, t, camera) {
+			sky.position.copy(camera.position);
+			sun.position.copy(camera.position).add(new THREE.Vector3(-420, 70, -620));
+			clouds.rotation.y += dt * 0.004;
+			for (const r of regions.values()) {
+				const target = r.open ? 1 : 0;
+				if (r.paint !== target) {
+					r.paint = Math.min(1, Math.max(0, r.paint + Math.sign(target - r.paint) * dt * 0.6));
+					for (const m of r.mats) setPaint(m, r.paint);
+				}
+				r.lift += (r.liftTarget - r.lift) * Math.min(1, dt * 8);
+				r.group.position.y = r.lift;
+			}
+			if (active) {
+				const p = 0.5 + 0.5 * Math.sin(t * 2.4);
+				active.sideMat.emissive.copy(GOLD).multiplyScalar(0.12 + 0.18 * p);
+				marker.ring.scale.setScalar(1 + 0.08 * p);
+				marker.ring.material.opacity = 0.55 + 0.35 * p;
+				marker.beam.material.opacity = 0.55 + 0.45 * p;
+			}
+		},
+	};
+	return world;
+}

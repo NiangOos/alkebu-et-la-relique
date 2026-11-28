@@ -1,0 +1,57 @@
+// Senegal's 14 regions, simplified like the pieces of a relic.
+// Corners are in longitude / latitude and named once, so neighbouring pieces share their borders.
+
+const P = {
+	dk1: [-17.53, 14.75], dk2: [-17.42, 14.66], dk3: [-17.17, 14.69], dk4: [-17.15, 14.81], dk5: [-17.36, 14.8],
+	kay: [-17.08, 14.95], tn: [-16.86, 15.17], tni: [-16.48, 15.15], mbo: [-16.98, 14.42], joal: [-16.85, 14.15],
+	tf: [-16.63, 14.27], tdf: [-16.45, 14.47], tdd: [-16.4, 14.85],
+	dl1: [-16.0, 15.22], dl2: [-15.55, 15.02], dkf: [-15.55, 14.55], dfk: [-16.0, 14.36],
+	fk: [-15.95, 14.05], sal: [-16.76, 13.9], kk: [-15.25, 14.2], kf1: [-15.2, 14.92],
+	j1: [-14.5, 14.85], kt: [-14.3, 14.3],
+	g1: [-16.57, 13.59], g2: [-16.1, 13.6], g3: [-15.4, 13.75], g4: [-14.6, 13.75], g5: [-13.8, 13.6],
+	g6: [-13.8, 13.4], g7: [-14.6, 13.4], g8: [-15.4, 13.25], g9: [-16.1, 13.2], g10: [-16.75, 13.15],
+	lg1: [-16.68, 15.45], lsc: [-16.55, 15.8], ls1: [-16.0, 15.85], ls2: [-15.2, 15.85], lsm: [-14.4, 15.8], lm: [-14.3, 15.3],
+	sl: [-16.5, 16.05], sl2: [-16.45, 16.35], ros: [-15.8, 16.5], dag: [-15.5, 16.52], pod: [-14.96, 16.66], sl3: [-14.35, 16.6], sm: [-14.0, 16.3],
+	mt1: [-13.25, 15.65], mt2: [-12.9, 15.2], mtt: [-13.6, 14.9],
+	bak: [-12.45, 14.9], fal1: [-12.2, 14.55], fal2: [-11.8, 14.1], tke: [-11.6, 13.5], kt2: [-12.8, 13.2], kt3: [-12.9, 12.6], tgk: [-13.7, 12.65],
+	ke1: [-11.4, 13.0], ke2: [-11.4, 12.4], ke3: [-12.1, 12.4],
+	ks: [-15.25, 12.68], sz: [-16.05, 12.62], zg1: [-16.4, 12.4], zg2: [-16.78, 12.38], zg3: [-16.8, 12.85],
+};
+
+const corners = (list) => list.split(" ").map((k) => P[k]);
+
+// challenge: music, strategy, puzzle, skill, explore
+export const REGIONS = [
+	{ id: "saintlouis", name: "Saint-Louis", ground: "#dcb866", border: corners("lsc ls1 ls2 lsm sm sl3 pod dag ros sl2 sl"), spot: [-16.05, 16.12], decor: ["palm", "hut", "dune"], challenge: "music", figure: "Ndaté Yalla Mbodj", teaser: "Une reine dort dans la pierre. Seul le sabar la réveille." },
+	{ id: "louga", name: "Louga", ground: "#e7a04f", border: corners("tn tni dl1 dl2 kf1 j1 lm lsm ls2 ls1 lsc lg1"), spot: [-15.9, 15.45], decor: ["dune", "dune", "baobab", "hut"], challenge: "strategy", figure: "Lat Dior et Malaw", teaser: "Un cavalier attend sur une dune le bon moment pour charger." },
+	{ id: "matam", name: "Matam", ground: "#cfa96c", border: corners("lsm lm j1 mtt mt2 mt1 sm"), decor: ["hut", "baobab", "rock"], challenge: "strategy", figure: "L'Almamy du Fouta", teaser: "Le fleuve se retire : il faut semer au bon moment." },
+	{ id: "tamba", name: "Tambacounda", ground: "#a7c25c", border: corners("j1 kt g4 g5 g6 tgk kt3 kt2 tke fal2 fal1 bak mt2 mtt"), decor: ["acacia", "baobab", "acacia"], challenge: "explore", figure: "Le garde du Niokolo-Koba", teaser: "Des traces dans la savane. Suis-les sans effrayer les bêtes." },
+	{ id: "kedougou", name: "Kédougou", ground: "#62a34c", border: corners("tke ke1 ke2 ke3 kt3 kt2"), decor: ["hill", "acacia", "rock"], challenge: "explore", figure: "L'ancienne du village bédik", teaser: "Un village perché, des masques qui dansent." },
+	{ id: "kolda", name: "Kolda", ground: "#7fb656", border: corners("g7 g6 tgk ks g8"), decor: ["acacia", "hut", "baobab"], challenge: "music", figure: "Moussa Molo Baldé", teaser: "Une flûte peule résonne au loin." },
+	{ id: "sedhiou", name: "Sédhiou", ground: "#5ea95c", border: corners("g8 ks sz g9"), decor: ["palm", "acacia", "hut"], challenge: "music", figure: "Le jali et la kora", teaser: "Vingt et une cordes et une épopée à chanter." },
+	{ id: "ziguinchor", name: "Ziguinchor", ground: "#47a057", border: corners("g9 sz zg1 zg2 zg3 g10"), decor: ["palm", "palm", "hut"], challenge: "strategy", figure: "Aline Sitoe Diatta", teaser: "Les rizières ont soif. Guide l'eau dans les digues." },
+	{ id: "fatick", name: "Fatick", ground: "#93c06c", border: corners("joal sal g1 g2 fk dfk tdf tf"), decor: ["baobab", "palm", "hut"], challenge: "music", figure: "Le champion de lutte", teaser: "Les tambours de la lutte appellent le champion." },
+	{ id: "kaolack", name: "Kaolack", ground: "#e2d3a6", border: corners("dfk fk g2 g3 kk dkf"), decor: ["salt", "salt", "baobab"], challenge: "strategy", figure: "La récolteuse de sel", teaser: "Ouvre les canaux et laisse le soleil faire le sel." },
+	{ id: "kaffrine", name: "Kaffrine", ground: "#cc9358", border: corners("dkf kk g3 g4 kt j1 kf1 dl2"), decor: ["stones", "baobab", "baobab"], challenge: "puzzle", figure: "Les cercles de Wanar", teaser: "Des pierres debout depuis plus de mille ans." },
+	{ id: "diourbel", name: "Diourbel", ground: "#dba65d", border: corners("tdd tdf dfk dkf dl2 dl1 tni"), decor: ["baobab", "hut"], challenge: "puzzle", figure: "Le poète du wolofal", teaser: "Des lettres anciennes à retrouver, une à une." },
+	{ id: "thies", name: "Thiès", ground: "#ccb86c", border: corners("dk3 mbo joal tf tdf tdd tni tn kay dk4"), decor: ["baobab", "hut", "palm"], challenge: "puzzle", figure: "Senghor et la tapisserie", teaser: "Un motif à tisser, fil après fil." },
+	{ id: "dakar", name: "Dakar", ground: "#e9c47c", border: corners("dk1 dk2 dk3 dk4 dk5"), decor: ["house", "house", "palm"], challenge: "skill", figure: "Le pêcheur lébou", teaser: "Ramène la pirogue à travers les vagues." },
+];
+
+export const CHALLENGES = {
+	music: { label: "Défi musical", icon: "♪" },
+	strategy: { label: "Défi de stratégie", icon: "♞" },
+	puzzle: { label: "Énigme", icon: "✦" },
+	skill: { label: "Défi d'adresse", icon: "≈" },
+	explore: { label: "Exploration", icon: "⌖" },
+};
+
+// The demo order: one region open at the start, the next one unlocked by the first
+export const ORDER = ["saintlouis", "louga"];
+
+// Longitude / latitude to world units: x to the east, -z to the north
+export const SCALE = 30;
+const LON0 = -14.45;
+const LAT0 = 14.5;
+const COS = Math.cos((LAT0 * Math.PI) / 180);
+export const project = ([lon, lat]) => ({ x: (lon - LON0) * SCALE * COS, z: -(lat - LAT0) * SCALE });
