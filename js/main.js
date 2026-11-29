@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
+import { computeBoundsTree, acceleratedRaycast } from "three-mesh-bvh";
 import { buildWorld } from "./world.js";
 import { createAlkebu } from "./alkebu.js";
 import { createInput } from "./input.js";
@@ -69,6 +70,16 @@ scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(-0.55, 1, -0.35).normalize();
 
 const world = buildWorld(scene);
+
+// The camera casts two rays a frame against the decor, merged into a few big meshes per island:
+// a tree of boxes over their triangles makes each ray test a handful of them instead of thousands
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+const withBounds = (m) => {
+	if (!m.geometry.boundsTree) m.geometry.computeBoundsTree();
+	return m;
+};
+for (const r of world.regions.values()) r.blockers.forEach(withBounds);
 // The loading screen counts her model in: it is by far the heaviest file
 const loadingText = document.querySelector("#loading b");
 const alkebu = createAlkebu({
@@ -325,6 +336,7 @@ function playCamera(target, look) {
 
 // Pull the camera in front of a tree or a hut standing between it and Alkebu
 const camRay = new THREE.Raycaster();
+camRay.firstHitOnly = true;
 const camDir = new THREE.Vector3();
 const camHead = new THREE.Vector3();
 function pullIn(target, from, r) {
@@ -333,7 +345,10 @@ function pullIn(target, from, r) {
 	camDir.divideScalar(len);
 	camRay.set(from, camDir);
 	camRay.far = len;
-	const hit = camRay.intersectObjects(world.landmarks.blockers.length ? [...r.blockers, ...world.landmarks.blockers] : r.blockers, false)[0];
+	const list = world.landmarks.blockers.length ? [...r.blockers, ...world.landmarks.blockers] : r.blockers;
+	// Panels, boards and looms raised later get their tree the first time a ray meets them
+	list.forEach(withBounds);
+	const hit = camRay.intersectObjects(list, false)[0];
 	if (hit) target.copy(from).addScaledVector(camDir, Math.max(1.2, hit.distance - 0.4));
 }
 // The point the camera aims at sits beside her shoulder, so her head gets its own line of sight
@@ -1002,6 +1017,9 @@ function updateMap(inp) {
 let viewShift = 0;
 // The names fade out for a moment after leaving the map
 let labelsUntil = 0;
+// The last frame drawn while a full-screen card hides the game
+let lastCovered = -1;
+const covered = () => mode === "title" && $("loading").classList.contains("off");
 let last = performance.now();
 let time = 0;
 function frame(now) {
@@ -1039,6 +1057,14 @@ function frame(now) {
 	else if (mode === "dialog") {
 		player.move += (0 - player.move) * Math.min(1, dt * 10);
 		if (inp.pressed.has("Enter") || inp.pressed.has("Space") || inp.pressed.has("KeyE") || inp.click) advance();
+	}
+	// The title card and the film cover the whole screen: the relic behind them only needs a frame now and then,
+	// so the film gets the whole machine (it stuttered while the game drew and cast its camera rays behind it)
+	// Under the film, nothing at all: every shader is already warm from the title card
+	if (mode === "intro" && introCovered) return requestAnimationFrame(frame);
+	if (covered()) {
+		if (time - lastCovered < 1) return requestAnimationFrame(frame);
+		lastCovered = time;
 	}
 	if (mode !== "play" && mode !== "puzzle") player.move *= 0.85;
 	flight.update(dt);
@@ -1115,14 +1141,20 @@ function startGame() {
 const introEl = $("intro");
 const introVideo = $("intro-video");
 let introOver = false;
+let introCovered = false;
+// The film loads while the title card shows, so it starts at once and plays through without waiting on the network
+if (showTitle) introVideo.src = "assets/intro.mp4";
 function playIntro() {
 	getEngine();
 	setMode("intro");
 	// The film fades in over the title card, which only goes once the film covers the screen:
 	// fading both at once would let the game (and Alkebu) show through for a moment
 	introEl.classList.add("on");
-	setTimeout(() => $("title-screen").classList.remove("on"), 1000);
-	introVideo.src = "assets/intro.mp4";
+	setTimeout(() => {
+		$("title-screen").classList.remove("on");
+		if (!introOver) introCovered = true;
+	}, 1000);
+	if (!introVideo.src) introVideo.src = "assets/intro.mp4";
 	introVideo.play().catch(() => {
 		// A browser that refuses sound outside a tap still plays the film silently
 		introVideo.muted = true;
@@ -1132,6 +1164,7 @@ function playIntro() {
 function endIntro() {
 	if (introOver) return;
 	introOver = true;
+	introCovered = false;
 	$("title-screen").classList.remove("on");
 	introEl.classList.remove("on");
 	startGame();
