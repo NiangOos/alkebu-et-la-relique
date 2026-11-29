@@ -25,6 +25,8 @@ function sequencer(engine, { bpm, volume, play }) {
 	gain.connect(filter).connect(engine.bus);
 	const band = { ...engine, bus: gain };
 	const sixteenth = 60 / bpm / 4;
+	// Above 1 the loop plays faster (a clock running out), its notes shorter with it
+	let rate = 1;
 	let timer = 0;
 	let next = 0;
 	let step = 0;
@@ -33,12 +35,12 @@ function sequencer(engine, { bpm, volume, play }) {
 	function tick() {
 		// Schedule a little ahead of the clock, so a late timer never leaves a gap
 		while (next < ctx.currentTime + 0.18) {
-			play(band, bar, step, next, sixteenth);
+			play(band, bar, step, next, sixteenth / rate);
 			if (++step === 16) {
 				step = 0;
 				bar++;
 			}
-			next += sixteenth;
+			next += sixteenth / rate;
 		}
 	}
 
@@ -50,11 +52,18 @@ function sequencer(engine, { bpm, volume, play }) {
 		},
 		// The time of the next downbeat, to land an ending on it
 		nextBar() {
-			return next + (16 - step) * sixteenth;
+			return next + ((16 - step) * sixteenth) / rate;
+		},
+		setRate(r) {
+			rate = Math.max(0.25, r);
+		},
+		get rate() {
+			return rate;
 		},
 		start(fade = 0.4) {
 			clearInterval(timer);
 			step = bar = 0;
+			rate = 1;
 			next = ctx.currentTime + 0.06;
 			filter.frequency.cancelScheduledValues(ctx.currentTime);
 			filter.frequency.setValueAtTime(18000, ctx.currentTime);
@@ -314,6 +323,12 @@ export function createSoundtrack() {
 			outside = next === "play" || next === "dialog";
 			ambience();
 		},
+		// A challenge's loop played faster or back to its pace: 1 is its own tempo
+		tempo(mode, rate) {
+			loops[mode]?.setRate(rate);
+		},
+		// For checks from the console: the pace a loop plays at now
+		rateOf: (mode) => loops[mode]?.rate ?? null,
 		// The sea is heard on the Lebu peninsula only
 		region(id) {
 			const coast = id === "dakar";

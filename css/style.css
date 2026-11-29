@@ -912,7 +912,14 @@ body[data-mode="puzzle"] .hint { left: auto; right: 20px; }
 .tapestry .row { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
 .tapestry .carton { width: 100%; max-width: 230px; aspect-ratio: 1; border-radius: 6px; border: 3px solid #6b4326; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); }
 .tapestry .tip { margin-top: 0; }
-.tapestry .stats { margin-top: 8px; display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.tapestry .stats { margin-top: 8px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14px; }
+/* Each count stays on one line; when the three do not fit, the next one goes under */
+.tapestry .stats span { white-space: nowrap; }
+.tapestry .time b { display: inline-block; min-width: 2.6em; font-variant-numeric: tabular-nums; }
+/* The last 30 seconds: the clock goes red and beats */
+.tapestry .time.hurry b { color: #ff6b5a; animation: tap-hurry 1s ease-in-out infinite; }
+@keyframes tap-hurry { 50% { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .tapestry .time.hurry b { animation: none; } }
 /* On /dev: the fastest way from the board as it stands */
 .tapestry .solution { margin: 8px 0 0; padding: 6px 8px; border-radius: 6px; background: rgba(233, 183, 48, 0.14); border: 1px dashed rgba(233, 183, 48, 0.6); font-size: 16px; font-weight: 700; letter-spacing: 1px; word-spacing: 2px; color: var(--gold-hi); }
 .tapestry .solution:empty { display: none; }

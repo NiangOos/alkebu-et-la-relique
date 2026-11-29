@@ -156,7 +156,12 @@ export function createFlight({ scene, world, alkebu, camera, clear = () => true 
 			alkebu.group.scale.setScalar(1);
 			alkebu.setSit(false);
 			r.exitFrom = alkebu.group.position.clone();
-			r.exitYaw = alkebu.group.rotation.y;
+			// Taken off the car, her turn can come back as a half turn about two axes plus a yaw (the same
+			// pose, written differently). Only the yaw is set from here on, so the half turns would stay and
+			// she would walk facing backwards: keep her upright with just the way she faces.
+			const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(alkebu.group.quaternion);
+			r.exitYaw = Math.atan2(ahead.x, ahead.z);
+			alkebu.group.rotation.set(0, r.exitYaw, 0);
 			r.step2 = r.hover ? null : doorstepAt(r.land2, r.park2);
 			if (!r.hover) car.setDoor(true);
 		} else if (name === "leave") {

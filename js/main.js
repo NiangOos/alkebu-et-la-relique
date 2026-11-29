@@ -173,7 +173,9 @@ gallery.button.addEventListener("click", (e) => {
 });
 
 const pips = $("pips");
-pips.innerHTML = REGIONS.map((r) => `<span class="pip" data-id="${r.id}" title="${r.name}"></span>`).join("");
+// In the order of the journey, so the ones woken fill up from the left; the kingdoms outside the demo after them
+const PIP_ORDER = [...ORDER.map((id) => REGIONS.find((r) => r.id === id)), ...REGIONS.filter((r) => !ORDER.includes(r.id))];
+pips.innerHTML = PIP_ORDER.map((r) => `<span class="pip" data-id="${r.id}" title="${r.name}"></span>`).join("");
 function drawPips() {
 	for (const el of pips.children) {
 		const r = world.regions.get(el.dataset.id);
@@ -337,7 +339,7 @@ function placePlayer(region, turn = 0, at = null) {
 	orbit.yaw = a.facing + Math.PI + turn;
 	player.region = region;
 	alkebu.group.position.copy(player.pos);
-	alkebu.group.rotation.y = player.facing;
+	alkebu.group.rotation.set(0, player.facing, 0);
 }
 
 const right = new THREE.Vector3();
@@ -399,6 +401,63 @@ function pullIn(target, from, r) {
 	list.forEach(withBounds);
 	const hit = camRay.intersectObjects(list, false)[0];
 	if (hit) target.copy(from).addScaledVector(camDir, Math.max(1.2, hit.distance - 0.4));
+}
+// The camera of a challenge or a talk can stand over the edge of the island, where a neighbour's decor
+// (a rock, a hut, grey while it sleeps) would fill a corner of the screen: it comes in front of it too
+const NEIGHBOUR_MODES = new Set(["music", "strategy", "puzzle", "weave", "dialog"]);
+const _box = new Map();
+function boxOf(r) {
+	if (!_box.has(r)) {
+		const xs = r.top.map((p) => p.x);
+		const zs = r.top.map((p) => p.z);
+		_box.set(r, { x0: Math.min(...xs) - 3, x1: Math.max(...xs) + 3, z0: Math.min(...zs) - 3, z1: Math.max(...zs) + 3 });
+	}
+	return _box.get(r);
+}
+// Not only on the line of sight: the bottom and the sides of the picture too, where a rock right under
+// the camera fills a corner. Seen within NEAR of the camera, it steps in toward the scene until clear.
+const NEAR = 6;
+const EDGE = [[-0.85, -0.85], [-0.4, -0.9], [0, -0.9], [0.4, -0.9], [0.85, -0.85], [-0.9, 0], [0.9, 0]];
+const _fw = new THREE.Vector3();
+const _rt = new THREE.Vector3();
+const _up = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+const _edgeRay = new THREE.Raycaster();
+_edgeRay.firstHitOnly = true;
+function edgeBlocked(target, look, list) {
+	_fw.copy(look).sub(target).normalize();
+	_rt.crossVectors(_fw, camera.up).normalize();
+	_up.crossVectors(_rt, _fw);
+	const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+	const th = tv * camera.aspect;
+	_edgeRay.far = NEAR;
+	for (const [sx, sy] of EDGE) {
+		_dir.copy(_fw).addScaledVector(_rt, sx * th).addScaledVector(_up, sy * tv).normalize();
+		_edgeRay.set(target, _dir);
+		if (_edgeRay.intersectObjects(list, false).length) return true;
+	}
+	return false;
+}
+function clearOfNeighbours(target, look) {
+	const own = world.regionAt(look.x, look.z);
+	const x0 = Math.min(target.x, look.x) - NEAR, x1 = Math.max(target.x, look.x) + NEAR;
+	const z0 = Math.min(target.z, look.z) - NEAR, z1 = Math.max(target.z, look.z) + NEAR;
+	const list = [];
+	for (const r of world.regions.values()) {
+		if (r === own) continue;
+		const b = boxOf(r);
+		if (b.x1 < x0 || b.x0 > x1 || b.z1 < z0 || b.z0 > z1) continue;
+		pullIn(target, look, r);
+		r.blockers.forEach(withBounds);
+		list.push(...r.blockers);
+	}
+	if (!list.length) return;
+	camStep.copy(target).sub(look);
+	const len = camStep.length();
+	for (let t = 1; t > 0.35 && len * t > 4; t -= 0.06) {
+		target.copy(look).addScaledVector(camStep, t);
+		if (!edgeBlocked(target, look, list)) return;
+	}
 }
 // The point the camera aims at sits beside her shoulder, so her head gets its own line of sight
 function avoidDecor(target, look, r, head = null) {
@@ -689,7 +748,7 @@ function openDialog(region, lines = linesFor(region), onEnd = null, stage = fals
 	if (!stage) {
 		player.facing = Math.atan2(region.spot.x - player.pos.x, region.spot.z - player.pos.z);
 		alkebu.group.position.copy(player.pos);
-		alkebu.group.rotation.y = player.facing;
+		alkebu.group.rotation.set(0, player.facing, 0);
 	}
 	showPrompt(null);
 	setMode("dialog");
@@ -837,6 +896,7 @@ const tapestry = createTapestryChallenge({
 	camera,
 	pointer: input.pointer,
 	showSolution: DEV_SITE,
+	onTempo: (rate) => soundtrack.tempo("weave", rate),
 	onWin(stats) {
 		const r = world.regions.get("thies");
 		openDialog(r, STORY_THIES, () => {
@@ -909,7 +969,7 @@ function startSabar(region) {
 	challenge.start(region, player);
 	backdrops.raise(region.def.id, challenge.viewPoint());
 	alkebu.group.position.copy(player.pos);
-	alkebu.group.rotation.y = player.facing;
+	alkebu.group.rotation.set(0, player.facing, 0);
 }
 
 // Debug only: finish the active region to see the next one come alive
@@ -1131,7 +1191,7 @@ function walk(dt, yaw) {
 		player.facing += diff * Math.min(1, dt * 12);
 	}
 	alkebu.group.position.copy(player.pos);
-	alkebu.group.rotation.y = player.facing;
+	alkebu.group.rotation.set(0, player.facing, 0);
 }
 
 function updateMap(inp) {
@@ -1246,6 +1306,7 @@ function frame(now) {
 	// is pushed out of them on its way: aiming inside one made it creep in, get pushed out and creep in
 	// again, a judder every few frames (the stage of a challenge's story, set inside a palm at Saint-Louis)
 	if ((mode === "music" || mode === "dialog") && player.region) clearOfDecor(desiredPos, desiredLook, player.region);
+	if (NEIGHBOUR_MODES.has(mode)) clearOfNeighbours(desiredPos, desiredLook);
 	// Back in her hands after a talk, the camera eases behind her instead of snapping there
 	settle = Math.max(0, settle - dt * 0.8);
 	const playRate = 9 - 6.5 * settle;
@@ -1412,4 +1473,4 @@ requestAnimationFrame((now) => {
 });
 
 // Handy from the console while building
-window.alkebu = { openDialog: (id) => openDialog(world.regions.get(id)), faceOf: (id) => faceOf(world.regions.get(id)), renderer, scene, world, player, arrival: (id) => arrival(world.regions.get(id)), orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), tapestry, startTapestry: () => startTapestry(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
+window.alkebu = { soundtrack, openDialog: (id) => openDialog(world.regions.get(id)), faceOf: (id) => faceOf(world.regions.get(id)), renderer, scene, world, player, arrival: (id) => arrival(world.regions.get(id)), orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), tapestry, startTapestry: () => startTapestry(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };

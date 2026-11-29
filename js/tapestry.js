@@ -24,6 +24,9 @@ const NOTES = [392, 440, 523.25, 587.33, 659.25, 783.99, 880, 987.77];
 const SLIDE_TIME = 0.16;
 // How far from solved the puzzle starts, in fewest moves: long enough to think, short enough for a child
 const SHUFFLE = [14, 18];
+// A minute and a half to finish; the last 30 seconds, the music hurries up
+const TIME = 90;
+const HURRY = 30;
 const smooth = (t) => t * t * (3 - 2 * t);
 
 const rowOf = (i) => Math.floor(i / N);
@@ -101,7 +104,8 @@ function shuffled() {
 }
 
 // showSolution: on /dev, the panel spells out the fastest way from the board as it stands
-export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit, showSolution = false }) {
+// onTempo(rate): how fast the challenge's music plays, 1 being its own pace
+export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit, onTempo = () => {}, showSolution = false }) {
 	const panel = document.getElementById("tapestry");
 	const $ = (sel) => panel.querySelector(sel);
 
@@ -116,6 +120,9 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 	let most = 0;
 	let msgTime = 0;
 	let kept = false;
+	let left = TIME;
+	let shown = -1;
+	let retry = 0;
 	// board[cell] = the square sitting there; HOLE marks the empty cell
 	let board = [...Array(CELLS).keys()];
 	const f = new THREE.Vector3(0, 0, 1);
@@ -225,6 +232,15 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 	const placed = () => movable().filter((t) => t.cell === t.k).length;
 	const solution = showSolution ? Object.assign(document.createElement("p"), { className: "solution" }) : null;
 	if (solution) $(".stats").after(solution);
+	const clockText = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+	function drawTime() {
+		const s = Math.max(0, Math.ceil(left));
+		if (s === shown) return;
+		shown = s;
+		const el = $(".time");
+		el.querySelector("b").textContent = clockText(s);
+		el.classList.toggle("hurry", s <= HURRY);
+	}
 	function drawStats() {
 		$(".placed b").textContent = `${placed()} / ${CELLS - 1}`;
 		$(".moves b").textContent = String(moves);
@@ -262,6 +278,24 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		loom.rotation.y = Math.atan2(f.x, f.z);
 		region.group.add(loom);
 
+		stages = region.statue.userData.stages;
+		deal();
+
+		player.pos.copy(at(...STAND));
+		const loomAt = at(LOOM_A, LOOM_B);
+		player.facing = Math.atan2(loomAt.x - player.pos.x, loomAt.z - player.pos.z);
+		player.move = 0;
+		alkebu.group.position.copy(player.pos);
+		alkebu.group.rotation.y = player.facing;
+
+		clock = 0;
+		say("");
+		panel.classList.add("on");
+		mode = "play";
+	}
+
+	// A fresh board and a full clock: at the start, and again when the time runs out
+	function deal() {
 		const s = shuffled();
 		best = s.best;
 		setBoard(s.board);
@@ -272,31 +306,31 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		const ninth = tiles[HOLE];
 		ninth.g.visible = false;
 		ninth.mesh.material.opacity = 0;
-
-		stages = region.statue.userData.stages;
 		painted = stages.map(() => 0);
 		stages.forEach((list) => list.forEach((m) => setPaint(m, 0)));
-
-		player.pos.copy(at(...STAND));
-		const loomAt = at(LOOM_A, LOOM_B);
-		player.facing = Math.atan2(loomAt.x - player.pos.x, loomAt.z - player.pos.z);
-		player.move = 0;
-		alkebu.group.position.copy(player.pos);
-		alkebu.group.rotation.y = player.facing;
-
 		moves = 0;
 		most = placed();
-		clock = 0;
 		finale = 0;
+		left = TIME;
+		shown = -1;
+		onTempo(1);
+		drawTime();
 		drawStats();
-		say("");
-		panel.classList.add("on");
-		mode = "play";
+	}
+
+	// Out of time: the lissière mixes the squares again and the clock starts over
+	function timeout() {
+		mode = "timeout";
+		retry = 2.8;
+		onTempo(1);
+		sting(engine, false);
+		say("Le temps est écoulé ! La lissière remélange la tapisserie.", "bad");
 	}
 
 	// won: the loom stays next to the statue, the camera and Alkebu go around it
 	function stop(won = false) {
 		mode = "off";
+		onTempo(1);
 		panel.classList.remove("on");
 		if (!won) return loom.removeFromParent();
 		kept = true;
@@ -358,6 +392,7 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 	function finish() {
 		mode = "finale";
 		finale = 0;
+		onTempo(1);
 		sting(engine, true);
 		say("La tapisserie est entière !", "good");
 		const ninth = tiles[HOLE];
@@ -392,7 +427,24 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 	function update(dt, inp) {
 		if (mode === "off") return;
 		clock += dt;
-		if (mode === "play" && inp.pressed.has("Escape")) return quit();
+		if ((mode === "play" || mode === "timeout") && inp.pressed.has("Escape")) return quit();
+
+		// The clock: the last seconds tick, and the music speeds up to half again its pace by the end
+		if (mode === "play") {
+			const before = Math.ceil(left);
+			left -= dt;
+			if (left <= HURRY) onTempo(1 + 0.5 * (1 - Math.max(0, left) / HURRY));
+			if (left <= 10 && Math.ceil(left) !== before && left > 0) kora(engine, 1318.5, engine.ctx.currentTime, 0.18);
+			drawTime();
+			if (left <= 0) timeout();
+		} else if (mode === "timeout") {
+			retry -= dt;
+			if (retry <= 0) {
+				deal();
+				say("Nouvelle tapisserie : tu as de nouveau 1 min 30.", "good");
+				mode = "play";
+			}
+		}
 
 		if (mode === "play") {
 			for (const [codes, dr, dc] of KEYS) if (codes.some((c) => inp.pressed.has(c))) push(dr, dc);
@@ -471,7 +523,11 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		update,
 		cameraTarget,
 		skip,
-		peek: () => ({ mode, moves, best, placed: placed(), board: board.slice(), hole: holeCell() }),
+		peek: () => ({ mode, moves, best, placed: placed(), board: board.slice(), hole: holeCell(), left: +left.toFixed(1) }),
+		// Debug: set the time left on the clock
+		setLeft: (s) => {
+			left = s;
+		},
 		// The fastest way from the board as it stands, as the arrows to press
 		solution: () => arrows(board),
 		// Debug: slide the square in a cell, or with the arrows' directions
