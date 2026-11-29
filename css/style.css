@@ -354,6 +354,8 @@ body[data-mode="music"] .dev-skip, body[data-mode="strategy"] .dev-skip, body[da
 /* On the map only: a switch that lets any built challenge be played straight away */
 body .dev-skip.dev-jump { display: none; top: 60px; bottom: auto; left: 20px; right: auto; }
 body[data-mode="map"] .dev-skip.dev-jump { display: flex; }
+/* The developers' shortcuts exist only on /dev */
+body:not(.dev-site) .dev-skip { display: none !important; }
 .dev-jump b { min-width: 28px; padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.15); text-align: center; }
 .dev-jump.on { border-style: solid; }
 .dev-jump.on b { background: var(--gold); color: var(--ink); }

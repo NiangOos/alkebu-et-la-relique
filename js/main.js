@@ -25,7 +25,12 @@ import { REGIONS, CHALLENGES, ORDER } from "./regions.js";
 const $ = (id) => document.getElementById(id);
 // "le Waalo" -> "Le Waalo" at the start of a sentence
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const flags = new URLSearchParams(location.hash.slice(1));
+// The developers' version of the game lives at /dev: the shortcuts to test faster (skip a challenge, jump to any
+// region, the #debug, #map, #unlock=all options) exist only there. The usual address is the game alone.
+const DEV_SITE = /\/dev\/?$/.test(location.pathname);
+const flags = new URLSearchParams(DEV_SITE ? location.hash.slice(1) : "");
+document.body.classList.toggle("dev-site", DEV_SITE);
+if (DEV_SITE) document.title += " (dev)";
 
 // ---------- Renderers ----------
 
@@ -120,13 +125,14 @@ for (const id of ORDER) {
 // ---------- Progress ----------
 
 const done = new Set();
-// Developer option: from the map, jump straight to any region whose challenge is built.
-// A switch on the map turns it on, and the browser remembers it for the next visit.
-let DEV = flags.has("debug") || flags.has("dev");
-try {
-	const saved = localStorage.getItem("alkebu-dev-jump");
-	if (saved) DEV = saved === "1";
-} catch {}
+// Developer option, on /dev only: from the map, jump straight to any region whose challenge is built.
+// On by default there; a switch on the map turns it off, and the browser remembers it for the next visit.
+let DEV = DEV_SITE;
+if (DEV_SITE)
+	try {
+		const saved = localStorage.getItem("alkebu-dev-jump");
+		if (saved) DEV = saved === "1";
+	} catch {}
 const devJump = $("dev-jump");
 function drawDevJump() {
 	devJump.classList.toggle("on", DEV);
@@ -1059,8 +1065,8 @@ function frame(now) {
 
 	if (inp.pressed.has("KeyM") && (mode === "play" || mode === "map")) toggleMap();
 	if (inp.pressed.has("KeyV") && (mode === "play" || mode === "map" || mode === "gallery")) gallery.toggle();
-	if (flags.has("debug") && inp.pressed.has("KeyP")) completeActive();
-	if (inp.pressed.has("KeyN")) skipChallenge();
+	if (DEV_SITE && inp.pressed.has("KeyP")) completeActive();
+	if (DEV_SITE && inp.pressed.has("KeyN")) skipChallenge();
 
 	if (mode === "play") {
 		updatePlay(dt, inp);
@@ -1154,7 +1160,7 @@ addEventListener("resize", () => {
 	labels.setSize(innerWidth, innerHeight);
 });
 
-// A button always wins the running challenge, so testers and live demos reach the next step quickly
+// On /dev, a button wins the running challenge, so testers reach the next step quickly
 function skipChallenge() {
 	if (mode === "music") challenge.skip();
 	else if (mode === "strategy") strategy.skip();

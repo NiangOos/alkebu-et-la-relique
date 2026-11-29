@@ -54,6 +54,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 			self.end_headers()
 			self.wfile.write(body)
 			return
+		# /dev is the same page with the developers' shortcuts (js/main.js). Without a trailing slash,
+		# so the page's relative addresses (css/, js/, assets/) still point at the root.
+		route = self.path.split("?")[0].split("#")[0]
+		if route == "/dev/":
+			self.send_response(301)
+			self.send_header("Location", "/dev")
+			self.end_headers()
+			return
+		if route == "/dev":
+			self.path = "/index.html"
 		if self.send_range():
 			return
 		super().do_GET()
