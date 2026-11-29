@@ -956,6 +956,8 @@ body.touchscreen .tablet-tag { font-size: 12px; max-width: 96px; }
 }
 .strategy .actions button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .strategy .actions kbd { font-size: 11px; }
+/* "Attendre" on Malaw's board, hidden outside /dev */
+.strategy .actions button[hidden] { display: none; }
 
 /* Zoom buttons, only on the map: right side, above the map button on a phone */
 .map-zoom {

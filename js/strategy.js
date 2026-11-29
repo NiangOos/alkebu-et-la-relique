@@ -20,9 +20,12 @@ const colored = (palette) => (part) => {
 	return mats.get(c);
 };
 
-export function createStrategy({ alkebu, camera, onWin, onQuit }) {
+// canWait: Malaw may stay put for a turn (Espace, the button, or a click on his own square).
+// Only on /dev: both boards are solvable without it, and players should find the detour.
+export function createStrategy({ alkebu, camera, onWin, onQuit, canWait = false }) {
 	const panel = document.getElementById("strategy");
 	const $ = (sel) => panel.querySelector(sel);
+	panel.querySelector('[data-key="Space"]').hidden = !canWait;
 
 	let mode = "off";
 	let region = null;
@@ -274,7 +277,7 @@ export function createStrategy({ alkebu, camera, onWin, onQuit }) {
 		drawMarks();
 		$(".level b").textContent = `Plateau ${i + 1} sur ${LEVELS.length}`;
 		$(".level span").textContent = level.name;
-		$(".tip").textContent = level.hint;
+		$(".tip").textContent = canWait && level.devHint ? level.devHint : level.hint;
 		$(".legend .orange").parentElement.hidden = !level.rail;
 		drawMoves();
 		say("");
@@ -351,7 +354,7 @@ export function createStrategy({ alkebu, camera, onWin, onQuit }) {
 		if (result === "caught" || result === "train") {
 			sting(engine, false);
 			shake = 0.6;
-			say(result === "train" ? "Le train passe ! Attends le bon moment." : "Repéré ! Malaw revient au départ.", "bad");
+			say(result === "train" ? (canWait ? "Le train passe ! Attends le bon moment." : "Le train passe ! Fais un détour pour arriver au bon moment.") : "Repéré ! Malaw revient au départ.", "bad");
 			mode = "wait";
 			setTimeout(() => {
 				if (mode !== "wait") return;
@@ -419,7 +422,7 @@ export function createStrategy({ alkebu, camera, onWin, onQuit }) {
 		if (mode !== "play") return;
 		if (inp.pressed.has("KeyR")) return loadLevel(levelIndex);
 		for (const [code, dir] of Object.entries(KEYS)) if (inp.pressed.has(code)) return turn(dir);
-		if (inp.pressed.has("Space")) return turn([0, 0]);
+		if (canWait && inp.pressed.has("Space")) return turn([0, 0]);
 		if (inp.click) {
 			raycaster.setFromCamera(new THREE.Vector2((inp.click.x / innerWidth) * 2 - 1, -(inp.click.y / innerHeight) * 2 + 1), camera);
 			const hit = raycaster.intersectObjects(tiles, false)[0];
@@ -428,7 +431,7 @@ export function createStrategy({ alkebu, camera, onWin, onQuit }) {
 			const dx = x - state.px;
 			const dy = y - state.py;
 			if (Math.abs(dx) + Math.abs(dy) === 1) turn([dx, dy]);
-			else if (!dx && !dy) turn([0, 0]);
+			else if (canWait && !dx && !dy) turn([0, 0]);
 		}
 	}
 

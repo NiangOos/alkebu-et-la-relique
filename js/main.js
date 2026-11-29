@@ -502,7 +502,8 @@ const HINTS = {
 	intro: [],
 	music: [["D F J K", "frapper"], ["Clic", "frapper aussi"], ["Échap", "quitter"]],
 	fly: [],
-	strategy: [["ZQSD", "avancer"], ["Clic", "case voisine"], ["Espace", "attendre"], ["R", "recommencer"], ["Échap", "quitter"]],
+	// Waiting a turn on Malaw's board is a developers' shortcut, kept on /dev only
+	strategy: [["ZQSD", "avancer"], ["Clic", "case voisine"], ...(DEV_SITE ? [["Espace", "attendre"]] : []), ["R", "recommencer"], ["Échap", "quitter"]],
 	puzzle: [["ZQSD", "marcher"], ["1 2 3", "répondre"], ["Entrée", "continuer"], ["Échap", "quitter"]],
 	skill: [["← →", "changer de voie"], ["↑", "sauter"], ["Échap", "quitter"]],
 	weave: [["Clic", "prendre / poser une bande"], ["↑ ↓", "choisir"], ["Espace", "prendre / poser"], ["Échap", "quitter"]],
@@ -744,6 +745,7 @@ const challenge = createSabarChallenge({
 // ---------- The Louga board ----------
 
 const strategy = createStrategy({
+	canWait: DEV_SITE,
 	alkebu,
 	camera,
 	onWin() {

@@ -41,6 +41,7 @@ Sur /dev :
 - Le bouton « Passer le défi » (ou la touche N) compte le défi en cours comme gagné : l'animation de la statue et la suite de l'histoire restent.
 - Le bouton « Accès direct aux défis », en haut à gauche de la carte (M ou le bouton Carte), est sur « oui » au départ : un clic sur une région dont le défi existe y emmène directement, même grise. Les régions d'avant comptent comme réveillées. Le navigateur se souvient du choix.
 - La touche P réveille d'un coup la région active.
+- Sur le plateau de Louga, Malaw peut attendre un tour (Espace, le bouton « Attendre », ou un clic sur sa propre case). Les deux plateaux se résolvent sans attendre.
 - Les options d'adresse ci-dessous marchent, par exemple `/dev#debug&map`. Sur l'adresse normale, elles sont ignorées.
 
 | Option | Effet |
@@ -55,7 +56,7 @@ Sur /dev :
 - ZQSD ou flèches pour marcher, Maj pour courir, glisser la souris pour regarder
 - E ou Entrée pour parler, M pour la carte
 - Sabar : D F J K (ou clic sur les boutons du tambour)
-- Plateau de Louga : ZQSD ou clic sur une case voisine, Espace pour attendre, R pour recommencer
+- Plateau de Louga : ZQSD ou clic sur une case voisine, R pour recommencer (Espace pour attendre, sur /dev seulement)
 - Mémoire du poète (Baol) : marcher jusqu'au cercle d'une tablette, ou 1 2 3, ou clic sur la tablette, Entrée pour continuer
 - Tapisserie de Thiès : clic sur deux bandes pour les échanger, ou ↑ ↓ pour choisir et Espace pour prendre et poser
 - Barre de Yoff : ← → ou Q D pour changer de voie, ↑ Z ou Espace pour sauter
@@ -65,7 +66,7 @@ Sur téléphone ou tablette (debout ou couché) :
 - Joystick en bas à gauche pour marcher : plus on le pousse, plus Alkebu va vite ; le garder au bord une seconde pour courir. Glisser ailleurs pour regarder
 - Toucher le bouton qui apparaît près d'une statue pour parler, toucher la boîte de dialogue pour continuer, bouton « Carte »
 - Sabar : taper sur les boutons du tambour
-- Plateau de Louga : toucher une case voisine, boutons « Attendre » et « Recommencer »
+- Plateau de Louga : toucher une case voisine, bouton « Recommencer » (« Attendre » en plus sur /dev)
 - Mémoire du poète (Baol) : marcher jusqu'au cercle d'une tablette (joystick à droite) ou toucher la tablette, bouton « Continuer »
 - Tapisserie de Thiès : toucher deux bandes pour les échanger
 - Barre de Yoff : glisser le doigt à gauche ou à droite pour changer de voie, vers le haut pour sauter

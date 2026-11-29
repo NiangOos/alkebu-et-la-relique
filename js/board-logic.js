@@ -24,7 +24,9 @@ export const LEVELS = [
 	},
 	{
 		name: "Le rail",
-		hint: "Le train avance d'une case à chaque tour. Espace pour attendre le bon moment.",
+		hint: "Le train avance d'une case à chaque tour. Fais un détour pour traverser au bon moment.",
+		// On /dev, where Malaw may wait a turn
+		devHint: "Le train avance d'une case à chaque tour. Espace pour attendre le bon moment.",
 		map: [
 			"S..#=...",
 			".#..=.#.",
