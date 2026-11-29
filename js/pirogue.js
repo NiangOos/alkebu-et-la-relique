@@ -772,10 +772,10 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 			boat.s = Math.min(LANE - 0.6, boat.s + 3 * dt * Math.max(0, 1 - finale));
 			if (finale > 0.9 && !ashore) {
 				ashore = true;
-				// Out of the boat, onto the sand
+				// Out of the boat, onto the sand beside its bow: right ahead, she would stand in its flag
 				alkebu.setSit(false);
 				alkebu.group.quaternion.identity();
-				player.pos.copy(beach).addScaledVector(f, 1.4);
+				player.pos.copy(beach).addScaledVector(f, 1.4).addScaledVector(right, 1.3);
 				player.facing = Math.atan2(region.spot.x - player.pos.x, region.spot.z - player.pos.z);
 				alkebu.group.position.copy(player.pos);
 				alkebu.group.rotation.set(0, player.facing, 0);
