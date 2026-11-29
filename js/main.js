@@ -18,7 +18,7 @@ import { createBackdrops } from "./backdrop.js";
 import { getEngine } from "./audio.js";
 import { speak, hush, prefetch } from "./speech.js";
 import { startSharing } from "./share.js";
-import { createGallery } from "./gallery.js";
+import { createLibrary } from "./library.js";
 import { createSoundtrack } from "./score.js";
 import { REGIONS, CHALLENGES, ORDER } from "./regions.js";
 
@@ -152,22 +152,46 @@ for (const id of flags.get("unlock") === "all" ? REGIONS.map((r) => r.id) : [ORD
 const nextActive = () => ORDER.find((id) => !done.has(id) && world.regions.get(id).open) || null;
 world.setActive(nextActive());
 
-// The sous-verres: one painting per region woken, on a wall the player opens from play or the map
-let galleryFrom = "play";
-const gallery = createGallery({
+// The library: a small room where she walks among the sous-verres won, one per region woken, each with
+// its learning page. It opens from play or the map; on the way out she is back where she was.
+let libraryFrom = null;
+const library = createLibrary({
+	scene,
+	camera,
 	order: ORDER,
 	regions: world.regions,
 	isDone: (id) => done.has(id),
 	sleeping: () => REGIONS.length - ORDER.length,
-	onOpen() {
-		galleryFrom = mode;
+	showPrompt: (text) => showPrompt(text),
+	toast: (title, text) => toast(title, text),
+	onEnter(at, facing) {
+		libraryFrom = { mode, pos: player.pos.clone(), facing: player.facing, region: player.region, yaw: orbit.yaw, pitch: orbit.pitch, dist: orbit.dist };
 		setHover(null);
 		showPrompt(null);
-		setMode("gallery");
+		player.pos.copy(at);
+		player.facing = facing;
+		player.move = 0;
+		alkebu.group.position.copy(at);
+		alkebu.group.rotation.y = facing;
+		setMode("library");
+		library.cameraTarget(desiredPos, desiredLook, player.pos);
+		camPos.copy(desiredPos);
+		camLook.copy(desiredLook);
 	},
-	onClose: () => setMode(galleryFrom),
+	onLeave() {
+		const f = libraryFrom;
+		player.pos.copy(f.pos);
+		player.facing = f.facing;
+		player.region = f.region;
+		player.move = 0;
+		Object.assign(orbit, { yaw: f.yaw, pitch: f.pitch, dist: f.dist });
+		alkebu.group.position.copy(player.pos);
+		alkebu.group.rotation.y = player.facing;
+		setMode(f.mode);
+		snapCamera();
+	},
 });
-gallery.button.addEventListener("click", (e) => {
+library.button.addEventListener("click", (e) => {
 	e.stopPropagation();
 	input.press("KeyV");
 });
@@ -179,7 +203,7 @@ function drawPips() {
 		const r = world.regions.get(el.dataset.id);
 		el.className = "pip" + (r.open ? " open" : "") + (done.has(r.def.id) ? " done" : "") + (world.active === r ? " active" : "");
 	}
-	gallery.refresh();
+	library.refresh();
 }
 drawPips();
 
@@ -515,9 +539,9 @@ function snapCamera() {
 
 const HINTS = {
 	// The look hint follows the mouse: Alt to get the cursor while it is locked, a click to lock it again
-	play: [["ZQSD", "marcher"], ["Maj", "courir"], null, ["M", "carte"], ["V", "sous-verres"]],
-	map: [["Survol", "découvrir"], ["Clic", "voyager"], ["Molette", "zoom"], ["Glisser", "déplacer"], ["M", "revenir"], ["V", "sous-verres"]],
-	gallery: [["Clic", "agrandir"], ["Échap", "fermer"]],
+	play: [["ZQSD", "marcher"], ["Maj", "courir"], null, ["M", "carte"], ["V", "bibliothèque"]],
+	map: [["Survol", "découvrir"], ["Clic", "voyager"], ["Molette", "zoom"], ["Glisser", "déplacer"], ["M", "revenir"], ["V", "bibliothèque"]],
+	library: [["ZQSD", "marcher"], ["E", "lire une œuvre"], ["Clic", "lire"], ["Échap", "sortir"]],
 	dialog: [["Entrée", "continuer"]],
 	title: [],
 	intro: [],
@@ -876,9 +900,9 @@ const pirogue = createPirogueChallenge({
 		openDialog(r, STORY_DAKAR, () => {
 			completeActive(r);
 			toast("Le pays lébou est réveillé", `${stats.fish} poisson${stats.fish > 1 ? "s" : ""} sur ${stats.total}, ${stats.hits ? `${stats.hits} choc${stats.hits > 1 ? "s" : ""}` : "sans un choc"}`);
-			setTimeout(() => mode === "play" && toast("Fin de la démo", `Les ${ORDER.length} sous-verres sont réveillés`), 3000);
+			setTimeout(() => mode === "play" && toast("Fin de la démo", `Les ${ORDER.length} œuvres t'attendent à la bibliothèque`), 3000);
 			// The finale: the wall of paintings won opens by itself, every frame lit
-			setTimeout(() => mode === "play" && gallery.open(), 6200);
+			setTimeout(() => mode === "play" && library.enter(), 6200);
 		});
 	},
 	onQuit: quitChallenge,
@@ -917,7 +941,7 @@ function completeActive(r = world.active) {
 	if (!r) return;
 	const fresh = !done.has(r.def.id);
 	done.add(r.def.id);
-	if (fresh) gallery.unlock(r.def.id);
+	if (fresh) library.unlock(r.def.id);
 	const next = ORDER[ORDER.indexOf(r.def.id) + 1];
 	if (next) world.setOpen(next);
 	world.setActive(nextActive());
@@ -1060,7 +1084,7 @@ function drawGoal(a, near) {
 	let key, html;
 	if (!a) {
 		key = "end";
-		html = done.size ? (touch ? "Touche Sous-verres pour revoir tes tableaux" : "Revois tes sous-verres <small>(V)</small>") : "";
+		html = done.size ? (touch ? "Touche Bibliothèque pour relire tes œuvres" : "Relis tes œuvres à la bibliothèque <small>(V)</small>") : "";
 	} else if (near) {
 		key = "near";
 		html = "";
@@ -1100,8 +1124,10 @@ function followCamera(dt) {
 	orbit.pitch += (0.32 - orbit.pitch) * k * 0.5;
 }
 
-// Walking relative to the camera: yaw is the way the camera looks
-function walk(dt, yaw) {
+// Walking relative to the camera: yaw is the way the camera looks. `can` says where she may stand:
+// the islands by default, the library's floor in there
+const onIslands = (x, z) => world.walkable(x, z);
+function walk(dt, yaw, can = onIslands) {
 	const { x, y, run, amount } = input.axis();
 	move.set(0, 0, 0);
 	if (x || y) {
@@ -1117,11 +1143,11 @@ function walk(dt, yaw) {
 		const nx = player.pos.x + move.x * speed * dt;
 		const nz = player.pos.z + move.z * speed * dt;
 		// Slide along the edge rather than stopping dead
-		if (world.walkable(nx, nz)) player.pos.set(nx, 0, nz);
-		else if (world.walkable(nx, player.pos.z)) player.pos.x = nx;
-		else if (world.walkable(player.pos.x, nz)) player.pos.z = nz;
+		if (can(nx, nz)) player.pos.set(nx, 0, nz);
+		else if (can(nx, player.pos.z)) player.pos.x = nx;
+		else if (can(player.pos.x, nz)) player.pos.z = nz;
 		// Placed by a scene inside something solid (a base, a trunk), she is eased out of it instead of stuck
-		else if (!world.walkable(player.pos.x, player.pos.z)) {
+		else if (can === onIslands && !world.walkable(player.pos.x, player.pos.z)) {
 			const p = world.pushOut(nx, nz);
 			player.pos.set(p.x, 0, p.z);
 		}
@@ -1178,7 +1204,7 @@ function frame(now) {
 	const inp = input.frame();
 
 	if (inp.pressed.has("KeyM") && (mode === "play" || mode === "map")) toggleMap();
-	if (inp.pressed.has("KeyV") && (mode === "play" || mode === "map" || mode === "gallery")) gallery.toggle();
+	if (inp.pressed.has("KeyV") && (mode === "play" || mode === "map" || mode === "library")) library.toggle();
 	if (DEV_SITE && inp.pressed.has("KeyP")) completeActive();
 	if (DEV_SITE && inp.pressed.has("KeyN")) skipChallenge();
 
@@ -1187,6 +1213,11 @@ function frame(now) {
 		soundtrack.region(player.region?.def.id);
 	}
 	else if (mode === "map") updateMap(inp);
+	else if (mode === "library") {
+		if (!library.reading && !library.busy) walk(dt, 0, library.walkable);
+		else player.move += (0 - player.move) * Math.min(1, dt * 10);
+		library.update(dt, inp, player.pos);
+	}
 	else if (mode === "music") challenge.update(dt, inp);
 	else if (mode === "strategy") strategy.update(dt, inp);
 	else if (mode === "skill") pirogue.update(dt, inp);
@@ -1220,7 +1251,7 @@ function frame(now) {
 		if (time - lastCovered < 1) return requestAnimationFrame(frame);
 		lastCovered = time;
 	}
-	if (mode !== "play" && mode !== "puzzle") player.move *= 0.85;
+	if (mode !== "play" && mode !== "puzzle" && mode !== "library") player.move *= 0.85;
 	// Walking to the car's door and away from it: her steps follow the trip
 	if (mode === "fly" && flight.stride) player.move = flight.stride;
 	flight.update(dt);
@@ -1239,6 +1270,7 @@ function frame(now) {
 	else if (mode === "puzzle") poet.cameraTarget(desiredPos, desiredLook);
 	else if (mode === "skill") pirogue.cameraTarget(desiredPos, desiredLook);
 	else if (mode === "weave") tapestry.cameraTarget(desiredPos, desiredLook);
+	else if (mode === "library") library.cameraTarget(desiredPos, desiredLook, player.pos);
 	else if (dialog?.stage) dialog.stage(desiredPos, desiredLook);
 	else if (mode === "dialog" && dialog) talkCamera(desiredPos, desiredLook);
 	else (mode === "map" ? mapCamera : playCamera)(desiredPos, desiredLook);
@@ -1273,8 +1305,6 @@ function frame(now) {
 	sun.target.position.copy(mode === "map" ? world.center : mode === "fly" ? flight.focus : player.pos);
 	sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 60);
 
-	// The wall of sous-verres covers the whole screen: no need to draw the relic behind it
-	if (mode === "gallery") return requestAnimationFrame(frame);
 	world.update(dt, time, camera);
 	effect.render(scene, camera);
 	// Labels only show on the map (the island names) and in the poet's challenge (the answers on his tablets):
@@ -1412,4 +1442,4 @@ requestAnimationFrame((now) => {
 });
 
 // Handy from the console while building
-window.alkebu = { openDialog: (id) => openDialog(world.regions.get(id)), faceOf: (id) => faceOf(world.regions.get(id)), renderer, scene, world, player, arrival: (id) => arrival(world.regions.get(id)), orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), tapestry, startTapestry: () => startTapestry(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
+window.alkebu = { library, openDialog: (id) => openDialog(world.regions.get(id)), faceOf: (id) => faceOf(world.regions.get(id)), renderer, scene, world, player, arrival: (id) => arrival(world.regions.get(id)), orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), tapestry, startTapestry: () => startTapestry(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };

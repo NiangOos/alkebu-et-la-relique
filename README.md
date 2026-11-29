@@ -12,6 +12,8 @@ La démo contient cinq royaumes :
 - **Le Diander** (Thiès) : la tapisserie de Thiès. À côté de la statue de Senghor, un métier à tisser porte une tapisserie découpée en neuf carrés : un taquin 3 × 3. Huit carrés sont mélangés et le neuvième manque ; en suivant le carton du peintre, on les fait glisser un à un dans la case vide. Un carré à sa place brille d'un fil d'or, la statue reprend ses couleurs à mesure que l'image revient, et le neuvième carré est retissé à la fin. Puis Senghor et une lissière racontent la manufacture créée à Thiès en 1966.
 - **Le pays lébou** (Dakar) : la barre de Yoff. Une course sur trois voies, vue de derrière la pirogue peinte d'un pêcheur lébou, du large jusqu'à la plage de Yoff. D'abord les rochers, les filets et les pirogues qui partent en mer : changer de voie pour les éviter et attraper les poissons d'or. Puis la barre : de grosses vagues barrent toute la mer, il faut sauter par-dessus au bon moment. Un choc ralentit la pirogue et fait tomber un poisson. Le pêcheur ne reprend sa pirogue qu'avec au moins 8 poissons d'or à bord : en arrivant sur la plage avec moins, la course repart du large. Environ 30 secondes.
 
+**La bibliothèque de la relique** (touche V ou bouton « Bibliothèque », depuis le jeu ou la carte) : une petite pièce à part, entre deux rangées d'étagères de livres, où Alkebu se promène parmi les œuvres qu'elle a gagnées. Chaque royaume réveillé accroche son sous-verre au mur du fond, éclairé, avec son nom ; ceux qui dorment encore restent gris, avec un « ? ». Devant une œuvre gagnée (ou d'un clic dessus), on ouvre sa page éducative : le sous-verre et ses images (portrait, tapisserie), l'histoire en bref, les dates à retenir, un mot à apprendre, un « Le savais-tu ? » et ce que représentait l'épreuve. On passe d'une page à l'autre avec ← → ou les boutons. Le tapis « Sortie », Échap ou le bouton « Sortir » ramènent Alkebu là où elle était. À la fin de la démo, la bibliothèque s'ouvre d'elle-même. Les textes sont dans `js/library-works.js` : comme les dialogues, ils restent à faire relire par un griot ou un historien.
+
 ## Lancer le jeu
 
 Il faut Python 3 et une connexion internet (Three.js et les polices viennent d'un CDN).
@@ -55,7 +57,7 @@ Sur /dev :
 ## Commandes
 
 - ZQSD ou flèches pour marcher, Maj pour courir, glisser la souris pour regarder
-- E ou Entrée pour parler, M pour la carte
+- E ou Entrée pour parler, M pour la carte, V pour la bibliothèque (E devant une œuvre pour lire sa page, ← → pour feuilleter, Échap pour fermer puis sortir)
 - Sabar : D F J K (ou clic sur les boutons du tambour)
 - Plateau de Louga : ZQSD ou clic sur une case voisine, R pour recommencer (Espace pour attendre, sur /dev seulement)
 - Mémoire du poète (Baol) : marcher jusqu'au cercle d'une tablette, ou 1 2 3, ou clic sur la tablette, Entrée pour continuer
@@ -71,6 +73,7 @@ Sur téléphone ou tablette (debout ou couché) :
 - Mémoire du poète (Baol) : marcher jusqu'au cercle d'une tablette (joystick à droite) ou toucher la tablette, bouton « Continuer »
 - Tapisserie de Thiès : toucher un carré voisin de la case vide pour l'y faire glisser
 - Barre de Yoff : glisser le doigt à gauche ou à droite pour changer de voie, vers le haut pour sauter
+- Bibliothèque : bouton « Bibliothèque », joystick pour marcher, toucher une œuvre (ou le bouton qui apparaît devant) pour lire sa page, bouton « Sortir »
 - La croix du panneau quitte le défi
 
 ## Organisation du code
@@ -90,7 +93,7 @@ Sur téléphone ou tablette (debout ou couché) :
 | `js/tapestry.js` | La tapisserie de Thiès : le métier à tisser et son taquin 3 × 3, huit carrés à faire glisser, le neuvième revient à la fin |
 | `js/car.js`, `js/flight.js` | Le car rapide et les vols entre régions |
 | `js/backdrop.js` | Les décors peints qui se lèvent derrière les statues |
-| `js/gallery.js` | Les sous-verres : chaque région réveillée donne son décor peint, accroché au mur des sous-verres (touche V) |
+| `js/library.js`, `js/library-works.js` | La bibliothèque : la pièce où Alkebu marche parmi les sous-verres gagnés (gris tant que le royaume dort), et la page éducative de chaque œuvre (textes et images dans `library-works.js`) |
 | `js/audio.js` | Les sons, tous générés en code (Web Audio) |
 | `js/score.js` | Les musiques de fond : la course de Dakar qui suit la pirogue, les boucles de Louga, du Baol et de Thiès, le vent, les oiseaux et la mer entre les défis |
 | `js/share.js` | QR code pour rejoindre et alerte de nouvelle version |
