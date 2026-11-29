@@ -1,4 +1,5 @@
-// "Les énigmes du poète": the Baol challenge (Diourbel).
+// "La mémoire du poète": the Baol challenge (Diourbel). His words have faded with his letters:
+// each thing he cannot remember about the Baol, Alkebu helps him find, and a letter comes back.
 // The statue of the wolofal poet asks five riddles, drawn from a pool of ten, each with three answers.
 // Three right answers wake the Baol; three wrong ones and the statue falls back asleep.
 // A new try draws riddles the player did not see on the last one.
@@ -77,7 +78,7 @@ export const TO_LOSE = 3;
 // What the poet says around the riddles, in the same [speaker, line] form as the other dialogs
 export const INTRO = [
 	[POET, "Tu viens réveiller le Baol ? Alors prouve-moi que tu sais écouter."],
-	[POET, "Je vais te poser cinq énigmes. Trouve trois bonnes réponses, et mes mots te reviendront."],
+	[POET, "Trouve trois bonnes réponses, et mes mots te reviendront."],
 	[POET, "Mais si tu te trompes trois fois, je retournerai dormir dans la pierre."],
 ];
 
@@ -90,7 +91,7 @@ export const WIN = [
 
 export const LOSE = [
 	[POET, "Trois erreurs... mes lettres s'éteignent."],
-	[POET, "Reviens quand tu veux. Je te poserai d'autres énigmes."],
+	[POET, "Reviens quand tu veux."],
 ];
 
 // ---------- Rules ----------

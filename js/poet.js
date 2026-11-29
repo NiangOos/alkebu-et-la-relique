@@ -1,4 +1,4 @@
-// "Les énigmes du poète": the Baol challenge around the statue of the wolofal poet.
+// "La mémoire du poète": the Baol challenge around the statue of the wolofal poet.
 // The riddles and their rules come from riddles.js. Here they take a shape in the world:
 // each answer is written on a wooden tablet, Alkebu walks to the one she picks,
 // and every right answer sends a letter flying onto the poet's big writing board.
@@ -283,7 +283,7 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 			t.mat.color.set("#8a5a2e");
 			t.el.classList.remove("right", "wrong");
 		});
-		$(".level b").textContent = `Énigme ${quiz.index + 1} sur ${PER_GAME}`;
+		$(".level b").textContent = `Souvenir ${quiz.index + 1} sur ${PER_GAME}`;
 		$(".question").textContent = riddle.question;
 		$(".tip").hidden = false;
 		say("");

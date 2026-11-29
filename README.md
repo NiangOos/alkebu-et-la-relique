@@ -8,7 +8,7 @@ La démo contient cinq royaumes :
 
 - **Le Waalo** (Saint-Louis) : le sabar de Ndaté Yalla Mbodj. Le griot joue une phrase, Alkebu la reprend sur D F J K. La jauge part de 10 % : chaque bon coup la remplit, une note ratée ou une mauvaise touche la fait baisser. Va au bout du morceau sans tomber à 0 % pour réveiller la reine, sinon il faut recommencer.
 - **Le Cayor** (Louga) : le chemin de Malaw. Un plateau au tour par tour pour ramener le cheval de Lat Dior jusqu'à lui, sans se faire voir des soldats ni écraser par le train.
-- **Le Baol** (Diourbel) : les énigmes du poète du wolofal. Le poète pose cinq questions sur l'histoire du Baol, tirées parmi dix. Chaque réponse est écrite sur une tablette en bois : Alkebu marche jusqu'au cercle de la tablette choisie. Une bonne réponse fait voler une lettre arabe sur le grand tableau du poète. Trois lettres (ك ت ب, la racine du mot « écrire ») le réveillent, trois erreurs le rendorment. Questions et règles écrites par Tafouiny.
+- **Le Baol** (Diourbel) : la mémoire du poète du wolofal. Ses mots se sont effacés avec ses lettres : cinq fois, il cherche un souvenir de l'histoire du Baol (tiré parmi dix) et Alkebu l'aide à le retrouver. Chaque réponse est écrite sur une tablette en bois : Alkebu marche jusqu'au cercle de la tablette choisie. Une bonne réponse fait voler une lettre arabe sur le grand tableau du poète. Trois lettres (ك ت ب, la racine du mot « écrire ») le réveillent, trois erreurs le rendorment. Questions et règles écrites par Tafouiny.
 - **Le Diander** (Thiès) : la tapisserie de Thiès. À côté de la statue de Senghor, un métier à tisser porte une tapisserie défaite en six bandes mélangées. En suivant le carton du peintre, on touche deux bandes pour les échanger ; une bande remise à sa place se fixe d'un fil d'or et la statue reprend ses couleurs. Puis Senghor et une lissière racontent la manufacture créée à Thiès en 1966.
 - **Le pays lébou** (Dakar) : la barre de Yoff. Une course sur trois voies, vue de derrière la pirogue peinte d'un pêcheur lébou, du large jusqu'à la plage de Yoff. D'abord les rochers, les filets et les pirogues qui partent en mer : changer de voie pour les éviter et attraper les poissons d'or. Puis la barre : de grosses vagues barrent toute la mer, il faut sauter par-dessus au bon moment. Un choc ralentit la pirogue et fait tomber un poisson. Le pêcheur ne reprend sa pirogue qu'avec au moins 8 poissons d'or à bord : en arrivant sur la plage avec moins, la course repart du large. Environ 30 secondes.
 
@@ -80,7 +80,7 @@ Sur téléphone ou tablette (debout ou couché) :
 | `js/alkebu.js` | Alkebu en 3D : chargement du modèle, attente, marche, mains sur le sabar, assise dans le car (formes simples en secours) |
 | `js/music.js`, `js/song.js` | Le défi du sabar et sa partition |
 | `js/strategy.js`, `js/board-logic.js`, `js/figures.js` | Le plateau de Louga, ses règles et ses pièces |
-| `js/riddles.js`, `js/poet.js` | Les énigmes du Baol et leurs règles, la scène des tablettes et du tableau |
+| `js/riddles.js`, `js/poet.js` | La mémoire du poète (le Baol) et ses règles, la scène des tablettes et du tableau |
 | `js/voices.js`, `js/speech.js` | Le lien entre chaque réplique et son fichier de voix dans `assets/voice/`, et la lecture de ces voix |
 | `js/pirogue.js` | La barre de Yoff : la course à trois voies, la pirogue lébou, les rochers, les filets et les vagues |
 | `js/tapestry.js` | La tapisserie de Thiès : le métier à tisser, les six bandes à remettre en ordre |

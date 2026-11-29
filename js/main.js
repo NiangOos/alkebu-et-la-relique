@@ -522,7 +522,7 @@ const LINES = {
 	diourbel: [
 		["Alkebu", "Un homme de pierre, une tablette contre lui... et un grand tableau vide derrière."],
 		["Le griot de la relique", "C'est un poète du Baol. Ses mots dorment dans la pierre, et ses lettres se sont effacées."],
-		["Le griot de la relique", "Il va te poser des énigmes. Marche jusqu'à la tablette de la bonne réponse."],
+		["Le griot de la relique", "Marche jusqu'à la tablette de la bonne réponse."],
 		["Le griot de la relique", "Chaque bonne réponse lui rend une lettre."],
 		// Unnamed until his letters come back: the name is the reward
 		...POET_INTRO.map(([, line]) => [POET_FIGURE, line]),
@@ -587,7 +587,7 @@ const STORY = [
 ];
 const linesFor = (r) =>
 	done.has(r.def.id) ? DONE_LINES[r.def.id] || [["Le griot de la relique", "Cette histoire est réveillée."]] :
-	r.def.id === "diourbel" && poetTried ? [[POET_FIGURE, "Te revoilà, petite. Écoute bien, voici d'autres énigmes."]] :
+	r.def.id === "diourbel" && poetTried ? [[POET_FIGURE, "Te revoilà, petite. Écoute bien."]] :
 	LINES[r.def.id] || [
 		["Le griot de la relique", `${r.def.figure}. ${r.def.teaser}`],
 		["Le griot de la relique", "Cette histoire s'ouvrira plus tard dans la relique."],
