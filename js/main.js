@@ -843,6 +843,15 @@ const FACES = {
 	"Le griot de la relique": "assets/portrait-griot.webp",
 	"Le pêcheur lébou": "assets/portrait-pecheur.webp",
 	"La lissière de Thiès": "assets/portrait-lissiere.webp",
+	"Le champion de lutte": "assets/portrait-champion.webp",
+	"La récolteuse de sel": "assets/portrait-recolteuse.webp",
+	"La gardienne des pierres": "assets/portrait-gardienne.webp",
+	"Aline Sitoé Diatta": "assets/portrait-aline.webp",
+	"Le jali du Kaabu": "assets/portrait-jali.webp",
+	"Moussa Molo Baldé": "assets/portrait-moussamolo.webp",
+	"L'ancienne du village bédik": "assets/portrait-bedik.webp",
+	"Le garde du Niokolo-Koba": "assets/portrait-garde.webp",
+	"Thierno Souleymane Baal": "assets/portrait-baal.webp",
 };
 for (const src of Object.values(FACES)) new Image().src = src;
 
