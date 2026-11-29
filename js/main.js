@@ -1118,8 +1118,10 @@ let introOver = false;
 function playIntro() {
 	getEngine();
 	setMode("intro");
-	$("title-screen").classList.remove("on");
+	// The film fades in over the title card, which only goes once the film covers the screen:
+	// fading both at once would let the game (and Alkebu) show through for a moment
 	introEl.classList.add("on");
+	setTimeout(() => $("title-screen").classList.remove("on"), 1000);
 	introVideo.src = "assets/intro.mp4";
 	introVideo.play().catch(() => {
 		// A browser that refuses sound outside a tap still plays the film silently
@@ -1130,6 +1132,7 @@ function playIntro() {
 function endIntro() {
 	if (introOver) return;
 	introOver = true;
+	$("title-screen").classList.remove("on");
 	introEl.classList.remove("on");
 	startGame();
 	// She has just landed: a short silence to take in the world, then her grandfather welcomes her in Wolof
@@ -1162,7 +1165,15 @@ $("intro-skip").addEventListener("click", endIntro);
 // The opening view is the last frame of the intro film: the spot and the camera turn it was drawn from
 placePlayer(world.regions.get(ORDER[0]), -0.3, [9, 0]);
 setMode(showTitle ? "title" : flags.has("map") ? "map" : "play");
-if (showTitle) $("title-screen").classList.add("on");
+if (showTitle) {
+	// At once, under the loading screen: a fade here would cross the loading screen's own fade
+	// when her model is already in the cache, and the game would show between the two
+	const title = $("title-screen");
+	title.style.transition = "none";
+	title.classList.add("on");
+	void title.offsetWidth;
+	title.style.transition = "";
+}
 startSharing($("title-screen"));
 snapCamera();
 if (mode === "map") camPos.y += 40;
