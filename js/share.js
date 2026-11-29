@@ -30,7 +30,7 @@ function loadScript(src) {
 async function showJoinCard(url, hint, target) {
 	const card = document.createElement("aside");
 	card.className = "join";
-	card.innerHTML = `<div class="qr"></div><div><b>Jouer avec nous</b><p></p><code></code></div>`;
+	card.innerHTML = `<div class="qr"></div><div><span class="line">Ligne Alkebulan</span><b>Monte à bord !</b><p></p><code></code></div>`;
 	card.querySelector("p").textContent = hint;
 	card.querySelector("code").textContent = url;
 	target.appendChild(card);
@@ -67,7 +67,7 @@ export async function startSharing(titleScreen) {
 	if (computer && info && isHost && location.hash.includes("lan") && info.ip !== "127.0.0.1") {
 		showJoinCard(`http://${info.ip}:${info.port}/`, "Scanne ou tape cette adresse, sur le même wifi :", titleScreen);
 	} else if (computer) {
-		showJoinCard(PUBLIC_URL, "Scanne avec ton téléphone, ou tape cette adresse :", titleScreen);
+		showJoinCard(PUBLIC_URL, "Scanne avec ton téléphone pour rejoindre la relique, ou tape cette adresse :", titleScreen);
 	}
 	// Served by something other than serve.py: no version to watch
 	if (info) watchVersion(info.version);

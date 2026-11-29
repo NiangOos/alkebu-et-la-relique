@@ -464,30 +464,120 @@ body.touchscreen .intro-skip kbd { display: none; }
 	font-weight: 700;
 	animation: nudge 1.4s ease-in-out infinite;
 }
-/* Join card for teammates, on the host's title screen */
+/* Join card on the title screen: painted like the side of a car rapide, the flying bus of the key art.
+   Night-blue body, a frieze band along its roof, the QR framed like a little sous-verre, the address as a ticket. */
 .title-screen .join {
 	position: absolute;
-	right: 20px;
-	bottom: 20px;
+	right: 28px;
+	bottom: 28px;
 	display: flex;
 	align-items: center;
-	gap: 14px;
-	max-width: min(420px, calc(100vw - 40px));
-	padding: 12px 16px 12px 12px;
-	border-radius: 16px;
-	background: rgba(27, 17, 11, 0.9);
-	border: 2px solid var(--gold);
+	gap: 16px;
+	max-width: min(500px, calc(100vw - 56px));
+	padding: 26px 20px 16px 16px;
+	border-radius: 18px;
+	background:
+		radial-gradient(120% 90% at 100% 100%, rgba(233, 120, 48, 0.55), transparent 60%),
+		radial-gradient(90% 80% at 0% 0%, rgba(47, 86, 201, 0.9), transparent 70%),
+		linear-gradient(160deg, #24357f, var(--night) 70%);
+	border: 3px solid var(--ink);
+	box-shadow:
+		0 0 0 3px var(--gold),
+		0 7px 0 3px var(--ink),
+		0 22px 44px rgba(21, 17, 13, 0.55),
+		0 0 70px rgba(255, 170, 70, 0.35);
 	color: var(--cream);
 	text-align: left;
+	transform: rotate(-1.6deg);
+	animation: join-float 4.6s ease-in-out infinite;
+	overflow: hidden;
 }
-.title-screen .join .qr { flex: none; width: 112px; height: 112px; border-radius: 8px; overflow: hidden; background: #fff; }
-.title-screen .join .qr svg { display: block; width: 100%; height: 100%; }
-.title-screen .join b { font-family: var(--display); font-weight: 400; font-size: 19px; color: var(--gold-hi); }
-.title-screen .join p { margin: 2px 0 6px; font-size: 13px; }
-.title-screen .join code { font: 700 13px ui-monospace, monospace; word-break: break-all; color: var(--cream); }
+/* The roof band */
+.title-screen .join::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	height: 13px;
+	background: var(--frieze);
+	background-size: 13px 13px;
+	border-bottom: 2.5px solid var(--ink);
+}
+/* A sweep of light now and then, like the sun catching the paint */
+.title-screen .join::after {
+	content: "";
+	position: absolute;
+	inset: -40% auto -40% -30%;
+	width: 26%;
+	background: linear-gradient(90deg, transparent, rgba(255, 233, 170, 0.22), transparent);
+	transform: skewX(-18deg);
+	animation: join-shine 7s ease-in-out infinite;
+	pointer-events: none;
+}
+.title-screen .join .qr {
+	flex: none;
+	width: 124px;
+	height: 124px;
+	padding: 7px;
+	border-radius: 10px;
+	background: var(--frieze);
+	background-size: 12px 12px;
+	border: 2.5px solid var(--ink);
+	box-shadow: 0 4px 0 var(--ink);
+	transform: rotate(2.4deg);
+}
+.title-screen .join .qr svg { display: block; width: 100%; height: 100%; border-radius: 4px; background: #fff; }
+.title-screen .join .line {
+	display: inline-block;
+	margin-bottom: 4px;
+	padding: 2px 9px;
+	border-radius: 999px;
+	background: var(--yellow);
+	color: var(--ink);
+	border: 2px solid var(--ink);
+	font: 800 11px var(--body);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+}
+.title-screen .join b {
+	display: block;
+	font-family: var(--display);
+	font-weight: 400;
+	font-size: 24px;
+	line-height: 1.05;
+	color: var(--gold-hi);
+	text-shadow: 0 3px 0 var(--ink);
+}
+.title-screen .join p { margin: 4px 0 8px; font-size: 13.5px; line-height: 1.35; color: var(--cream); }
+.title-screen .join code {
+	display: inline-block;
+	padding: 5px 9px;
+	border-radius: 8px;
+	border: 2px dashed var(--gold);
+	background: rgba(21, 17, 13, 0.45);
+	font: 700 12px ui-monospace, monospace;
+	white-space: nowrap;
+	color: var(--cream);
+}
+@keyframes join-float {
+	0%, 100% { transform: translateY(0) rotate(-1.6deg); }
+	50% { transform: translateY(-6px) rotate(-0.8deg); }
+}
+@keyframes join-shine {
+	0%, 62% { left: -30%; }
+	80%, 100% { left: 120%; }
+}
+/* Below a wide screen the card would cover the start button: the button moves to the middle of the space left of it */
+@media (max-width: 1600px) and (min-width: 761px) and (hover: hover) and (pointer: fine) {
+	.title-screen .start { left: calc((100vw - 528px) / 2); translate: -50% 0; }
+}
 @media (max-width: 760px) {
 	.title-screen .join { left: 16px; right: 16px; bottom: 16px; }
-	.title-screen .start { bottom: 170px; }
+	.title-screen .start { bottom: 190px; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.title-screen .join, .title-screen .join::after { animation: none; }
 }
 
 /* A teammate saved a file: offer to reload */
