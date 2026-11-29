@@ -485,6 +485,8 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 			if (wait > (result.correct ? FLY + 0.2 : 0.7)) {
 				mode = "explain";
 				$(".go").hidden = false;
+				// On a phone the panel scrolls: bring the explanation and its button into view
+				panel.scrollTo({ top: panel.scrollHeight, behavior: "smooth" });
 			}
 		} else if (mode === "explain") {
 			if (inp.pressed.has("Enter") || inp.pressed.has("Space") || inp.pressed.has("KeyE")) next();

@@ -341,6 +341,27 @@ function playCamera(target, look) {
 	avoidDecor(target, look, player.region, camHead.copy(player.pos).setY(1.3));
 }
 
+// After a talk the camera comes back behind her: if something stands right there (the beached pirogue and its flag
+// at Yoff), it takes the nearest side where it keeps most of its distance rather than sit on her shoulder
+const _yawPos = new THREE.Vector3();
+const _yawLook = new THREE.Vector3();
+function clearYaw() {
+	const yaw0 = orbit.yaw;
+	let best = yaw0;
+	let bestScore = -Infinity;
+	for (let i = 0; i < 16; i++) {
+		orbit.yaw = yaw0 + (i / 16) * Math.PI * 2;
+		playCamera(_yawPos, _yawLook);
+		const turn = Math.abs(Math.atan2(Math.sin(orbit.yaw - yaw0), Math.cos(orbit.yaw - yaw0)));
+		const score = Math.min(_yawPos.distanceTo(_yawLook), orbit.dist) - turn * 0.6;
+		if (score > bestScore) {
+			bestScore = score;
+			best = orbit.yaw;
+		}
+	}
+	orbit.yaw = best;
+}
+
 // Pull the camera in front of a tree or a hut standing between it and Alkebu
 const camRay = new THREE.Raycaster();
 camRay.firstHitOnly = true;
@@ -633,7 +654,11 @@ function faceOf(region) {
 	}
 	return faces.get(region);
 }
+// Her grandfather's welcome in Wolof, while it plays: talking to a statue cuts it short,
+// or the two voices and the two captions would mix
+let stopWelcome = null;
 function openDialog(region, lines = linesFor(region), onEnd = null, stage = false) {
+	stopWelcome?.();
 	dialog = { region, lines, i: 0, onEnd, stage, side: 0 };
 	// The statue may have risen or changed since the last talk
 	faces.delete(region);
@@ -690,6 +715,7 @@ function advance() {
 	const { region, onEnd } = dialog;
 	dialog = null;
 	setMode("play");
+	clearYaw();
 	if (onEnd) return onEnd();
 	if (region.def.id === "saintlouis" && !done.has("saintlouis")) startSabar(region);
 	if (region.def.id === "louga" && !done.has("louga")) startStrategy(region);
@@ -1262,9 +1288,21 @@ function welcome() {
 	bus.setTargetAtTime(0.35, t, 0.25);
 	const greeting = $("greeting");
 	greeting.classList.add("on");
+	let over = false;
 	const done = () => {
+		if (over) return;
+		over = true;
+		stopWelcome = null;
 		greeting.classList.remove("on");
 		bus.setTargetAtTime(0.85, getEngine().ctx.currentTime, 0.6);
+	};
+	stopWelcome = () => {
+		line.pause();
+		// Gone at once, not in a fade behind the first line of the talk
+		greeting.style.transition = "none";
+		done();
+		void greeting.offsetWidth;
+		greeting.style.transition = "";
 	};
 	line.addEventListener("ended", () => setTimeout(done, 1200));
 	line.play().catch(() => setTimeout(done, 4500));

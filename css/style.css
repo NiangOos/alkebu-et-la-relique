@@ -1076,9 +1076,14 @@ body[data-mode="play"] .map-btn, body[data-mode="map"] .map-btn { display: block
 	.strategy .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; }
 	.strategy .moves { margin-top: 8px; }
 	.dev-skip { top: auto; bottom: calc(58dvh + 18px); right: 12px; }
+	/* A long riddle and its explanation can outgrow the panel: its button stays in sight at the bottom */
+	.poet .actions { position: sticky; bottom: -14px; margin: 12px -14px -14px; padding: 8px 14px 14px; background: rgb(27, 17, 11); }
+	.poet .actions:not(:has(.go:not([hidden]))) { display: none; }
 	/* The riddle panel sits at the bottom: the stick and the skip button stay above it */
 	body[data-mode="puzzle"] .stick { bottom: calc(44vh + 22px); width: 104px; height: 104px; }
 	body[data-mode="puzzle"] .dev-skip { bottom: auto; top: 64px; }
+	/* The loom's and the runner's panels sit at the top, over the title bar: it steps aside, as on a phone on its side */
+	body[data-mode="skill"] .hud-top, body[data-mode="weave"] .hud-top { display: none; }
 	/* The runner needs the screen: a slim panel at the top, swipes anywhere below it */
 	.strategy.pirogue { top: calc(8px + env(safe-area-inset-top)); bottom: auto; left: 8px; right: 8px; max-height: none; padding: 10px 12px 10px; transform: translateY(-30px); }
 	.pirogue .level span { display: none; }
