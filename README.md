@@ -41,6 +41,7 @@ Sur /dev :
 - Le bouton « Passer le défi » (ou la touche N) compte le défi en cours comme gagné : l'animation de la statue et la suite de l'histoire restent.
 - Le bouton « Accès direct aux défis », en haut à gauche de la carte (M ou le bouton Carte), est sur « oui » au départ : un clic sur une région dont le défi existe y emmène directement, même grise. Les régions d'avant comptent comme réveillées. Le navigateur se souvient du choix.
 - La touche P réveille d'un coup la région active.
+- Sur le taquin de Thiès, le panneau donne la solution la plus courte depuis le plateau en cours, en flèches (la direction où glisse chaque carré, qui est aussi la touche à presser). Elle se recalcule après chaque coup ; dans la console, `alkebu.tapestry.solution()` la renvoie aussi.
 - Sur le plateau de Louga, Malaw peut attendre un tour (Espace, le bouton « Attendre », ou un clic sur sa propre case). Les deux plateaux se résolvent sans attendre.
 - Les options d'adresse ci-dessous marchent, par exemple `/dev#debug&map`. Sur l'adresse normale, elles sont ignorées.
 

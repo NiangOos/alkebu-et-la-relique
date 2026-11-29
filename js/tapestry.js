@@ -39,11 +39,13 @@ function neighbours(i) {
 	return out;
 }
 
-// Fewest moves from a board to solved (IDA*, guided by how far each square is from home)
-function fewest(board) {
+// The shortest way from a board to solved (IDA*, guided by how far each square is from home):
+// the cells whose square slides into the empty one, in order
+function solve(board) {
 	const b = board.slice();
 	const manhattan = () => b.reduce((s, k, i) => (k === HOLE ? s : s + Math.abs(rowOf(k) - rowOf(i)) + Math.abs(colOf(k) - colOf(i))), 0);
 	let bound = manhattan();
+	const path = [];
 	const search = (g, h, prev) => {
 		const est = manhattan();
 		if (est === 0) return g;
@@ -52,18 +54,31 @@ function fewest(board) {
 		for (const n of neighbours(h)) {
 			if (n === prev) continue;
 			[b[h], b[n]] = [b[n], b[h]];
+			path.push(n);
 			const r = search(g + 1, n, h);
-			[b[h], b[n]] = [b[n], b[h]];
 			if (r >= 0) return r;
+			path.pop();
+			[b[h], b[n]] = [b[n], b[h]];
 			next = Math.min(next, -r);
 		}
 		return -next;
 	};
 	for (;;) {
 		const r = search(0, b.indexOf(HOLE), -1);
-		if (r >= 0) return r;
+		if (r >= 0) return path;
 		bound = -r;
 	}
+}
+
+// The same way as arrows: the direction each square slides, which is also the key that moves it
+function arrows(board) {
+	let h = board.indexOf(HOLE);
+	return solve(board).map((n) => {
+		const dr = rowOf(h) - rowOf(n);
+		const dc = colOf(h) - colOf(n);
+		h = n;
+		return dr < 0 ? "↑" : dr > 0 ? "↓" : dc < 0 ? "←" : "→";
+	});
 }
 
 // A random board, reached by sliding from solved so it can always be solved, whose fewest moves fall in SHUFFLE
@@ -80,12 +95,13 @@ function shuffled() {
 			prev = h;
 			h = n;
 		}
-		const best = fewest(board);
+		const best = solve(board).length;
 		if (best >= SHUFFLE[0] && best <= SHUFFLE[1]) return { board, best };
 	}
 }
 
-export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit }) {
+// showSolution: on /dev, the panel spells out the fastest way from the board as it stands
+export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit, showSolution = false }) {
 	const panel = document.getElementById("tapestry");
 	const $ = (sel) => panel.querySelector(sel);
 
@@ -207,9 +223,15 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		msgTime = clock;
 	}
 	const placed = () => movable().filter((t) => t.cell === t.k).length;
+	const solution = showSolution ? Object.assign(document.createElement("p"), { className: "solution" }) : null;
+	if (solution) $(".stats").after(solution);
 	function drawStats() {
 		$(".placed b").textContent = `${placed()} / ${CELLS - 1}`;
 		$(".moves b").textContent = String(moves);
+		if (solution) {
+			const list = mode === "play" || mode === "off" ? arrows(board) : [];
+			solution.innerHTML = list.length ? `<small>Dev · solution en ${list.length} coups</small>${list.join(" ")}` : "";
+		}
 	}
 
 	// ---------- Flow ----------
@@ -450,6 +472,8 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		cameraTarget,
 		skip,
 		peek: () => ({ mode, moves, best, placed: placed(), board: board.slice(), hole: holeCell() }),
+		// The fastest way from the board as it stands, as the arrows to press
+		solution: () => arrows(board),
 		// Debug: slide the square in a cell, or with the arrows' directions
 		slide: (cell) => slide(cell),
 		push: (dr, dc) => push(dr, dc),

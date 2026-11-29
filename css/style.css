@@ -872,6 +872,10 @@ body[data-mode="puzzle"] .hint { left: auto; right: 20px; }
 .tapestry .carton { width: 100%; max-width: 230px; aspect-ratio: 1; border-radius: 6px; border: 3px solid #6b4326; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); }
 .tapestry .tip { margin-top: 0; }
 .tapestry .stats { margin-top: 8px; display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+/* On /dev: the fastest way from the board as it stands */
+.tapestry .solution { margin: 8px 0 0; padding: 6px 8px; border-radius: 6px; background: rgba(233, 183, 48, 0.14); border: 1px dashed rgba(233, 183, 48, 0.6); font-size: 16px; font-weight: 700; letter-spacing: 1px; word-spacing: 2px; color: var(--gold-hi); }
+.tapestry .solution:empty { display: none; }
+.tapestry .solution small { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--cream); opacity: 0.75; }
 /* Eight fish aboard: the count turns green, the fisherman will take the pirogue */
 .pirogue .stats .fish.enough b { color: #7fd36b; }
 /* The wave is close: a big cue in the middle of the sea */

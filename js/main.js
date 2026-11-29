@@ -813,6 +813,7 @@ const tapestry = createTapestryChallenge({
 	alkebu,
 	camera,
 	pointer: input.pointer,
+	showSolution: DEV_SITE,
 	onWin(stats) {
 		const r = world.regions.get("thies");
 		openDialog(r, STORY_THIES, () => {
@@ -957,7 +958,23 @@ function toggleMap() {
 }
 for (const b of document.querySelectorAll("[data-zoom]")) b.addEventListener("click", () => zoomMap(Number(b.dataset.zoom)));
 
-const flight = createFlight({ scene, world, alkebu, camera });
+// Nothing raised on the islands between two points: the car rapide's camera keeps it in view with this
+const _clearRay = new THREE.Raycaster();
+_clearRay.firstHitOnly = true;
+const _clearDir = new THREE.Vector3();
+function clearBetween(from, to) {
+	const r = world.regionAt(to.x, to.z) || world.regionAt(from.x, from.z);
+	if (!r) return true;
+	_clearDir.copy(from).sub(to);
+	const len = _clearDir.length();
+	if (len < 1e-3) return true;
+	_clearRay.set(to, _clearDir.divideScalar(len));
+	_clearRay.far = len;
+	const list = world.landmarks.blockers.length ? [...r.blockers, ...world.landmarks.blockers] : r.blockers;
+	list.forEach(withBounds);
+	return !_clearRay.intersectObjects(list, false).length;
+}
+const flight = createFlight({ scene, world, alkebu, camera, clear: clearBetween });
 
 function travel(region) {
 	setHover(null);

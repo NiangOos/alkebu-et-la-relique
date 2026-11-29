@@ -16,7 +16,8 @@ const angleLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) 
 // An offset given in car space, turned to world space
 const turn = (x, y, z, yaw) => new THREE.Vector3(x * Math.cos(yaw) + z * Math.sin(yaw), y, -x * Math.sin(yaw) + z * Math.cos(yaw));
 
-export function createFlight({ scene, world, alkebu, camera }) {
+// clear(from, to): true when nothing raised on the islands (a loom, a board) stands between two points
+export function createFlight({ scene, world, alkebu, camera, clear = () => true }) {
 	const car = createCarRapide();
 	car.group.visible = false;
 	scene.add(car.group);
@@ -248,16 +249,35 @@ export function createFlight({ scene, world, alkebu, camera }) {
 		}
 	}
 
+	// On the ground the camera stands beside the car, turned around the scene as little as it takes
+	// to see both the car and Alkebu: after the Diander the loom stands next to her, and it must not
+	// hide the car. Picked once for each end of the trip, so the view does not swing about.
+	const TURNS = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.6, -2.6, Math.PI];
+	const _seeCar = new THREE.Vector3();
+	const _seeHer = new THREE.Vector3();
+	function groundTurn(base, her, mid) {
+		_seeCar.copy(base).setY(1.4);
+		_seeHer.copy(her).setY(1.1);
+		for (const a of TURNS) {
+			const eye = mid.clone().add(turn(-6, 5.5, -5.5, trip.h + a));
+			if (clear(eye, _seeCar) && clear(eye, _seeHer)) return a;
+		}
+		return 0;
+	}
+
 	// Beside the car on the ground, behind it in the air
 	function cameraTarget(target, look) {
 		const r = trip;
 		const name = r.phase?.name || "arrive";
 		const ground = name === "arrive" || name === "board" || name === "exit";
 		if (ground) {
+			const end = name === "exit" ? "turn2" : "turn1";
 			const base = name === "exit" ? r.land2 : r.land1;
-			const mid = base.clone().lerp(name === "exit" ? r.dest : r.from, 0.5);
+			const her = name === "exit" ? r.dest : r.from;
+			const mid = base.clone().lerp(her, 0.5);
+			if (r[end] === undefined) r[end] = groundTurn(base, her, mid);
 			look.copy(mid).add(new THREE.Vector3(0, 1.3, 0));
-			target.copy(mid).add(turn(-6, 5.5, -5.5, r.h));
+			target.copy(mid).add(turn(-6, 5.5, -5.5, r.h + r[end]));
 		} else {
 			const high = name === "cruise" ? 1 : 0.4;
 			// High enough to see Alkebu over the roof of the back
