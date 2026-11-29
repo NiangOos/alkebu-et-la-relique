@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { REGIONS, CHALLENGES, ORDER, project } from "./regions.js";
-import { toon, paintable, setPaint, noOutline, rng, hash } from "./toon.js";
+import { toon, paintable, setPaint, noOutline, rng, hash, streakTexture } from "./toon.js";
 import { buildHorse, buildKing, buildQueen, buildPoet, buildSenghor, HORSE, KING, QUEEN, POET, SENGHOR, SADDLE, mergeByMaterial } from "./figures.js";
 import { windy, windyMesh, swayUp, stillIfUnset } from "./wind.js";
 
@@ -14,6 +14,9 @@ const GAP = 0.6;
 const PLATE_Y = -3.15;
 // Dakar sits a little apart, like the peninsula on the wall map
 const DAKAR_SHIFT = -1.6;
+// The Atlantic around Dakar: under the island's top, and just under the water of the pirogue's run (-0.55)
+const SEA_Y = -0.62;
+const SEA_R = 24;
 const WOOD = "#5b3a25";
 const GOLD = new THREE.Color("#ffc94d");
 
@@ -866,6 +869,59 @@ function buildPlate(all, box) {
 	return plate;
 }
 
+// The sea around the Lebu country, so the peninsula stands in the Atlantic and not over the void.
+// A disc a little to the west, opaque around the island and fading out toward the open sky;
+// it greys and colours with the island, and a ring of foam breaks at the foot of its cliffs.
+function buildSea(region) {
+	const group = new THREE.Group();
+	const fade = (() => {
+		const c = document.createElement("canvas");
+		c.width = c.height = 256;
+		const g = c.getContext("2d");
+		const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+		grad.addColorStop(0, "#fff");
+		grad.addColorStop(0.5, "#fff");
+		grad.addColorStop(0.8, "#777");
+		grad.addColorStop(1, "#000");
+		g.fillStyle = grad;
+		g.fillRect(0, 0, 256, 256);
+		return new THREE.CanvasTexture(c);
+	})();
+	const curls = streakTexture("#d8d8d8", 26, 0.45);
+	curls.repeat.set((SEA_R * 2) / 9, (SEA_R * 2) / 9);
+	const mat = noOutline(paintable("#3797e0", { map: curls, alphaMap: fade, transparent: true, alphaTest: 0.03 }));
+	const water = new THREE.Mesh(new THREE.CircleGeometry(SEA_R, 96).rotateX(-Math.PI / 2), mat);
+	water.position.set(region.center.x - 4, SEA_Y, region.center.z);
+	water.receiveShadow = true;
+	// After the golden plate underneath, before the foam. It writes its depth, so the ink lines
+	// of the clouds far below do not show through it
+	water.renderOrder = 1;
+	group.add(water);
+
+	const shape = new THREE.Shape(inset(region.inner, -0.6).map((p) => new THREE.Vector2(p.x, -p.z)));
+	shape.holes.push(new THREE.Path(inset(region.inner, 0.05).map((p) => new THREE.Vector2(p.x, -p.z))));
+	const foamTex = streakTexture(null, 60, 0.8);
+	foamTex.repeat.set(0.35, 0.35);
+	const foam = new THREE.Mesh(
+		new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2),
+		noOutline(new THREE.MeshBasicMaterial({ map: foamTex, transparent: true, opacity: 0.7, depthWrite: false })),
+	);
+	foam.position.y = SEA_Y + 0.02;
+	foam.renderOrder = 2;
+	group.add(foam);
+
+	return {
+		group,
+		mats: [mat],
+		update(t) {
+			// The swell drifts slowly, the foam breaks and draws back
+			curls.offset.set(t * 0.008, t * 0.005);
+			foamTex.offset.set(0, t * 0.03);
+			foam.material.opacity = 0.55 + 0.2 * Math.sin(t * 1.4);
+		},
+	};
+}
+
 function buildMarker() {
 	const group = new THREE.Group();
 	const ring = new THREE.Mesh(
@@ -982,6 +1038,10 @@ export function buildWorld(scene) {
 	}
 
 	scene.add(buildPlate(outlines, box));
+	const dakar = regions.get("dakar");
+	const sea = buildSea(dakar);
+	dakar.mats.push(...sea.mats);
+	scene.add(sea.group);
 	const { sky, sun } = buildSky();
 	scene.add(sky, sun);
 	const clouds = buildClouds();
@@ -1048,6 +1108,7 @@ export function buildWorld(scene) {
 			sky.position.copy(camera.position);
 			sun.position.copy(camera.position).add(new THREE.Vector3(-420, 70, -620));
 			clouds.rotation.y += dt * 0.004;
+			sea.update(t);
 			for (const r of regions.values()) {
 				const target = r.open ? 1 : 0;
 				if (r.paint !== target) {

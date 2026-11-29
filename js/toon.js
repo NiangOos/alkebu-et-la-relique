@@ -51,3 +51,31 @@ export function rng(seed) {
 }
 
 export const hash = (s) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
+
+// Water: a flat colour with short white curls, tiled (the sea of Dakar and the pirogue's run)
+export function streakTexture(color, lines, alpha) {
+	const c = document.createElement("canvas");
+	c.width = c.height = 256;
+	const g = c.getContext("2d");
+	if (color) {
+		g.fillStyle = color;
+		g.fillRect(0, 0, 256, 256);
+	}
+	g.strokeStyle = `rgba(255,255,255,${alpha})`;
+	g.lineCap = "round";
+	let seed = 7;
+	const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+	for (let i = 0; i < lines; i++) {
+		g.lineWidth = 3 + rnd() * 5;
+		const x = rnd() * 256;
+		const y = rnd() * 256;
+		g.beginPath();
+		g.moveTo(x, y);
+		g.quadraticCurveTo(x + 6, y + 18, x, y + 30 + rnd() * 30);
+		g.stroke();
+	}
+	const t = new THREE.CanvasTexture(c);
+	t.colorSpace = THREE.SRGBColorSpace;
+	t.wrapS = t.wrapT = THREE.RepeatWrapping;
+	return t;
+}
