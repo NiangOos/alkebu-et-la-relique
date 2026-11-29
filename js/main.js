@@ -375,6 +375,18 @@ function clearOfDecor(target, look, r) {
 	const len = target.distanceTo(look);
 	const near = [...r.volumes, ...world.landmarks.volumes].filter((v) => Math.hypot(v.x - look.x, v.z - look.z) < len + v.r + 1);
 	if (!inDecor(target, near, lift)) return;
+	// A trunk (a palm, a baobab) is stepped around rather than pulled in front of: out of it to the side
+	for (const v of near) {
+		if (v.r > 1.2 || target.y - lift < v.y0 - CAM_ROOM || target.y - lift > v.y1 + CAM_ROOM) continue;
+		const dx = target.x - v.x, dz = target.z - v.z;
+		const d = Math.hypot(dx, dz);
+		const room = v.r + CAM_ROOM;
+		if (d >= room) continue;
+		const ux = d > 1e-3 ? dx / d : 1, uz = d > 1e-3 ? dz / d : 0;
+		target.x = v.x + ux * room;
+		target.z = v.z + uz * room;
+	}
+	if (!inDecor(target, near, lift)) return;
 	camStep.copy(target).sub(look);
 	for (let t = 0.95; t > 0; t -= 0.05) {
 		if (len * t < 1.2) break;
@@ -1113,6 +1125,8 @@ function frame(now) {
 	else if (camera.view?.enabled) camera.clearViewOffset();
 	camPos.lerp(desiredPos, k);
 	camLook.lerp(desiredLook, k);
+	// On its way to a clear place the camera could still brush through a trunk: the place it is really at stays clear too
+	if ((mode === "play" || mode === "dialog") && player.region) clearOfDecor(camPos, camLook, player.region);
 	camera.position.copy(camPos);
 	camera.lookAt(camLook);
 
