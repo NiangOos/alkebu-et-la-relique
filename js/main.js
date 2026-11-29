@@ -439,7 +439,8 @@ function boxOf(r) {
 	return _box.get(r);
 }
 // Not only on the line of sight: the bottom and the sides of the picture too, where a rock right under
-// the camera fills a corner. Seen within NEAR of the camera, it steps in toward the scene until clear.
+// the camera fills a corner. A neighbour's piece seen there within NEAR of the camera is put away for as
+// long as the scene lasts: moving the camera in instead would crop Alkebu off the bottom of the picture.
 const NEAR = 6;
 const EDGE = [[-0.85, -0.85], [-0.4, -0.9], [0, -0.9], [0.4, -0.9], [0.85, -0.85], [-0.9, 0], [0.9, 0]];
 const _fw = new THREE.Vector3();
@@ -448,39 +449,77 @@ const _up = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _edgeRay = new THREE.Raycaster();
 _edgeRay.firstHitOnly = true;
-function edgeBlocked(target, look, list) {
+// The pieces of `list` seen near the camera along the edges of the picture it would take from target to look
+// Across the whole picture, for a camera that can still choose where to stand
+const GRID = [-0.85, -0.45, 0, 0.45, 0.85].flatMap((x) => [-0.85, -0.4, 0.15].map((y) => [x, y]));
+function edgeHits(target, look, list, near = NEAR, points = EDGE) {
 	_fw.copy(look).sub(target).normalize();
 	_rt.crossVectors(_fw, camera.up).normalize();
 	_up.crossVectors(_rt, _fw);
 	const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 	const th = tv * camera.aspect;
-	_edgeRay.far = NEAR;
-	for (const [sx, sy] of EDGE) {
+	_edgeRay.far = near;
+	const hits = new Set();
+	for (const [sx, sy] of points) {
 		_dir.copy(_fw).addScaledVector(_rt, sx * th).addScaledVector(_up, sy * tv).normalize();
 		_edgeRay.set(target, _dir);
-		if (_edgeRay.intersectObjects(list, false).length) return true;
+		const h = _edgeRay.intersectObjects(list, false)[0];
+		if (h) hits.add(h.object);
 	}
-	return false;
+	return hits;
+}
+// Put away while a scene lasts, shown again when it ends
+const putAway = new Set();
+function bringBack() {
+	for (const m of putAway) m.visible = true;
+	putAway.clear();
+}
+// Regions whose box comes near the line from target to look
+function regionsNear(target, look, pad) {
+	const x0 = Math.min(target.x, look.x) - pad, x1 = Math.max(target.x, look.x) + pad;
+	const z0 = Math.min(target.z, look.z) - pad, z1 = Math.max(target.z, look.z) + pad;
+	return [...world.regions.values()].filter((r) => {
+		const b = boxOf(r);
+		return !(b.x1 < x0 || b.x0 > x1 || b.z1 < z0 || b.z0 > z1);
+	});
+}
+// For the car rapide's ground shot: how many points of the picture meet decor (its own island's included)
+// close to the camera, 0 for a clear view
+function roomyView(target, look) {
+	const list = [];
+	for (const r of regionsNear(target, look, 6)) {
+		r.blockers.forEach(withBounds);
+		list.push(...r.blockers);
+	}
+	if (!list.length) return 0;
+	_fw.copy(look).sub(target).normalize();
+	_rt.crossVectors(_fw, camera.up).normalize();
+	_up.crossVectors(_rt, _fw);
+	const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+	const th = tv * camera.aspect;
+	_edgeRay.far = 6;
+	let n = 0;
+	for (const [sx, sy] of GRID) {
+		_dir.copy(_fw).addScaledVector(_rt, sx * th).addScaledVector(_up, sy * tv).normalize();
+		_edgeRay.set(target, _dir);
+		if (_edgeRay.intersectObjects(list, false).length) n++;
+	}
+	return n;
 }
 function clearOfNeighbours(target, look) {
 	const own = world.regionAt(look.x, look.z);
-	const x0 = Math.min(target.x, look.x) - NEAR, x1 = Math.max(target.x, look.x) + NEAR;
-	const z0 = Math.min(target.z, look.z) - NEAR, z1 = Math.max(target.z, look.z) + NEAR;
 	const list = [];
-	for (const r of world.regions.values()) {
+	for (const r of regionsNear(target, look, NEAR)) {
 		if (r === own) continue;
-		const b = boxOf(r);
-		if (b.x1 < x0 || b.x0 > x1 || b.z1 < z0 || b.z0 > z1) continue;
 		pullIn(target, look, r);
 		r.blockers.forEach(withBounds);
 		list.push(...r.blockers);
 	}
 	if (!list.length) return;
-	camStep.copy(target).sub(look);
-	const len = camStep.length();
-	for (let t = 1; t > 0.35 && len * t > 4; t -= 0.06) {
-		target.copy(look).addScaledVector(camStep, t);
-		if (!edgeBlocked(target, look, list)) return;
+	for (const m of edgeHits(target, look, list, NEAR, GRID)) {
+		if (!m.visible) continue;
+		m.visible = false;
+		putAway.add(m);
 	}
 }
 // The point the camera aims at sits beside her shoulder, so her head gets its own line of sight
@@ -1081,7 +1120,7 @@ function clearBetween(from, to) {
 	list.forEach(withBounds);
 	return !_clearRay.intersectObjects(list, false).length;
 }
-const flight = createFlight({ scene, world, alkebu, camera, clear: clearBetween });
+const flight = createFlight({ scene, world, alkebu, camera, clear: clearBetween, roomy: roomyView });
 
 function travel(region) {
 	setHover(null);
@@ -1339,6 +1378,7 @@ function frame(now) {
 	// again, a judder every few frames (the stage of a challenge's story, set inside a palm at Saint-Louis)
 	if ((mode === "music" || mode === "dialog") && player.region) clearOfDecor(desiredPos, desiredLook, player.region);
 	if (NEIGHBOUR_MODES.has(mode)) clearOfNeighbours(desiredPos, desiredLook);
+	else if (putAway.size) bringBack();
 	// Back in her hands after a talk, the camera eases behind her instead of snapping there
 	settle = Math.max(0, settle - dt * 0.8);
 	const playRate = 9 - 6.5 * settle;
@@ -1346,7 +1386,7 @@ function frame(now) {
 	// During the challenges the picture slides away from the panel: right of it on a wide screen,
 	// above it on a phone held upright, where the panel sits at the bottom
 	const upright = innerWidth < innerHeight;
-	const shift = mode === "music" ? (upright ? 0.27 : 0.2) : mode === "strategy" ? (upright ? 0.2 : 0.13) : mode === "puzzle" ? (upright ? 0.27 : 0.13) : mode === "skill" ? (upright ? -0.1 : -0.09) : mode === "weave" ? (upright ? -0.12 : -0.1) : 0;
+	const shift = mode === "music" ? (upright ? 0.27 : 0.2) : mode === "strategy" ? (upright ? 0.2 : 0.13) : mode === "puzzle" ? (upright ? 0.31 : 0.13) : mode === "skill" ? (upright ? -0.1 : -0.09) : mode === "weave" ? (upright ? -0.12 : -0.1) : 0;
 	viewShift += (shift - viewShift) * Math.min(1, dt * 3);
 	if (Math.abs(viewShift) > 0.002) camera.setViewOffset(innerWidth, innerHeight, upright ? 0 : -innerWidth * viewShift, upright ? innerHeight * viewShift : 0, innerWidth, innerHeight);
 	else if (camera.view?.enabled) camera.clearViewOffset();

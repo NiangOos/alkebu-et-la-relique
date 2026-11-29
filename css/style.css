@@ -480,6 +480,11 @@ body.touchscreen .intro-skip kbd { display: none; }
 }
 .voice-caption.on { opacity: 1; }
 .greeting { position: fixed; z-index: 5; transition-duration: 0.8s; }
+/* While the grandfather's welcome is on screen, the talk button waits above its two lines */
+body:has(.greeting.on) .prompt { bottom: max(210px, calc(env(safe-area-inset-bottom) + 200px)); }
+/* On a touch screen the joystick and the round buttons fill the bottom: the welcome sits above them */
+body.touchscreen .greeting { bottom: calc(196px + env(safe-area-inset-bottom)); width: calc(100% - 28px); font-size: 20px; }
+body.touchscreen:has(.greeting.on) .prompt { bottom: calc(330px + env(safe-area-inset-bottom)); }
 .greeting small {
 	display: block;
 	margin-top: 6px;

@@ -19,7 +19,8 @@ const angleLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) 
 const turn = (x, y, z, yaw) => new THREE.Vector3(x * Math.cos(yaw) + z * Math.sin(yaw), y, -x * Math.sin(yaw) + z * Math.cos(yaw));
 
 // clear(from, to): true when nothing raised on the islands (a loom, a board) stands between two points
-export function createFlight({ scene, world, alkebu, camera, clear = () => true }) {
+// roomy(eye, look): how many points of that picture meet decor close to the camera, 0 when clear
+export function createFlight({ scene, world, alkebu, camera, clear = () => true, roomy = () => 0 }) {
 	const car = createCarRapide();
 	car.group.visible = false;
 	scene.add(car.group);
@@ -373,11 +374,20 @@ export function createFlight({ scene, world, alkebu, camera, clear = () => true 
 	function groundTurn(r, look) {
 		_seeCar.copy(r.land1).setY(1.4);
 		_seeHer.copy(r.from).setY(1.1);
+		// The car and her in view, then as little decor close to the camera as can be, turning as little as can be
+		let best = 0;
+		let bestScore = Infinity;
 		for (const a of TURNS) {
 			shotEye(_eye, look, r.camYaw + a);
-			if (!carInFront(_eye, _seeHer, r.land1) && clear(_eye, _seeCar) && clear(_eye, _seeHer)) return a;
+			if (carInFront(_eye, _seeHer, r.land1) || !clear(_eye, _seeCar) || !clear(_eye, _seeHer)) continue;
+			const score = roomy(_eye, look) + Math.abs(a) * 0.8;
+			if (score < bestScore) {
+				bestScore = score;
+				best = a;
+			}
+			if (score === 0) break;
 		}
-		return 0;
+		return best;
 	}
 	// The car itself would hide her: it stands across the line from the camera to her, on the ground
 	const CAR_REACH = 2.6;
