@@ -1073,8 +1073,13 @@ function frame(now) {
 	}
 	// The title card and the film cover the whole screen: the relic behind them only needs a frame now and then,
 	// so the film gets the whole machine (it stuttered while the game drew and cast its camera rays behind it)
-	// Under the film, nothing at all: every shader is already warm from the title card
-	if (mode === "intro" && introCovered) return requestAnimationFrame(frame);
+	// Under the film, no scene and no camera rays: every shader is already warm from the title card.
+	// The canvas is still cleared each frame: a page that stops drawing altogether made the browser
+	// deliver the film's frames in bursts (half-second stalls and dropped frames)
+	if (mode === "intro" && introCovered) {
+		renderer.clear();
+		return requestAnimationFrame(frame);
+	}
 	if (covered()) {
 		if (time - lastCovered < 1) return requestAnimationFrame(frame);
 		lastCovered = time;
