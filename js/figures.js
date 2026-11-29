@@ -15,7 +15,7 @@ export const SOLDIER = { coat: "#4a5a7a", belt: "#2a2320", skin: "#c99a76", kepi
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 
-function builder(group, mat) {
+export function builder(group, mat) {
 	const add = (geo, part, x, y, z, rx = 0, ry = 0, rz = 0, parent = group) => {
 		const m = new THREE.Mesh(geo, mat(part));
 		m.position.set(x, y, z);
