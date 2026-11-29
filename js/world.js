@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
-import { REGIONS, CHALLENGES, project } from "./regions.js";
+import { REGIONS, CHALLENGES, ORDER, project } from "./regions.js";
 import { toon, paintable, setPaint, noOutline, rng, hash } from "./toon.js";
 import { buildHorse, buildKing, buildQueen, buildPoet, buildSenghor, HORSE, KING, QUEEN, POET, SENGHOR, SADDLE, mergeByMaterial } from "./figures.js";
 import { windy, windyMesh, swayUp, stillIfUnset } from "./wind.js";
@@ -168,9 +168,13 @@ function limb(a, b, ra, rb, seg = 6) {
 	g.translate(a.x + d.x / 2, a.y + d.y / 2, a.z + d.z / 2);
 	return g;
 }
+// The islands of the journey get the detailed trees; the others, seen mostly from the map, lighter ones
+const RICH = new Set(ORDER);
+let light = false;
+
 // A lumpy clump of leaves, flattened like the crowns of the Sahel
-const leaves = (r, size, flat = 0.62) => {
-	const g = new THREE.IcosahedronGeometry(size, 1);
+const leaves = (r, size, flat = 0.62, detail = light ? 0 : 1) => {
+	const g = new THREE.IcosahedronGeometry(size, detail);
 	const pos = g.attributes.position;
 	for (let i = 0; i < pos.count; i++) {
 		const k = 0.82 + r() * 0.3;
@@ -181,13 +185,12 @@ const leaves = (r, size, flat = 0.62) => {
 };
 // A palm frond: an arched spine with leaflets on both sides, drooping toward its tip.
 // Both faces are drawn, and its tip moves most in the wind.
-function frond(top, yaw, rise, len) {
+function frond(top, yaw, rise, len, N = 9) {
 	const pos = [];
 	const sway = [];
 	const out = V3(Math.sin(yaw), 0, Math.cos(yaw));
 	const side = V3(Math.cos(yaw), 0, -Math.sin(yaw));
 	const spine = (u) => top.clone().addScaledVector(out, u * len).add(V3(0, Math.sin(rise) * u * len - 0.55 * u * u * len, 0));
-	const N = 9;
 	const tri = (a, b, c, wa, wb, wc) => {
 		pos.push(...a.toArray(), ...b.toArray(), ...c.toArray(), ...a.toArray(), ...c.toArray(), ...b.toArray());
 		sway.push(wa, wb, wc, wa, wc, wb);
@@ -219,12 +222,13 @@ const KINDS = {
 		const BARK = "#8b6248";
 		const prof = [[0.98, 0], [0.9, 0.18], [0.82, 0.6], [0.86, 1.25], [0.78, 1.95], [0.56, 2.55], [0.42, 2.82], [0, 2.9]];
 		const fat = 0.92 + r() * 0.16;
-		const parts = [[new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x * fat, y)), 11), BARK]];
-		for (let i = 0; i < 5; i++) {
-			const a = (i / 5) * Math.PI * 2 + r() * 0.7;
+		const parts = [[new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x * fat, y)), light ? 7 : 11), BARK]];
+		const roots = light ? 3 : 5;
+		for (let i = 0; i < roots; i++) {
+			const a = (i / roots) * Math.PI * 2 + r() * 0.7;
 			parts.push([limb(V3(Math.cos(a) * 0.6, 0.55, Math.sin(a) * 0.6), V3(Math.cos(a) * 1.2, 0.02, Math.sin(a) * 1.2), 0.3, 0.12, 5), BARK]);
 		}
-		const arms = 5 + ((r() * 2) | 0);
+		const arms = light ? 4 : 5 + ((r() * 2) | 0);
 		for (let i = 0; i < arms; i++) {
 			const a = (i / arms) * Math.PI * 2 + r() * 0.5;
 			const tilt = 0.55 + r() * 0.4;
@@ -232,7 +236,7 @@ const KINDS = {
 			const base = V3(Math.cos(a) * 0.28, 2.55, Math.sin(a) * 0.28);
 			const tip = base.clone().addScaledVector(dir, 1.1 + r() * 0.5);
 			parts.push([limb(base, tip, 0.24, 0.11), BARK]);
-			for (const s of [-1, 1]) {
+			for (const s of light ? [1] : [-1, 1]) {
 				const twigDir = dir.clone().applyAxisAngle(V3(0, 1, 0), s * (0.45 + r() * 0.3)).add(V3(0, 0.35, 0)).normalize();
 				const end = tip.clone().addScaledVector(twigDir, 0.55 + r() * 0.3);
 				parts.push([swayUp(limb(tip, end, 0.1, 0.045, 5), 2.6, 2.2, 0.03), BARK]);
@@ -266,18 +270,19 @@ const KINDS = {
 		for (let i = 0; i < N; i++) {
 			const a = at(i / N), b = at((i + 1) / N);
 			parts.push([limb(a, b, 0.17 - i * 0.008, 0.16 - (i + 1) * 0.008, 7), "#9c6b42"]);
-			// The ring at each joint
-			const ring = new THREE.TorusGeometry(0.165 - i * 0.008, 0.03, 4, 9);
+			if (light || i % 2) continue;
+			// A ring at every other joint
+			const ring = new THREE.TorusGeometry(0.165 - i * 0.008, 0.03, 3, 8);
 			ring.rotateX(Math.PI / 2);
 			ring.translate(b.x, b.y, b.z);
 			parts.push([ring, "#7d5230"]);
 		}
 		const top = at(1);
-		const fronds = 9 + ((r() * 3) | 0);
+		const fronds = light ? 7 : 9 + ((r() * 3) | 0);
 		for (let i = 0; i < fronds; i++) {
 			const yaw = (i / fronds) * Math.PI * 2 + r() * 0.4;
 			// Soft: a frond bends out of her way, only the camera keeps clear of it
-			parts.push([frond(top, yaw, 0.55 - (i % 3) * 0.35 + r() * 0.2, 1.8 + r() * 0.5), i % 2 ? "#3e8e43" : "#4f9d48", "soft"]);
+			parts.push([frond(top, yaw, 0.55 - (i % 3) * 0.35 + r() * 0.2, 1.8 + r() * 0.5, light ? 6 : 9), i % 2 ? "#3e8e43" : "#4f9d48", "soft"]);
 		}
 		for (let i = 0; i < 4; i++) {
 			const a = (i / 4) * Math.PI * 2 + 0.3;
@@ -344,7 +349,7 @@ const KINDS = {
 			parts.push([place(new THREE.BoxGeometry(3.6, 0.12, 0.42), 0, 0.06, z), "#b9824a"]);
 			for (let i = 0; i < 7; i++) {
 				const x = (i - 3) * 0.5 + (r() - 0.5) * 0.08;
-				parts.push([swayUp(place(leaves(r, 0.2 + r() * 0.05, 0.7), x, 0.2, z), 0.1, 0.3, 0.025, 1), j % 2 ? "#6f9a3a" : "#7ea94a"]);
+				parts.push([swayUp(place(leaves(r, 0.2 + r() * 0.05, 0.7, 0), x, 0.2, z), 0.1, 0.3, 0.025, 1), j % 2 ? "#6f9a3a" : "#7ea94a"]);
 			}
 		}
 		return parts;
@@ -510,6 +515,7 @@ function inClear(a, x, z, margin = 0) {
 
 function buildDecor(region, inner, ground, avoid) {
 	const r = rng(hash(region.id));
+	light = !RICH.has(region.id);
 	let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
 	for (const p of inner) {
 		minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
