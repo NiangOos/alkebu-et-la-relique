@@ -6,12 +6,24 @@ import * as THREE from "three";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { toon, noOutline, setPaint } from "./toon.js";
 import { getEngine, sting, kora } from "./audio.js";
-import { startQuiz, current, answer, shuffledChoices, PER_GAME, TO_WIN } from "./riddles.js";
+import { startQuiz, current, answer, shuffledChoices, PER_GAME, TO_WIN, RIDDLES } from "./riddles.js";
 
-// k, t, b: the Arabic root of "to write", the alphabet wolofal borrowed. They read from right to left.
-const LETTERS = ["ك", "ت", "ب"];
-const WORD = "كتب";
-const GLYPH_FONT = `"Geeza Pro", "Noto Naskh Arabic", "Amiri", "Arial", serif`;
+// The Baol's memory. k, t, b: the Arabic root of "to write", the alphabet wolofal borrowed. They read from right to left.
+// The other memory kingdoms pass their own riddles, signs and word to start().
+const BAOL = {
+	riddles: RIDDLES,
+	glyphs: ["ك", "ت", "ب"],
+	word: "كتب",
+	rtl: true,
+	font: `"Geeza Pro", "Noto Naskh Arabic", "Amiri", "Arial", serif`,
+	title: "La mémoire du poète",
+	figure: "Le poète du wolofal",
+	tip: "Ses mots lui échappent : marche jusqu'à la tablette qui dit vrai, ou touche-la.",
+	done: "Les trois lettres sont réunies.",
+};
+let LETTERS = BAOL.glyphs;
+let WORD = BAOL.word;
+let GLYPH_FONT = BAOL.font;
 
 // The layout, in a frame where +b points from the statue towards Alkebu and +a to her right
 const TABLET_A = [-3.2, 0, 3.2];
@@ -32,6 +44,8 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 	const $ = (sel) => panel.querySelector(sel);
 
 	let mode = "off";
+	let pool = RIDDLES;
+	let doneText = BAOL.done;
 	let region = null;
 	let quiz = null;
 	let last = null;
@@ -57,13 +71,17 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 
 	const wood = toon("#6b4326");
 	const woodDark = toon("#4a2d19");
-	const canvas = document.createElement("canvas");
-	canvas.width = 1024;
-	canvas.height = Math.round((1024 * BOARD.h) / BOARD.w);
-	const ctx = canvas.getContext("2d");
-	const paper = new THREE.CanvasTexture(canvas);
-	paper.colorSpace = THREE.SRGBColorSpace;
-	paper.anisotropy = 4;
+	let canvas, ctx, paper;
+	function makePaper() {
+		canvas = document.createElement("canvas");
+		canvas.width = 1024;
+		canvas.height = Math.round((1024 * BOARD.h) / BOARD.w);
+		ctx = canvas.getContext("2d");
+		paper = new THREE.CanvasTexture(canvas);
+		paper.colorSpace = THREE.SRGBColorSpace;
+		paper.anisotropy = 4;
+	}
+	makePaper();
 	const SLOT_X = [0.8, 0.5, 0.2];
 	const lit = [0, 0, 0];
 	let word = 0;
@@ -122,6 +140,9 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 		if (word > 0) {
 			ctx.globalAlpha = smooth(word);
 			ctx.font = `bold ${Math.round(H * 0.62)}px ${GLYPH_FONT}`;
+			// A long name shrinks until it fits across the board
+			const wide = ctx.measureText(WORD).width;
+			if (wide > W * 0.88) ctx.font = `bold ${Math.round(H * 0.62 * (W * 0.88) / wide)}px ${GLYPH_FONT}`;
 			ctx.shadowColor = "#ffc93a";
 			ctx.shadowBlur = 50;
 			ctx.fillStyle = "#2a160b";
@@ -152,7 +173,8 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 		g.add(face);
 		return g;
 	}
-	const board = buildBoard();
+	let board = buildBoard();
+	let boardKept = false;
 	let boardRise = 0;
 
 	// Where a letter lands on the board, in the world
@@ -180,7 +202,8 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 		s.renderOrder = 10;
 		return s;
 	}
-	const flyers = LETTERS.map(glyphSprite);
+	let flyers = LETTERS.map(glyphSprite);
+	let flyersFor = LETTERS;
 
 	const ringGeo = new THREE.RingGeometry(RING_R - 0.16, RING_R, 40);
 	const fillGeo = new THREE.CircleGeometry(RING_R - 0.16, 40);
@@ -225,7 +248,30 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 
 	// ---------- Flow ----------
 
-	function start(r, p, toward) {
+	function start(r, p, toward, cfg = BAOL) {
+		const c = { ...BAOL, ...cfg };
+		LETTERS = c.glyphs;
+		WORD = c.word;
+		GLYPH_FONT = c.font;
+		pool = c.riddles;
+		doneText = c.done;
+		// The board of a woken kingdom stays there: a new one, on new paper, for this one
+		if (boardKept) {
+			makePaper();
+			board = buildBoard();
+			boardKept = false;
+		}
+		if (flyersFor !== LETTERS) {
+			for (const s of flyers) s.removeFromParent();
+			flyers = LETTERS.map(glyphSprite);
+			flyersFor = LETTERS;
+		}
+		$(".title h2").textContent = c.title;
+		$(".level span").textContent = c.figure;
+		$(".tip").textContent = c.tip;
+		const tally = $(".letters");
+		tally.setAttribute("dir", c.rtl ? "rtl" : "ltr");
+		tally.innerHTML = LETTERS.map((l) => `<i>${l}</i>`).join("");
 		region = r;
 		player = p;
 		engine = getEngine();
@@ -264,7 +310,7 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 		alkebu.group.position.copy(player.pos);
 		alkebu.group.rotation.y = player.facing;
 
-		quiz = startQuiz(last);
+		quiz = startQuiz(last, Math.random, pool);
 		finale = 0;
 		clock = 0;
 		drawTally();
@@ -345,7 +391,7 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 
 	function next() {
 		if (result.over === "win") {
-			say("Les trois lettres sont réunies.", "good");
+			say(doneText, "good");
 			$(".go").hidden = true;
 			mode = "finale";
 			finale = 0;
@@ -381,6 +427,7 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 
 	// Once the word is written the board stays behind the poet: the camera and Alkebu go around it
 	function keepBoard() {
+		boardKept = true;
 		board.position.y = 0;
 		board.traverse((m) => m.isMesh && region.blockers.push(m));
 		for (let k = -1; k <= 1; k += 0.25) {

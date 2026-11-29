@@ -816,10 +816,23 @@ function buildStatue(id) {
 		g.userData.eyes = [];
 		return g;
 	}
-	add(cyl(1.15, 1.35, 0.5, 12), dark, 0, 0.25, 0);
-	const stele = add(new THREE.BoxGeometry(1.0, 2.4, 0.4), stone, 0, 1.7, 0);
+	// The kingdoms without a figure of their own: a stele that takes its colours back as it wakes,
+	// stage by stage like the figures (its base, its stone, its golden crown). No wind on stone.
+	const still = (locked, open) => {
+		const m = toon(locked);
+		m.userData.locked = new THREE.Color(locked);
+		m.userData.open = new THREE.Color(open);
+		return m;
+	};
+	const base = still("#7d766d", "#6e4b34");
+	const body = still("#a59d92", "#c0683f");
+	const crown = still("#a59d92", "#e9b730");
+	add(cyl(1.15, 1.35, 0.5, 12), base, 0, 0.25, 0);
+	const stele = add(new THREE.BoxGeometry(1.0, 2.4, 0.4), body, 0, 1.7, 0);
 	stele.rotation.y = 0.2;
-	add(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), stone, 0, 2.9, 0).scale.set(1, 0.5, 0.4);
+	add(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), crown, 0, 2.9, 0).scale.set(1, 0.5, 0.4);
+	g.userData.stages = [[base], [body], [crown]];
+	g.userData.eyes = [];
 	return g;
 }
 

@@ -28,7 +28,15 @@ const GOOD = 0.75;
 // Pixels per second, before the screen scale
 const SPEED = 300;
 const BAND_VOLUME = 0.6;
-const MILESTONES = ["La pierre se réchauffe", "Le Waalo se souvient", "Elle ouvre les yeux", "Ndaté Yalla est réveillée"];
+// The Waalo's song; the other music kingdoms pass their own to start()
+const WAALO = {
+	title: "Le sabar de Ndaté Yalla",
+	milestones: ["La pierre se réchauffe", "Le Waalo se souvient", "Elle ouvre les yeux", "Ndaté Yalla est réveillée"],
+	fail: "Le sabar s'est tu... Ndaté Yalla se rendort.",
+	chart: undefined,
+	key: 1,
+};
+let song = WAALO;
 const GOLD = new THREE.Color("#ffc94d");
 // Stage trick: Alkebu and the statue face each other on a line turned this far (radians) from the camera axis,
 // so both open up to the player and her hands on the drum show
@@ -140,8 +148,8 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 
 	// A fresh song, from the count-in, with the gauge back at its start
 	function reset() {
-		chart = buildChart();
-		backing = buildBacking();
+		chart = buildChart(song.chart);
+		backing = buildBacking(song.key || 1);
 		gain = 0.9 / (chart.length * NEEDED);
 		gauge = GAUGE_START;
 		clock = 0;
@@ -155,7 +163,9 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		state = "ready";
 	}
 
-	function start(r, player) {
+	function start(r, player, cfg = WAALO) {
+		song = { ...WAALO, ...cfg };
+		root.querySelector(".title h2").textContent = song.title;
 		region = r;
 		engine = getEngine();
 		band = subEngine(engine, BAND_VOLUME);
@@ -275,7 +285,7 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		gauge = Math.max(0, gauge - COST);
 		hurt = 1;
 		drawProgress();
-		if (gauge <= 1e-6) fail("Le sabar s'est tu... Ndaté Yalla se rendort.");
+		if (gauge <= 1e-6) fail(song.fail);
 	}
 
 	function fail(text) {
@@ -291,7 +301,7 @@ export function createSabarChallenge({ alkebu, onWin, onQuit }) {
 		const q = Math.floor(gauge * 4 + 1e-6);
 		if (q > quarter) {
 			quarter = q;
-			banner = { text: MILESTONES[q - 1], age: 0 };
+			banner = { text: song.milestones[q - 1], age: 0 };
 			bounce = 1;
 			wave();
 			if (q >= 2) setTimeout(() => state !== "off" && wave(), 250);

@@ -1407,3 +1407,70 @@ body[data-mode="library"] .lib-banner { display: block; }
 	.gallery-btn.fresh, .gallery-btn.bump, .lib-page.on, .lib-sheet { animation: none; }
 	.lib-fade { transition: none; }
 }
+
+/* ---------- The trials of the nine kingdoms: one canvas game in a panel over the scene ---------- */
+.trial {
+	position: fixed;
+	inset: 0;
+	z-index: 30;
+	display: none;
+	align-items: center;
+	justify-content: center;
+	padding: 12px;
+	background: radial-gradient(ellipse at center, rgba(29, 27, 74, 0.35), rgba(13, 11, 40, 0.72));
+}
+.trial.on { display: flex; animation: trial-in 380ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes trial-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+.trial-card {
+	width: min(1000px, 100%);
+	max-height: 100%;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 14px 18px 12px;
+	border-radius: 24px;
+	background: var(--night);
+	border: 3px solid var(--gold);
+	box-shadow: 0 14px 0 rgba(21, 17, 13, 0.45), 0 0 60px rgba(233, 183, 48, 0.18);
+	color: var(--cream);
+}
+.trial header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.trial h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1.05; color: var(--gold-hi); }
+.trial-who { margin: 2px 0 0; font-size: 15px; font-weight: 700; color: var(--cream); opacity: 0.8; }
+.trial .close {
+	flex: none;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	border: 2px solid var(--gold);
+	background: transparent;
+	color: var(--cream);
+	font-size: 26px;
+	line-height: 1;
+	cursor: pointer;
+}
+.trial .close:hover { background: rgba(233, 183, 48, 0.2); }
+.trial .close:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+.trial-tip { margin: 0; font-size: 15px; line-height: 1.4; color: var(--cream); }
+.trial canvas {
+	display: block;
+	width: min(100%, calc((100dvh - 200px) * 1.6));
+	aspect-ratio: 8 / 5;
+	margin: 0 auto;
+	border-radius: 16px;
+	border: 3px solid rgba(21, 17, 13, 0.7);
+	touch-action: none;
+	cursor: crosshair;
+}
+.trial footer { display: flex; align-items: center; gap: 14px; }
+.trial-bar { flex: 0 0 180px; height: 12px; border-radius: 6px; background: rgba(255, 243, 214, 0.15); overflow: hidden; }
+.trial-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), var(--gold-hi)); transition: width 300ms ease; }
+.trial-keys { font-size: 13px; color: var(--cream); opacity: 0.75; }
+body[data-mode="trial"] .dev-skip:not(.dev-jump) { display: flex; z-index: 31; }
+@media (max-width: 640px) {
+	.trial { padding: 6px; }
+	.trial-card { padding: 10px 10px 8px; border-radius: 18px; }
+	.trial h2 { font-size: 22px; }
+	.trial-tip { font-size: 13px; }
+	.trial-bar { flex-basis: 100px; }
+}
