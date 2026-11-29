@@ -170,7 +170,7 @@ export function createAlkebu({ onProgress = () => {} } = {}) {
 		const breathe = Math.sin(time * 2.2) * 0.008 * (1 - Math.min(1, move));
 		body.position.y = Math.abs(Math.cos(phase)) * 0.055 * amount + breathe;
 		body.rotation.x = amount * 0.07;
-		head.rotation.y = Math.sin(time * 0.7) * 0.12 * (1 - Math.min(1, move));
+		head.rotation.y = gaze.on ? 0 : Math.sin(time * 0.7) * 0.12 * (1 - Math.min(1, move));
 		if (sitting) {
 			// Knees forward on the bench, hands on the knees
 			legs[0].rotation.x = legs[1].rotation.x = -1.45;
@@ -183,7 +183,7 @@ export function createAlkebu({ onProgress = () => {} } = {}) {
 
 	// ---------- The rigged model ----------
 
-	const rig = { root: null, mixer: null, walk: null, idle: null, bones: {}, rest: new Map() };
+	const rig = { root: null, mixer: null, walk: null, idle: null, bones: {}, rest: new Map(), face: new Map() };
 	// Resolves once she can be shown: true with her model, false with the stand-in
 	const ready = loadModel();
 
@@ -230,6 +230,12 @@ export function createAlkebu({ onProgress = () => {} } = {}) {
 			}
 			group.add(model);
 			rig.root = model;
+			// Which way each of her neck and head bones looks, in its own space, read off the rest pose (she faces +z)
+			group.updateMatrixWorld(true);
+			for (const name of ["neck", "Head"]) {
+				const b = rig.bones[name];
+				if (b) rig.face.set(b, new THREE.Vector3(0, 0, 1).transformDirection(group.matrixWorld).applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()).invert()));
+			}
 			body.visible = false;
 			return true;
 		} catch (e) {
@@ -269,13 +275,13 @@ export function createAlkebu({ onProgress = () => {} } = {}) {
 	const _l = new THREE.Vector3();
 	const _r = new THREE.Vector3();
 	const UP = new THREE.Vector3(0, 1, 0);
-	function squareUp() {
+	function squareUp(weight = 1) {
 		const hips = bone("Hips");
 		if (!hips || !bone("LeftArm") || !bone("RightArm")) return;
 		group.worldToLocal(bone("LeftArm").getWorldPosition(_l));
 		group.worldToLocal(bone("RightArm").getWorldPosition(_r));
 		const yaw = Math.atan2(_l.z - _r.z, _l.x - _r.x);
-		_q.setFromAxisAngle(UP, yaw);
+		_q.setFromAxisAngle(UP, yaw * weight);
 		hips.getWorldQuaternion(_wq).premultiply(_q);
 		hips.parent.getWorldQuaternion(_pq);
 		hips.quaternion.copy(_pq.invert().multiply(_wq));
@@ -313,6 +319,45 @@ export function createAlkebu({ onProgress = () => {} } = {}) {
 		hand.quaternion.copy(_pq.invert().multiply(_wq));
 		hand.updateMatrixWorld(true);
 	}
+	// Looking at someone: the bone turns its face toward the point, by a share k of the way,
+	// within what a neck can do (a little over a quarter turn to each side, less up and down)
+	const _gp = new THREE.Vector3();
+	const _gt = new THREE.Vector3();
+	const _gf = new THREE.Vector3();
+	const _gq = new THREE.Quaternion();
+	const _id = new THREE.Quaternion();
+	const _gk = new THREE.Quaternion();
+	function turnToward(b, point, k) {
+		const face = rig.face.get(b);
+		if (!b || !face) return;
+		b.getWorldPosition(_gp);
+		group.worldToLocal(_gp);
+		_gt.copy(point);
+		group.worldToLocal(_gt).sub(_gp);
+		const yaw = THREE.MathUtils.clamp(Math.atan2(_gt.x, _gt.z), -1.2, 1.2);
+		const pitch = THREE.MathUtils.clamp(Math.atan2(_gt.y, Math.hypot(_gt.x, _gt.z)), -0.5, 0.6);
+		_gt.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).transformDirection(group.matrixWorld);
+		b.getWorldQuaternion(_wq);
+		_gf.copy(face).applyQuaternion(_wq);
+		_gq.setFromUnitVectors(_gf, _gt);
+		_gk.slerpQuaternions(_id, _gq, k);
+		_wq.premultiply(_gk);
+		b.parent.getWorldQuaternion(_pq);
+		b.quaternion.copy(_pq.invert().multiply(_wq));
+		b.updateMatrixWorld(true);
+	}
+	// Who she looks at, and how far her gaze has come (it turns in and lets go smoothly)
+	const gaze = { at: new THREE.Vector3(), on: false, w: 0 };
+	function holdGaze(dt) {
+		gaze.w += ((gaze.on ? 1 : 0) - gaze.w) * Math.min(1, dt * 5);
+		if (gaze.w < 0.01) return;
+		group.updateMatrixWorld(true);
+		// Shoulders square to the one she talks to, her neck takes part of the turn and her head the rest
+		squareUp(gaze.w);
+		turnToward(bone("neck"), gaze.at, 0.4 * gaze.w);
+		turnToward(bone("Head"), gaze.at, gaze.w);
+	}
+
 	// Measured on her skeleton at rest: the left palm faces the hand bone's +x, the right one its -x
 	const PALM = { Left: new THREE.Vector3(1, 0, 0), Right: new THREE.Vector3(-1, 0, 0) };
 	const knee = new THREE.Vector3();
@@ -334,7 +379,7 @@ export function createAlkebu({ onProgress = () => {} } = {}) {
 		}
 		rig.mixer.update(dt);
 		rig.root.position.y = rig.baseY - (sitting ? 0.5 : 0);
-		if (!drumming && !sitting) return;
+		if (!drumming && !sitting) return holdGaze(dt);
 		group.updateMatrixWorld(true);
 
 		if (drumming) {
@@ -390,6 +435,11 @@ export function createAlkebu({ onProgress = () => {} } = {}) {
 		},
 		setDrum,
 		hit,
+		// A point in the world to look at while she talks, or null to let her look around again
+		lookAt(point) {
+			gaze.on = !!point;
+			if (point) gaze.at.copy(point);
+		},
 		setSit,
 		ready,
 		// A slow network: show the stand-in until her model arrives

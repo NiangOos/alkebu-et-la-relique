@@ -595,8 +595,19 @@ const linesFor = (r) =>
 
 const dialogEl = $("dialog");
 let dialog = null;
+// Where a statue's face is: a little under the top of the figure (the hat, the turban), above its spot
+const faces = new Map();
+function faceOf(region) {
+	if (!faces.has(region)) {
+		const box = new THREE.Box3().setFromObject(region.statue);
+		faces.set(region, new THREE.Vector3(region.spot.x, box.max.y - 0.35, region.spot.z));
+	}
+	return faces.get(region);
+}
 function openDialog(region, lines = linesFor(region), onEnd = null, stage = false) {
 	dialog = { region, lines, i: 0, onEnd, stage, side: 0 };
+	// The statue may have risen or changed since the last talk
+	faces.delete(region);
 	// Alkebu turns to the figure she talks to
 	if (!stage) {
 		player.facing = Math.atan2(region.spot.x - player.pos.x, region.spot.z - player.pos.z);
@@ -1069,6 +1080,8 @@ function frame(now) {
 	if (mode !== "play" && mode !== "puzzle") player.move *= 0.85;
 	flight.update(dt);
 	backdrops.update(dt);
+	// In a conversation she looks the hero in the face instead of glancing around
+	alkebu.lookAt(mode === "dialog" && dialog && !dialog.stage ? faceOf(dialog.region) : null);
 	alkebu.update(dt, player.move);
 
 	if (mode === "fly") {
@@ -1224,4 +1237,4 @@ requestAnimationFrame((now) => {
 });
 
 // Handy from the console while building
-window.alkebu = { renderer, scene, world, player, arrival: (id) => arrival(world.regions.get(id)), orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), tapestry, startTapestry: () => startTapestry(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
+window.alkebu = { openDialog: (id) => openDialog(world.regions.get(id)), faceOf: (id) => faceOf(world.regions.get(id)), renderer, scene, world, player, arrival: (id) => arrival(world.regions.get(id)), orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), tapestry, startTapestry: () => startTapestry(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
