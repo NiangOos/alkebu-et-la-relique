@@ -505,10 +505,35 @@ const LOW = { dune: 0.55, reeds: Infinity, field: Infinity };
 // The open ground a challenge needs around its statue: a circle, or the Cayor's board as a rectangle
 // (its 8 by 5 squares and the frame, with room in front for Alkebu's start). margin widens or narrows it.
 // hut: how much further a case keeps away, its eaves being wide (the Waalo is small: its village comes closer)
-const CLEAR = { louga: { hw: 10.6, hd: 8.6 }, saintlouis: { r: 8.5, hut: 0.6 }, diourbel: { r: 8 }, thies: { r: 7.2 } };
+// low: how much closer what lies low (a groundnut field, grass) may come: it hides nothing. The poet's scene turns
+// to face Alkebu wherever she arrives from, under a camera high above: the Baol keeps a wide circle clear of trees
+const CLEAR = { louga: { hw: 10.6, hd: 8.6 }, saintlouis: { r: 8.5, hut: 0.6 }, diourbel: { r: 8, low: -1 }, thies: { r: 7.2 } };
+const LOW_KINDS = new Set(["field"]);
 // The game opens 9 m east of Ndaté Yalla (main.js, the last frame of the intro film): her way to the statue stays open
 const OPENING = { saintlouis: [{ x: 5.5, z: 0, hw: 7, hd: 3.4, hut: 1.5 }] };
+// The poet's scene faces one way, chosen once: the way the island leaves the longest open run from the statue.
+// Its camera sits 16 m out and high: that run stays clear of trees, 12 m wide.
+const SCENE_RUN = { diourbel: { length: 19, half: 6 } };
+function sceneDir(inner, spot, run) {
+	let best = null;
+	for (let k = 0; k < 32; k++) {
+		const a = (k / 32) * Math.PI * 2;
+		const ux = Math.sin(a), uz = Math.cos(a);
+		let reach = 0;
+		for (let t = 0; t <= 30; t += 0.5) {
+			const ok = [-run.half, 0, run.half].every((o) => pointIn(inner, spot.x + ux * t - uz * o, spot.z + uz * t + ux * o));
+			if (!ok) break;
+			reach = t;
+		}
+		if (!best || reach > best.reach + 1e-6) best = { reach, ux, uz };
+	}
+	return new THREE.Vector3(best.ux, 0, best.uz);
+}
 function inClear(a, x, z, margin = 0) {
+	if (a.hl) {
+		const dx = x - a.x, dz = z - a.z;
+		return Math.abs(dx * a.ux + dz * a.uz) < a.hl + margin && Math.abs(-dx * a.uz + dz * a.ux) < a.hw + margin;
+	}
 	if (a.hw) return Math.abs(x - a.x) < a.hw + margin && Math.abs(z - a.z) < a.hd + margin;
 	return Math.hypot(a.x - x, a.z - z) < a.r + margin;
 }
@@ -534,7 +559,7 @@ function buildDecor(region, inner, ground, avoid) {
 		const kind = spots.length < huts && tries < count * 20 ? "hut" : region.decor[(r() * region.decor.length) | 0];
 		const edge = kind === "hut" ? 3.2 : 2;
 		if (!pointIn(inner, x, z) || edgeDist(inner, x, z) < edge) continue;
-		if (avoid.some((a) => inClear(a, x, z, kind === "hut" ? a.hut ?? 2 : 0))) continue;
+		if (avoid.some((a) => inClear(a, x, z, kind === "hut" ? a.hut ?? 2 : LOW_KINDS.has(kind) ? a.low ?? 0 : 0))) continue;
 		if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < Math.max(2.8, ROOM[s.kind] + ROOM[kind] - 0.6))) continue;
 		spots.push({ x, z, kind });
 	}
@@ -568,7 +593,7 @@ function buildDecor(region, inner, ground, avoid) {
 		const x = minX + r() * (maxX - minX);
 		const z = minZ + r() * (maxZ - minZ);
 		if (!pointIn(inner, x, z) || edgeDist(inner, x, z) < 0.8) continue;
-		if (avoid.some((a) => inClear(a, x, z, -1.2))) continue;
+		if (avoid.some((a) => inClear(a, x, z, a.low ?? -1.2))) continue;
 		if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < (s.kind === "hut" ? 2.3 : s.kind === "field" ? 2.2 : 0.9))) continue;
 		const m = new THREE.Matrix4().compose(V3(x, 0, z), new THREE.Quaternion(), V3(1, 0.8 + r() * 0.5, 1));
 		for (const [geo, color] of tuft(r)) {
@@ -901,7 +926,9 @@ export function buildWorld(scene) {
 		group.add(statue);
 
 		const groundTone = "#" + new THREE.Color(def.ground).offsetHSL(0.01, 0.04, -0.07).getHexString();
-		const { meshes: decor, colliders, volumes, placed, wanted, area } = buildDecor(def, inner, groundTone, [{ x: spot.x, z: spot.z, ...(CLEAR[def.id] || { r: 12 }) }, ...(OPENING[def.id] || []).map((o) => ({ ...o, x: spot.x + o.x, z: spot.z + o.z }))]);
+		const run = SCENE_RUN[def.id];
+		const dir = run ? sceneDir(inner, spot, run) : null;
+		const { meshes: decor, colliders, volumes, placed, wanted, area } = buildDecor(def, inner, groundTone, [{ x: spot.x, z: spot.z, ...(CLEAR[def.id] || { r: 12 }) }, ...(run ? [{ x: spot.x + dir.x * run.length / 2, z: spot.z + dir.z * run.length / 2, ux: dir.x, uz: dir.z, hl: run.length / 2, hw: run.half, low: -2 }] : []), ...(OPENING[def.id] || []).map((o) => ({ ...o, x: spot.x + o.x, z: spot.z + o.z }))]);
 		// The statue's own shape: its base, and for Lat Dior the horse
 		statue.updateMatrixWorld(true);
 		statue.traverse((o) => {
@@ -944,6 +971,8 @@ export function buildWorld(scene) {
 			open: false, paint: 0, lift: 0, liftTarget: 0,
 			// What the decor layout managed to place, for checks from the console
 			layout: { placed, wanted, area },
+			// The way a challenge scene faces, when the island fixes it
+			sceneDir: dir,
 		});
 	}
 

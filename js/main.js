@@ -759,7 +759,9 @@ const poet = createPoetChallenge({
 function startPoet(region) {
 	showPrompt(null);
 	const a = arrival(region);
-	poetDir.set(a.x - region.spot.x, 0, a.z - region.spot.z).normalize();
+	// The island keeps a long open run for this scene and its camera: it faces that way
+	if (region.sceneDir) poetDir.copy(region.sceneDir);
+	else poetDir.set(a.x - region.spot.x, 0, a.z - region.spot.z).normalize();
 	setMode("puzzle");
 	world.setActive(null);
 	poet.start(region, player, poetDir);
