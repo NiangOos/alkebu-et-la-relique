@@ -1243,6 +1243,8 @@ function endIntro() {
 	introCovered = false;
 	$("title-screen").classList.remove("on");
 	introEl.classList.remove("on");
+	// The film's last frame is her idle loop's first one: start it there so she does not jump as the film fades
+	alkebu.idleAt(0);
 	startGame();
 	// She has just landed: a short silence to take in the world, then her grandfather welcomes her in Wolof
 	setTimeout(welcome, 900);

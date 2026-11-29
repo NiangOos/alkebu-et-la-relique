@@ -435,6 +435,14 @@ export function createAlkebu({ onProgress = () => {} } = {}) {
 		},
 		setDrum,
 		hit,
+		// Puts the idle loop at a given second: the intro film ends on the loop's first frame and the game
+		// restarts it there, so her pose carries on from the film without a jump
+		idleAt(t = 0) {
+			if (rig.idle) rig.idle.time = t;
+		},
+		get idleLength() {
+			return rig.idle ? rig.idle.getClip().duration : 0;
+		},
 		// A point in the world to look at while she talks, or null to let her look around again
 		lookAt(point) {
 			gaze.on = !!point;
