@@ -191,14 +191,17 @@ const camPos = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 let mode = "play";
 
-// The car rapide's footprint on the ground: 1.8 wide, 4.6 long with its wings, as a circle
-const CAR_ROOM = 2.4;
+// The car rapide's footprint on the ground, as a circle: 2.7 wide and 6.9 long once scaled to Alkebu
+// (its wings fold before it touches down and only open again above the roofs)
+const CAR_ROOM = 3.5;
 
 // Where Alkebu can really walk to from the statue: a flood fill over the island from the places
-// where she can talk to it, done once per island (and again when a raised painting changes its colliders)
+// where she can talk to it, done once per island (and again when a raised painting changes its colliders,
+// or when the island opens: asked while it was still asleep, nothing on it was walkable and that empty
+// answer stayed, so the landing fell back on the statue itself and she stepped out of the car inside it)
 const reachCache = new Map();
 function reachOf(region) {
-	const key = region.colliders.length;
+	const key = `${region.colliders.length}/${region.open}`;
 	const hit = reachCache.get(region);
 	if (hit && hit.key === key) return hit.test;
 	const S = 0.5;
@@ -240,12 +243,13 @@ function reachOf(region) {
 	return test;
 }
 
-// A clear place for the car beside her: to her side first, then a little behind, never on the statue
+// A clear place for the car beside her: to her side first, then a little ahead or further out, never on
+// the statue and never behind her, where the camera stands (it would take off through the picture)
 function carSpot(region, x, z, ux, uz) {
 	const sx = -uz, sz = ux;
-	for (const [a, b] of [[1, 0], [-1, 0], [1, 0.6], [-1, 0.6], [0.7, 1], [-0.7, 1], [0, 1.2], [1.4, 0], [-1.4, 0]]) {
-		const cx = x + (sx * a + ux * b) * 3.2, cz = z + (sz * a + uz * b) * 3.2;
-		if (Math.hypot(cx - region.spot.x, cz - region.spot.z) < 4) continue;
+	for (const [a, b] of [[1, 0], [-1, 0], [1, -0.45], [-1, -0.45], [1.4, 0], [-1.4, 0], [1.4, -0.5], [-1.4, -0.5], [1.5, 0.45], [-1.5, 0.45]]) {
+		const cx = x + (sx * a + ux * b) * 4.2, cz = z + (sz * a + uz * b) * 4.2;
+		if (Math.hypot(cx - region.spot.x, cz - region.spot.z) < 5.5) continue;
 		if (world.roomFor(cx, cz, CAR_ROOM) === region) return { x: cx, z: cz };
 	}
 	return null;
@@ -254,7 +258,7 @@ function carSpot(region, x, z, ux, uz) {
 // Beside an island too small to land on: a point just off its edge, in the air, away from any other island
 function hoverSpot(region, x, z, ux, uz) {
 	const sx = -uz, sz = ux;
-	for (const d of [3.4, 4.4, 5.4]) {
+	for (const d of [4.4, 5.4, 6.4]) {
 		for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [1, 1], [-1, 1], [0, -1]]) {
 			const len = Math.hypot(a, b);
 			const cx = x + ((sx * a + ux * b) / len) * d, cz = z + ((sz * a + uz * b) / len) * d;
@@ -316,7 +320,11 @@ function arrival(region) {
 			}
 		}
 	}
-	if (!spot) return { x: region.center.x, z: region.center.z, facing: Math.PI };
+	if (!spot) {
+		// Nothing walkable found at all: beside the statue's base rather than on it
+		const p = world.pushOut(region.spot.x, region.spot.z + 3.2);
+		return { x: p.x, z: p.z, facing: Math.atan2(region.spot.x - p.x, region.spot.z - p.z) };
+	}
 	const ux = -Math.sin(spot.facing), uz = -Math.cos(spot.facing);
 	return { ...spot, car: hoverSpot(region, spot.x, spot.z, ux, uz) };
 }
@@ -339,6 +347,19 @@ function playCamera(target, look) {
 	const c = Math.cos(orbit.pitch);
 	target.set(Math.sin(orbit.yaw) * c, Math.sin(orbit.pitch), Math.cos(orbit.yaw) * c).multiplyScalar(orbit.dist).add(look);
 	avoidDecor(target, look, player.region, camHead.copy(player.pos).setY(1.3));
+}
+
+// Leaving a talk or a challenge: the play camera starts from where the camera already is (its side,
+// its height), then eases in and swings behind her as she walks, so control comes back without a jump
+let settle = 0;
+const camClear = new THREE.Vector3();
+function takeOverCamera() {
+	const look = player.pos.clone().setY(1.45);
+	const dx = camPos.x - look.x, dz = camPos.z - look.z;
+	orbit.yaw = Math.atan2(dx, dz);
+	orbit.pitch = THREE.MathUtils.clamp(Math.atan2(camPos.y - look.y, Math.hypot(dx, dz)), 0.12, 0.7);
+	clearYaw();
+	settle = 1;
 }
 
 // After a talk the camera comes back behind her: if something stands right there (the beached pirogue and its flag
@@ -617,6 +638,7 @@ function quitChallenge() {
 	if (id) tried.add(id);
 	world.setActive(id);
 	setMode("play");
+	takeOverCamera();
 }
 const STORY_LOUGA = [
 	["Lat Dior", "Malaw ! Mon fidèle compagnon. Merci, petite."],
@@ -716,7 +738,7 @@ function advance() {
 	const { region, onEnd } = dialog;
 	dialog = null;
 	setMode("play");
-	clearYaw();
+	takeOverCamera();
 	if (onEnd) return onEnd();
 	if (region.def.id === "saintlouis" && !done.has("saintlouis")) startSabar(region);
 	if (region.def.id === "louga" && !done.has("louga")) startStrategy(region);
@@ -791,6 +813,7 @@ const poet = createPoetChallenge({
 		poetTried = true;
 		world.setActive(nextActive());
 		setMode("play");
+		takeOverCamera();
 	},
 });
 
@@ -975,6 +998,8 @@ function travel(region) {
 		orbit.pitch = 0.32;
 		player.region = region;
 		setMode("play");
+		// From beside the car to behind her, gently
+		settle = 1;
 		toast(region.def.name, region.def.figure);
 	});
 }
@@ -988,6 +1013,14 @@ function updatePlay(dt, inp) {
 	orbit.dist = Math.min(16, Math.max(3.5, orbit.dist + inp.wheel * 0.01));
 	if (inp.dragX || inp.dragY) lookedAt = performance.now();
 	walk(dt, orbit.yaw);
+	// Standing inside something solid (set down there by a scene): she steps out of it on her own
+	if (player.region && !world.walkable(player.pos.x, player.pos.z) && world.regionAt(player.pos.x, player.pos.z) === player.region) {
+		const p = world.pushOut(player.pos.x, player.pos.z);
+		const k = Math.min(1, dt * 6);
+		player.pos.x += (p.x - player.pos.x) * k;
+		player.pos.z += (p.z - player.pos.z) * k;
+		alkebu.group.position.copy(player.pos);
+	}
 	followCamera(dt);
 
 	const here = world.regionAt(player.pos.x, player.pos.z);
@@ -1070,6 +1103,11 @@ function walk(dt, yaw) {
 		if (world.walkable(nx, nz)) player.pos.set(nx, 0, nz);
 		else if (world.walkable(nx, player.pos.z)) player.pos.x = nx;
 		else if (world.walkable(player.pos.x, nz)) player.pos.z = nz;
+		// Placed by a scene inside something solid (a base, a trunk), she is eased out of it instead of stuck
+		else if (!world.walkable(player.pos.x, player.pos.z)) {
+			const p = world.pushOut(nx, nz);
+			player.pos.set(p.x, 0, p.z);
+		}
 		const target = Math.atan2(move.x, move.z);
 		let diff = target - player.facing;
 		diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -1166,8 +1204,11 @@ function frame(now) {
 		lastCovered = time;
 	}
 	if (mode !== "play" && mode !== "puzzle") player.move *= 0.85;
+	// Walking to the car's door and away from it: her steps follow the trip
+	if (mode === "fly" && flight.stride) player.move = flight.stride;
 	flight.update(dt);
 	backdrops.update(dt);
+	world.showRoute(mode === "map" ? player.pos : null, world.active && world.active !== player.region ? world.active.spot : null);
 	// In a conversation she looks the hero in the face instead of glancing around
 	alkebu.lookAt(mode === "dialog" && dialog && !dialog.stage ? faceOf(dialog.region) : null);
 	alkebu.update(dt, player.move);
@@ -1184,7 +1225,14 @@ function frame(now) {
 	else if (dialog?.stage) dialog.stage(desiredPos, desiredLook);
 	else if (mode === "dialog" && dialog) talkCamera(desiredPos, desiredLook);
 	else (mode === "map" ? mapCamera : playCamera)(desiredPos, desiredLook);
-	const k = 1 - Math.exp(-dt * (mode === "map" ? 2.6 : mode === "skill" ? (pirogue.ashore ? 3 : 14) : mode === "music" || mode === "strategy" || mode === "puzzle" || mode === "weave" ? 3 : mode === "fly" ? 5 : 9));
+	// The place the camera heads for must itself be clear of the trunks and crowns. Below, the camera
+	// is pushed out of them on its way: aiming inside one made it creep in, get pushed out and creep in
+	// again, a judder every few frames (the stage of a challenge's story, set inside a palm at Saint-Louis)
+	if ((mode === "music" || mode === "dialog") && player.region) clearOfDecor(desiredPos, desiredLook, player.region);
+	// Back in her hands after a talk, the camera eases behind her instead of snapping there
+	settle = Math.max(0, settle - dt * 0.8);
+	const playRate = 9 - 6.5 * settle;
+	const k = 1 - Math.exp(-dt * (mode === "map" ? 2.6 : mode === "skill" ? (pirogue.ashore ? 3 : 14) : mode === "music" || mode === "strategy" || mode === "puzzle" || mode === "weave" || mode === "dialog" ? 3 : mode === "fly" ? 5 : playRate));
 	// During the challenges the picture slides away from the panel: right of it on a wide screen,
 	// above it on a phone held upright, where the panel sits at the bottom
 	const upright = innerWidth < innerHeight;
@@ -1195,7 +1243,12 @@ function frame(now) {
 	camPos.lerp(desiredPos, k);
 	camLook.lerp(desiredLook, k);
 	// On its way to a clear place the camera could still brush through a trunk: the place it is really at stays clear too
-	if ((mode === "play" || mode === "dialog") && player.region) clearOfDecor(camPos, camLook, player.region);
+	// It is eased out rather than thrown out, a trunk brushed in passing would otherwise make it jump
+	if ((mode === "play" || mode === "dialog" || mode === "music") && player.region) {
+		camClear.copy(camPos);
+		clearOfDecor(camClear, camLook, player.region);
+		camPos.lerp(camClear, 1 - Math.exp(-dt * 14));
+	}
 	camera.position.copy(camPos);
 	camera.lookAt(camLook);
 

@@ -91,7 +91,8 @@ export function createInput(target) {
 			spread = gap();
 			if (down) down.moved = Infinity;
 		}
-		if (e.isTrusted) target.setPointerCapture(e.pointerId);
+		// The pointer can already be gone (pen lifted, pane refocused): capture is only a nicety
+		if (e.isTrusted) try { target.setPointerCapture(e.pointerId); } catch {}
 	});
 	target.addEventListener("pointermove", (e) => {
 		pointer.x = e.clientX;

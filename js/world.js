@@ -498,6 +498,10 @@ function volume(geo, out) {
 }
 
 // How much ground each kind needs around its centre when the decor is laid out
+// Every kind measured against Alkebu (2.2 tall, a girl of about ten): a case's door clears her head
+// and its roof stands twice her height, a house is a storey high, palms and baobabs tower over her
+const SIZE = { hut: 1.22, house: 1.6, palm: 1.25, baobab: 1.2, acacia: 1.15, reeds: 1.15 };
+const size = (kind) => SIZE[kind] || 1;
 const ROOM = { baobab: 1.6, hut: 3.05, palm: 1.4, dune: 1.7, acacia: 1.9, hill: 1.7, rock: 1.4, salt: 1.5, stones: 1.7, house: 1.5, reeds: 1.1, field: 2.3 };
 
 
@@ -561,14 +565,18 @@ function buildDecor(region, inner, ground, avoid) {
 	const spots = [];
 	// On a small island the cases go down first, or the palms and reeds would leave them no room
 	const huts = HUTS_FIRST[region.id] || 0;
-	for (let tries = 0; spots.length < count && tries < count * 40; tries++) {
+	for (let tries = 0; spots.length < count && tries < count * 120; tries++) {
 		const x = minX + r() * (maxX - minX);
 		const z = minZ + r() * (maxZ - minZ);
-		const kind = spots.length < huts && tries < count * 20 ? "hut" : region.decor[(r() * region.decor.length) | 0];
-		const edge = kind === "hut" ? 3.2 : 2;
+		const kind = spots.length < huts && tries < count * 60 ? "hut" : region.decor[(r() * region.decor.length) | 0];
+		const edge = (kind === "hut" ? 3.2 : 2) * size(kind);
 		if (!pointIn(inner, x, z) || edgeDist(inner, x, z) < edge) continue;
-		if (avoid.some((a) => inClear(a, x, z, kind === "hut" ? a.hut ?? 2 : LOW_KINDS.has(kind) ? a.low ?? 0 : a.crown ? CROWN[kind] || 0 : 0))) continue;
-		if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < Math.max(2.8, ROOM[s.kind] + ROOM[kind] - 0.6))) continue;
+		// A bigger case keeps the same room under its eaves, grown with it (crowns grow through CROWN)
+		const grown = kind === "hut" ? (size(kind) - 1) * 2.8 : 0;
+		if (avoid.some((a) => inClear(a, x, z, grown + (kind === "hut" ? a.hut ?? 2 : LOW_KINDS.has(kind) ? a.low ?? 0 : a.crown ? (CROWN[kind] || 0) * (1 + (size(kind) - 1) * 0.4) : 0)))) continue;
+		// Spacing grows with the trunks and walls, not with the crowns: those may overlap as in a real grove
+		const base = (k) => ROOM[k] * (k === "hut" || k === "house" ? size(k) : 1 + (size(k) - 1) * 0.4);
+		if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < Math.max(2.8, base(s.kind) + base(kind) - 0.6))) continue;
 		spots.push({ x, z, kind });
 	}
 	const byColor = new Map();
@@ -577,7 +585,7 @@ function buildDecor(region, inner, ground, avoid) {
 	for (const s of spots) {
 		const kind = s.kind;
 		// Cases vary less: they must stay taller than her
-		const k = kind === "hut" ? 0.95 + r() * 0.13 : 0.8 + r() * 0.5;
+		const k = (kind === "hut" ? 0.95 + r() * 0.13 : 0.8 + r() * 0.5) * size(kind);
 		const m = new THREE.Matrix4().compose(
 			new THREE.Vector3(s.x, 0, s.z),
 			new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * Math.PI * 2, 0)),
@@ -623,6 +631,50 @@ function buildDecor(region, inner, ground, avoid) {
 		meshes.push(mesh);
 	}
 	return { meshes, colliders, volumes, placed: spots.map((p) => p.kind), wanted: count, area };
+}
+
+// Today's main town of each region, written under the old kingdom's name on the map
+const TOWN = {
+	saintlouis: "Saint-Louis", louga: "Louga", matam: "Matam", tamba: "Tambacounda", kedougou: "Kédougou", kolda: "Kolda",
+	sedhiou: "Sédhiou", ziguinchor: "Ziguinchor", fatick: "Fatick", kaolack: "Kaolack", kaffrine: "Kaffrine",
+	diourbel: "Diourbel", thies: "Thiès", dakar: "Dakar",
+};
+
+// On the map: a pin where Alkebu stands and the car rapide's road to the next statue, a dotted arc over the islands
+function buildRoute() {
+	const group = new THREE.Group();
+	group.visible = false;
+	// A row of gold beads arching from her to the next statue: GL lines are 1px, beads read at any zoom
+	const N = 36;
+	const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshBasicMaterial({ color: "#ffd86b", depthTest: false, transparent: true }), N);
+	beads.renderOrder = 10;
+	beads.frustumCulled = false;
+	group.add(beads);
+	const dot = new THREE.Object3D();
+	const pinEl = document.createElement("div");
+	pinEl.className = "map-pin";
+	pinEl.innerHTML = "<b>Tu es ici</b>";
+	const pin = new CSS2DObject(pinEl);
+	group.add(pin);
+	const a = new THREE.Vector3(), b = new THREE.Vector3(), m = new THREE.Vector3();
+	return {
+		group,
+		set(from, to) {
+			a.copy(from).setY(1.5);
+			pin.position.copy(a).setY(3);
+			beads.visible = !!to && from.distanceTo(to) > 6;
+			if (!to) return;
+			b.copy(to).setY(1.5);
+			m.copy(a).lerp(b, 0.5).setY(4 + a.distanceTo(b) * 0.12);
+			for (let i = 0; i < N; i++) {
+				const t = (i + 1) / (N + 1), k = 1 - t;
+				dot.position.set(k * k * a.x + 2 * k * t * m.x + t * t * b.x, k * k * a.y + 2 * k * t * m.y + t * t * b.y, k * k * a.z + 2 * k * t * m.z + t * t * b.z);
+				dot.updateMatrix();
+				beads.setMatrixAt(i, dot.matrix);
+			}
+			beads.instanceMatrix.needsUpdate = true;
+		},
+	};
 }
 
 // The figure waiting at the spot. Saint-Louis has its queen in stone, the others a carved stele.
@@ -755,7 +807,8 @@ function buildStatue(id) {
 		const part = (p) => tinted(SENGHOR, darkParts.has(p) ? "#7d766d" : "#a59d92")(p);
 		const eye = toon("#15110d");
 		const man = buildSenghor((p) => (p === "eye" ? eye : part(p)));
-		man.scale.setScalar(1.25);
+		// As tall as the other figures on their plinths (life size next to Alkebu), not wider
+		man.scale.set(1.22, 1.4, 1.22);
 		man.position.y = 0.62;
 		shade(man);
 		g.add(man);
@@ -1004,7 +1057,8 @@ export function buildWorld(scene) {
 
 		const el = document.createElement("div");
 		el.className = "label locked";
-		el.innerHTML = `<i>${CHALLENGES[def.challenge].icon}</i><b>${def.name}</b>`;
+		// The old kingdom's name, and under it today's town, so the map reads against a real map of Senegal
+		el.innerHTML = `<i>${CHALLENGES[def.challenge].icon}</i><span><b>${def.name}</b>${TOWN[def.id] ? `<small>${TOWN[def.id]}</small>` : ""}</span>`;
 		const label = new CSS2DObject(el);
 		// A small island can push its name off to the side, so it does not cover its neighbour's
 		const [ldx, ldz] = def.labelShift || [0, 0];
@@ -1049,6 +1103,8 @@ export function buildWorld(scene) {
 	clouds.position.copy(mapCenter);
 	scene.add(clouds);
 	const marker = buildMarker();
+	const route = buildRoute();
+	scene.add(route.group);
 	let active = null;
 
 	const world = {
@@ -1073,6 +1129,27 @@ export function buildWorld(scene) {
 			}
 			return null;
 		},
+		// The nearest place to (x, z) that is clear of the colliders of its piece, for anyone set down inside one
+		pushOut(x, z, body = BODY + 0.05) {
+			const r = this.regionAt(x, z);
+			const p = { x, z };
+			if (!r) return p;
+			for (let pass = 0; pass < 8; pass++) {
+				let moved = false;
+				for (const c of r.colliders) {
+					const dx = p.x - c.x, dz = p.z - c.z;
+					const d = Math.hypot(dx, dz);
+					const room = c.r + body;
+					if (d >= room) continue;
+					const ux = d > 1e-4 ? dx / d : 0, uz = d > 1e-4 ? dz / d : 1;
+					p.x = c.x + ux * room;
+					p.z = c.z + uz * room;
+					moved = true;
+				}
+				if (!moved) break;
+			}
+			return p;
+		},
 		// Room for something as wide as `radius` (the car rapide): on an open piece, clear of its edge and its decor
 		roomFor(x, z, radius) {
 			for (const r of regions.values()) {
@@ -1090,6 +1167,11 @@ export function buildWorld(scene) {
 				r.paint = 1;
 				for (const m of r.mats) setPaint(m, 1);
 			}
+		},
+		// The map's pin and road: shown with the map, from where she is to the statue waiting for her
+		showRoute(from, to) {
+			route.group.visible = !!from;
+			if (from) route.set(from, to);
 		},
 		setActive(id) {
 			active = id ? regions.get(id) : null;

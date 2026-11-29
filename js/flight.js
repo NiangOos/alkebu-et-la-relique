@@ -1,12 +1,14 @@
 // A trip in the car rapide: it lands next to Alkebu, she climbs in, it flies over the relic,
 // lands next to the chosen region's spot, she gets out, and it leaves.
 import * as THREE from "three";
-import { createCarRapide } from "./car.js";
+import { createCarRapide, CAR_SCALE } from "./car.js";
 import { getEngine, engineHum, horn, whoosh } from "./audio.js";
 import { speak, speaking, prefetch } from "./speech.js";
 
 const HEIGHT = 26;
-const SIDE = 2.7;
+// Her distance to the car's centre when it lands beside her, and the room it needs on the ground
+const SIDE = 4.2;
+const CAR_ROOM = 3.5;
 const smooth = (t) => t * t * (3 - 2 * t);
 const out = (t) => 1 - (1 - t) * (1 - t);
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
@@ -25,6 +27,8 @@ export function createFlight({ scene, world, alkebu, camera }) {
 	let trip = null;
 	let bubbleUntil = 0;
 	let time = 0;
+	// How fast she walks while the trip moves her, for her steps
+	let stride = 0;
 	const pos = new THREE.Vector3();
 	const _dest = new THREE.Vector3();
 	const state = { yaw: 0, pitch: 0, roll: 0, fly: 0, thrust: 0, wings: 0, rumble: 0, blink: false };
@@ -52,12 +56,13 @@ export function createFlight({ scene, world, alkebu, camera }) {
 
 	// A place for the car next to a point: clear of trees, roofs and rocks when there is one,
 	// beside her first, then further around; on an island at least
-	function landing(at, h) {
-		for (const d of [SIDE, 3.6, 4.6]) {
+	// `base`: the way to look for first (in front of her as the camera sees her, so the car lands in view)
+	function landing(at, h, base = h + Math.PI / 2) {
+		for (const d of [SIDE, SIDE + 1, SIDE + 2]) {
 			for (let k = 0; k < 12; k++) {
-				const a = h + Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6);
+				const a = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6) + (k ? 0 : 0.5);
 				const p = at.clone().add(new THREE.Vector3(Math.sin(a) * d, 0, Math.cos(a) * d));
-				if (world.roomFor(p.x, p.z, 2.4)) return p;
+				if (world.roomFor(p.x, p.z, CAR_ROOM)) return p;
 			}
 		}
 		for (const s of [-1, 1]) {
@@ -67,24 +72,29 @@ export function createFlight({ scene, world, alkebu, camera }) {
 		return at.clone().addScaledVector(right(h), -SIDE);
 	}
 
+	// Parked with its door side (the car's left, +x) turned toward a point: she walks straight to it
+	const parkYaw = (at, toward) => Math.atan2(-(toward.z - at.z), toward.x - at.x);
+
 	function start(from, region, arrival, onDone) {
 		const dest = new THREE.Vector3(arrival.x, 0, arrival.z);
 		const h = Math.atan2(dest.x - from.x, dest.z - from.z);
-		const land1 = landing(from, h);
+		// The way the camera looks at her as the trip starts: the ground shots keep it, no jump
+		const camYaw = Math.atan2(camera.position.x - from.x, camera.position.z - from.z);
+		const land1 = landing(from, h, camYaw + Math.PI);
 		// The place chosen with her landing spot, when there is one
 		const land2 = arrival.car ? new THREE.Vector3(arrival.car.x, 0, arrival.car.z) : landing(dest, h);
-		const A = land1.clone().addScaledVector(fwd(h), 4).setY(HEIGHT);
-		const B = land2.clone().addScaledVector(fwd(h), -4).setY(HEIGHT);
+		const A = land1.clone().addScaledVector(fwd(h), 6).setY(HEIGHT);
+		const B = land2.clone().addScaledVector(fwd(h), -6).setY(HEIGHT);
 		const dist = A.distanceTo(B);
 		const C = A.clone().lerp(B, 0.5).setY(HEIGHT + 6 + dist * 0.08);
 		const phases = [
-			["arrive", 2.0],
-			["board", 1.7],
-			["takeoff", 2.6],
+			["arrive", 2.6],
+			["board", 2.6],
+			["takeoff", 3.0],
 			["cruise", Math.min(6, Math.max(2.6, dist / 42))],
-			["land", 2.0],
-			["exit", 0.9],
-			["leave", 2.6],
+			["land", 2.8],
+			["exit", 2.0],
+			["leave", 2.8],
 		];
 		let at = 0;
 		const timeline = phases.map(([name, d]) => {
@@ -92,7 +102,14 @@ export function createFlight({ scene, world, alkebu, camera }) {
 			at += d;
 			return p;
 		});
-		trip = { from: from.clone(), dest, region, arrival, onDone, h, land1, land2, A, B, C, timeline, t: 0, phase: null, done: false, engine: getEngine() };
+		trip = {
+			from: from.clone(), dest, region, arrival, onDone, h, land1, land2, A, B, C, timeline, t: 0, phase: null, done: false, engine: getEngine(),
+			camYaw,
+			park1: parkYaw(land1, from),
+			park2: parkYaw(land2, dest),
+			// Off the edge of a piece too small to land on, the car hovers and she jumps across
+			hover: !!arrival.car?.hover,
+		};
 		trip.hum = engineHum(trip.engine);
 		car.group.visible = true;
 		queue.length = 0;
@@ -107,36 +124,55 @@ export function createFlight({ scene, world, alkebu, camera }) {
 		return { p, tan };
 	}
 
+	// The doorstep in the world, the car standing at `at` turned `yaw`
+	function doorstepAt(at, yaw) {
+		return at.clone().add(turn(car.doorstep.x * CAR_SCALE, 0, car.doorstep.z * CAR_SCALE, yaw));
+	}
+
 	function enter(name) {
 		const r = trip;
 		if (name === "board") {
 			horn(r.engine);
 			say(boardLine(r.region));
+			r.boardFrom = alkebu.group.position.clone();
+			r.step1 = doorstepAt(r.land1, r.park1);
 		} else if (name === "takeoff") {
+			car.setDoor(false);
 			car.body.attach(alkebu.group);
 			alkebu.group.position.copy(car.seat);
 			alkebu.group.rotation.set(0, 0, 0);
 			alkebu.setSit(true);
 			// "Let's go" in Wolof, as every apprentice shouts when the car rapide sets off
 			say("Aytcha niou dem !", 1.6);
-			// The old engine coughs, the wings swing out with a hiss
+			// The old engine coughs before anything moves
 			car.ignite();
-			whoosh(r.engine, r.engine.ctx.currentTime + 0.25, { length: 0.9, from: 260, to: 900, peak: 0.16 });
 		} else if (name === "cruise") {
 			say("Accroche-toi, petite, on survole la relique !", 3);
 		} else if (name === "land") {
 			say("Terminus ! Va doucement, hein.", 2.4);
 		} else if (name === "exit") {
 			scene.attach(alkebu.group);
+			alkebu.group.scale.setScalar(1);
 			alkebu.setSit(false);
 			r.exitFrom = alkebu.group.position.clone();
 			r.exitYaw = alkebu.group.rotation.y;
+			r.step2 = r.hover ? null : doorstepAt(r.land2, r.park2);
+			if (!r.hover) car.setDoor(true);
 		} else if (name === "leave") {
+			car.setDoor(false);
 			horn(r.engine);
 			car.ignite();
-			whoosh(r.engine, r.engine.ctx.currentTime, { length: 0.6, from: 300, to: 1100, peak: 0.12 });
 			r.onDone();
 		}
+	}
+
+	// Rising straight up from the ground, the wings only open once clear of the roofs and the palm crowns
+	const CLEAR = 9;
+	let whooshed = false;
+	function wingsOpen(r, at) {
+		if (whooshed) return;
+		whooshed = true;
+		whoosh(r.engine, r.engine.ctx.currentTime + at, { length: 0.9, from: 260, to: 900, peak: 0.16 });
 	}
 
 	// Moves the car, and Alkebu when she is not riding it
@@ -152,51 +188,80 @@ export function createFlight({ scene, world, alkebu, camera }) {
 		}
 		if (ph !== r.phase) {
 			r.phase = ph;
+			whooshed = false;
 			enter(ph.name);
 		}
 		const u = clamp01((r.t - ph.start) / (ph.end - ph.start));
 		const s = state;
+		stride = 0;
 		// The bank eases off once the turn is over
 		if (ph.name !== "cruise") s.roll *= Math.exp(-dt * 3);
 		switch (ph.name) {
 			case "arrive": {
+				// In over her head along the way it came, wings folded once above the roofs, then straight down
+				const over = r.land1.clone().setY(CLEAR);
 				const high = r.land1.clone().addScaledVector(fwd(r.h), -30).setY(20);
-				pos.lerpVectors(high, r.land1, out(u));
-				Object.assign(s, { yaw: r.h, pitch: 0.12 * (1 - u), fly: 1 - smooth(clamp01((u - 0.75) / 0.25)), thrust: 0.7 * (1 - u) + 0.15, wings: 1 - smooth(clamp01((u - 0.72) / 0.28)), rumble: 0, blink: false });
+				const a = clamp01(u / 0.55);
+				const d = clamp01((u - 0.55) / 0.45);
+				if (u < 0.55) pos.lerpVectors(high, over, out(a));
+				else pos.copy(r.land1).setY(CLEAR * (1 - smooth(d)));
+				Object.assign(s, {
+					yaw: angleLerp(r.h, r.park1, smooth(clamp01((u - 0.5) / 0.45))),
+					pitch: 0.12 * (1 - a) - 0.05 * Math.sin(Math.PI * d),
+					fly: 1 - smooth(clamp01((u - 0.82) / 0.18)),
+					thrust: u < 0.55 ? 0.7 * (1 - a) + 0.2 : 0.3 + 0.2 * (1 - d),
+					wings: 1 - smooth(clamp01((u - 0.3) / 0.28)),
+					rumble: 0,
+					blink: false,
+				});
 				r.hum.set(0.8, 0.5 * (1 - u));
 				break;
 			}
 			case "board": {
 				pos.copy(r.land1);
-				Object.assign(s, { pitch: 0, fly: 0, thrust: 0, wings: 0, rumble: 0.35, blink: true });
+				Object.assign(s, { yaw: r.park1, pitch: 0, fly: 0, thrust: 0, wings: 0, rumble: 0.35, blink: true });
 				r.hum.set(0.4, 0.05);
-				// She waits for the apprenti's call, then jumps in
-				const k = clamp01((u - 0.45) / 0.55);
 				car.group.position.copy(pos);
 				car.group.rotation.set(0, s.yaw, 0);
 				car.group.updateMatrixWorld(true);
-				const seat = car.body.localToWorld(car.seat.clone());
-				alkebu.group.position.lerpVectors(r.from, seat, smooth(k));
-				alkebu.group.position.y += Math.sin(k * Math.PI) * 1.4;
-				alkebu.group.rotation.y = angleLerp(alkebu.group.rotation.y, s.yaw, Math.min(1, dt * 8));
+				if (u > 0.2) car.setDoor(true);
+				// She waits for the apprenti's call, walks to the open door, then steps up onto the seat
+				const w = clamp01((u - 0.3) / 0.42);
+				const k = clamp01((u - 0.74) / 0.26);
+				const g = alkebu.group;
+				if (u < 0.74) {
+					const prev = g.position.clone();
+					g.position.lerpVectors(r.boardFrom, r.step1, smooth(w));
+					const moved = g.position.distanceTo(prev);
+					stride = Math.min(1, moved / Math.max(dt, 1e-3) / 5.5);
+					const goal = w < 1 ? Math.atan2(r.step1.x - r.boardFrom.x, r.step1.z - r.boardFrom.z) : r.park1 - Math.PI / 2;
+					g.rotation.y = angleLerp(g.rotation.y, moved > 1e-4 || w >= 1 ? goal : g.rotation.y, Math.min(1, dt * 8));
+				} else {
+					const seat = car.body.localToWorld(car.seat.clone());
+					g.position.lerpVectors(r.step1, seat, smooth(k));
+					g.position.y += Math.sin(k * Math.PI) * 0.9;
+					g.rotation.y = angleLerp(g.rotation.y, s.yaw, Math.min(1, dt * 8));
+				}
 				break;
 			}
 			case "takeoff": {
-				// It shudders on the spot while the wings open, then tears itself off the ground:
-				// slow to rise at first, nose up, as heavy as an old van should be
-				const lift = clamp01((u - 0.24) / 0.76);
-				const rise = lift * lift * (3 - 2 * lift);
-				pos.copy(r.land1).addScaledVector(fwd(r.h), 4 * lift * lift).setY(HEIGHT * rise * rise * (2 - rise));
+				// It shudders on the spot, tears itself off the ground and climbs straight up, slow at first
+				// as heavy as an old van should be; above the palms the wings open, then it surges forward
+				const up = clamp01((u - 0.18) / 0.37);
+				const go = clamp01((u - 0.55) / 0.45);
+				const rise = up * up * (3 - 2 * up);
+				pos.copy(r.land1).addScaledVector(fwd(r.h), 6 * go * go).setY(CLEAR * rise + (HEIGHT - CLEAR) * smooth(go));
+				if (u > 0.4) wingsOpen(r, 0);
 				Object.assign(s, {
-					yaw: r.h,
-					pitch: -0.3 * Math.sin(Math.PI * Math.min(1, lift * 1.4)) * (1 - 0.4 * lift),
-					fly: smooth(clamp01((u - 0.2) / 0.3)),
-					thrust: u < 0.18 ? 0.12 : 0.35 + 0.65 * smooth(clamp01((u - 0.18) / 0.4)),
-					wings: smooth(clamp01((u - 0.02) / 0.42)),
-					rumble: u < 0.28 ? 1 : 1 - 0.8 * lift,
+					yaw: angleLerp(r.park1, r.h, smooth(clamp01((u - 0.25) / 0.35))),
+					pitch: -0.08 * Math.sin(Math.PI * up) - 0.28 * Math.sin(Math.PI * go) * (1 - 0.3 * go),
+					fly: smooth(clamp01((u - 0.2) / 0.25)),
+					thrust: u < 0.16 ? 0.12 : 0.35 + 0.65 * smooth(clamp01((u - 0.16) / 0.5)),
+					wings: smooth(clamp01((u - 0.42) / 0.33)),
+					rumble: u < 0.22 ? 1 : 1 - 0.8 * up,
 					blink: false,
 				});
-				r.hum.set(1, 0.4 + 0.3 * lift);
+				r.hum.set(1, 0.4 + 0.3 * up);
 				break;
 			}
 			case "cruise": {
@@ -210,23 +275,66 @@ export function createFlight({ scene, world, alkebu, camera }) {
 				break;
 			}
 			case "land": {
-				pos.lerpVectors(r.B, r.land2, out(u)).setY(HEIGHT * (1 - smooth(u)));
-				Object.assign(s, { yaw: angleLerp(s.yaw, r.h, Math.min(1, dt * 3)), pitch: 0.15 * Math.sin(Math.PI * u), fly: 1 - smooth(clamp01((u - 0.8) / 0.2)), thrust: 0.6, wings: 1, rumble: 0.2 * u });
+				// Glide in over the spot above the roofs, fold the wings, settle straight down on its springs
+				const over = r.land2.clone().setY(CLEAR);
+				const a = clamp01(u / 0.5);
+				const d = clamp01((u - 0.5) / 0.5);
+				if (u < 0.5) pos.lerpVectors(r.B, over, out(a));
+				else pos.copy(r.land2).setY(CLEAR * (1 - smooth(d)));
+				Object.assign(s, {
+					yaw: u < 0.5 ? angleLerp(s.yaw, r.h, Math.min(1, dt * 3)) : angleLerp(r.h, r.park2, smooth(clamp01((d - 0.05) / 0.8))),
+					pitch: 0.15 * Math.sin(Math.PI * a) - 0.05 * Math.sin(Math.PI * d),
+					fly: 1 - smooth(clamp01((u - 0.82) / 0.18)),
+					thrust: 0.6 - 0.25 * d,
+					wings: 1 - smooth(clamp01((u - 0.35) / 0.25)),
+					rumble: 0.2 * d,
+				});
 				r.hum.set(0.8, 0.4);
 				break;
 			}
 			case "exit": {
 				pos.copy(r.land2);
-				Object.assign(s, { pitch: 0, fly: 0, thrust: 0, wings: 1 - smooth(u), rumble: 0.3, blink: true });
+				Object.assign(s, { yaw: r.park2, pitch: 0, fly: 0, thrust: 0, wings: 0, rumble: 0.3, blink: true });
 				r.hum.set(0.4, 0.05);
-				alkebu.group.position.lerpVectors(r.exitFrom, r.dest, smooth(u));
-				alkebu.group.position.y = r.exitFrom.y * (1 - u) + Math.sin(u * Math.PI) * 1.2;
-				alkebu.group.rotation.y = angleLerp(r.exitYaw, r.arrival.facing, smooth(u));
+				const g = alkebu.group;
+				if (!r.step2) {
+					// No ground under the door: one jump from her seat to the island
+					g.position.lerpVectors(r.exitFrom, r.dest, smooth(u));
+					g.position.y = r.exitFrom.y * (1 - u) + Math.sin(u * Math.PI) * 1.2;
+					g.rotation.y = angleLerp(r.exitYaw, r.arrival.facing, smooth(u));
+					break;
+				}
+				// Down from the seat through the open door, then she walks to her place
+				const k = clamp01((u - 0.1) / 0.28);
+				const w = clamp01((u - 0.4) / 0.6);
+				if (u < 0.4) {
+					g.position.lerpVectors(r.exitFrom, r.step2, smooth(k));
+					g.position.y = r.exitFrom.y * (1 - smooth(k)) + Math.sin(k * Math.PI) * 0.7;
+					g.rotation.y = angleLerp(r.exitYaw, r.park2 + Math.PI / 2, smooth(k));
+				} else {
+					const prev = g.position.clone();
+					g.position.lerpVectors(r.step2, r.dest, smooth(w));
+					stride = Math.min(1, g.position.distanceTo(prev) / Math.max(dt, 1e-3) / 5.5);
+					const walkYaw = Math.atan2(r.dest.x - r.step2.x, r.dest.z - r.step2.z);
+					g.rotation.y = angleLerp(g.rotation.y, w < 0.8 ? walkYaw : r.arrival.facing, Math.min(1, dt * 7));
+				}
 				break;
 			}
 			case "leave": {
-				pos.copy(r.land2).addScaledVector(fwd(r.h), 70 * u * u).setY(32 * smooth(u));
-				Object.assign(s, { yaw: r.h, pitch: -0.25 * Math.sin(Math.PI * Math.min(1, u * 2)), fly: smooth(clamp01(u * 3)), thrust: 1, wings: smooth(clamp01(u * 2.5)), rumble: 0.5 * (1 - u), blink: false });
+				// Straight up out of the way, wings out above the roofs, then off
+				const up = clamp01(u / 0.4);
+				const go = clamp01((u - 0.35) / 0.65);
+				pos.copy(r.land2).addScaledVector(fwd(r.h), 70 * go * go).setY(CLEAR * smooth(up) + 23 * smooth(go));
+				if (u > 0.3) wingsOpen(r, 0);
+				Object.assign(s, {
+					yaw: angleLerp(r.park2, r.h, smooth(clamp01(u / 0.4))),
+					pitch: -0.25 * Math.sin(Math.PI * go),
+					fly: smooth(clamp01(u * 3)),
+					thrust: 0.5 + 0.5 * up,
+					wings: smooth(clamp01((u - 0.3) / 0.3)),
+					rumble: 0.5 * (1 - up),
+					blink: false,
+				});
 				r.hum.set(1 - u, 0.9);
 				break;
 			}
@@ -249,27 +357,57 @@ export function createFlight({ scene, world, alkebu, camera }) {
 	}
 
 	// Beside the car on the ground, behind it in the air
+	const _gT = new THREE.Vector3();
+	const _gL = new THREE.Vector3();
+	const phaseU = (r) => THREE.MathUtils.clamp((r.t - r.phase.start) / (r.phase.end - r.phase.start), 0, 1);
+	// Seen the way the camera saw her when she called the car, a little further back to fit it in
+	function groundShot(r, target, look) {
+		const mid = r.land1.clone().lerp(r.from, 0.5);
+		look.copy(mid).setY(1.4);
+		target.set(Math.sin(r.camYaw) * Math.cos(0.42), Math.sin(0.42), Math.cos(r.camYaw) * Math.cos(0.42)).multiplyScalar(12).add(look);
+	}
+	// Already where the play camera will be once she has her place: behind her, facing the statue,
+	// so handing her back control moves nothing
+	function exitShot(r, target, look) {
+		const yaw = r.arrival.facing + Math.PI;
+		const side = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+		look.copy(alkebu.group.position).lerp(r.dest, 0.6).setY(1.45).addScaledVector(side, 0.6);
+		target.set(Math.sin(yaw) * Math.cos(0.32), Math.sin(0.32), Math.cos(yaw) * Math.cos(0.32)).multiplyScalar(8.5).add(look);
+	}
+	// Behind the car in the air, higher in the cruise; `high` and the turn to her landing place change smoothly
+	function airShot(r, name, u, target, look) {
+		const high = name === "cruise" ? 1 : name === "takeoff" ? 0.4 + 0.6 * smooth(u) : 1 - 0.6 * smooth(u);
+		// High enough to see Alkebu over the roof of the back
+		look.copy(car.group.position).add(turn(0, 0, 6, state.yaw)).add(new THREE.Vector3(0, 1 - 2 * high, 0));
+		target.copy(car.group.position).add(turn(3.5, 8 + 2 * high, -12.5 - 3 * high, state.yaw));
+		// Coming down, the eye turns to where she will step out: the island stays in view
+		// even when the car hovers beside a piece too small to land on
+		if (name === "land") look.lerp(_dest.copy(r.dest).setY(1.2), 0.65 * smooth(u));
+	}
+
+	// One continuous move from shot to shot: the next one takes over gradually instead of cutting
 	function cameraTarget(target, look) {
 		const r = trip;
 		const name = r.phase?.name || "arrive";
-		const ground = name === "arrive" || name === "board" || name === "exit";
-		if (ground) {
-			const base = name === "exit" ? r.land2 : r.land1;
-			const mid = base.clone().lerp(name === "exit" ? r.dest : r.from, 0.5);
-			look.copy(mid).add(new THREE.Vector3(0, 1.3, 0));
-			target.copy(mid).add(turn(-6, 5.5, -5.5, r.h));
-		} else {
-			const high = name === "cruise" ? 1 : 0.4;
-			// High enough to see Alkebu over the roof of the back
-			look.copy(car.group.position).add(turn(0, 0, 6, state.yaw)).add(new THREE.Vector3(0, 1 - 2 * high, 0));
-			target.copy(car.group.position).add(turn(3, 7 + 2 * high, -10 - 3 * high, state.yaw));
-			// Coming down, the eye turns to where she will step out: the island stays in view
-			// even when the car hovers beside a piece too small to land on
-			if (name === "land") {
-				const u = THREE.MathUtils.clamp((r.t - r.phase.start) / (r.phase.end - r.phase.start), 0, 1);
-				look.lerp(_dest.copy(r.dest).setY(1.2), 0.65 * u * u * (3 - 2 * u));
-			}
+		const u = r.phase ? phaseU(r) : 0;
+		if (name === "arrive" || name === "board") return groundShot(r, target, look);
+		if (name === "takeoff") {
+			groundShot(r, _gT, _gL);
+			airShot(r, name, u, target, look);
+			const w = smooth(clamp01((r.t - r.phase.start) / 1.8));
+			target.lerpVectors(_gT, target, w);
+			look.lerpVectors(_gL, look, w);
+			return;
 		}
+		if (name === "exit") {
+			airShot(r, "land", 1, _gT, _gL);
+			exitShot(r, target, look);
+			const w = smooth(clamp01((r.t - r.phase.start) / 1.4));
+			target.lerpVectors(_gT, target, w);
+			look.lerpVectors(_gL, look, w);
+			return;
+		}
+		airShot(r, name, u, target, look);
 	}
 
 	return {
@@ -279,6 +417,9 @@ export function createFlight({ scene, world, alkebu, camera }) {
 		// True while the trip still drives Alkebu and the camera
 		get busy() {
 			return !!trip && trip.phase?.name !== "leave";
+		},
+		get stride() {
+			return trip ? stride : 0;
 		},
 		get focus() {
 			return car.group.position;

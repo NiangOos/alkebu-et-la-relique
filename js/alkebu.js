@@ -121,13 +121,15 @@ export function createAlkebu({ onProgress = () => {} } = {}) {
 	drum.visible = false;
 	group.add(drum);
 	const drumAdd = (geo, mat, y) => add(geo, mat, 0, y, 0, drum);
-	drumAdd(cyl(0.17, 0.11, 0.78, 14), toon("#8a4f2a"), 0);
-	drumAdd(cyl(0.172, 0.165, 0.05, 14), "red", 0.25);
-	drumAdd(cyl(0.14, 0.13, 0.04, 14), "gold", -0.2);
-	drumAdd(cyl(0.178, 0.178, 0.025, 16), toon("#f1dfb8"), 0.4);
-	for (let i = 0; i < 8; i++) {
-		const a = (i / 8) * Math.PI * 2;
-		const peg = add(new THREE.ConeGeometry(0.025, 0.12, 5), toon("#4a2c1c"), Math.cos(a) * 0.17, 0.2, Math.sin(a) * 0.17, drum);
+	// A real sabar is a long drum, waist-high on a child: the skin stays at her waist and the body
+	// reaches down almost to the ground, wider at the top
+	drumAdd(cyl(0.22, 0.13, 1.15, 16), toon("#8a4f2a"), -0.175);
+	drumAdd(cyl(0.222, 0.212, 0.06, 16), "red", 0.25);
+	drumAdd(cyl(0.155, 0.148, 0.05, 16), "gold", -0.5);
+	drumAdd(cyl(0.228, 0.228, 0.03, 18), toon("#f1dfb8"), 0.4);
+	for (let i = 0; i < 10; i++) {
+		const a = (i / 10) * Math.PI * 2;
+		const peg = add(new THREE.ConeGeometry(0.03, 0.15, 5), toon("#4a2c1c"), Math.cos(a) * 0.21, 0.12, Math.sin(a) * 0.21, drum);
 		peg.rotation.z = Math.PI;
 	}
 
@@ -291,7 +293,7 @@ export function createAlkebu({ onProgress = () => {} } = {}) {
 	// Targets in Alkebu's own space (she faces +z): hands on the skin of the drum
 	// The wrists sit just above the skin and a little back from its centre, so each palm lies flat on one half of it
 	const SKIN = new THREE.Vector3(0, 0.72 + 0.4 * Math.cos(0.35), 0.4 - 0.4 * Math.sin(0.35));
-	const HANDS = [new THREE.Vector3(0.1, SKIN.y + 0.035, SKIN.z - 0.08), new THREE.Vector3(-0.1, SKIN.y + 0.035, SKIN.z - 0.08)];
+	const HANDS = [new THREE.Vector3(0.12, SKIN.y + 0.035, SKIN.z - 0.09), new THREE.Vector3(-0.12, SKIN.y + 0.035, SKIN.z - 0.09)];
 	// Along the skin, away from her: the fingers point this way, a little apart. Under the palm: the skin.
 	const ALONG = new THREE.Vector3(0, Math.sin(0.35), Math.cos(0.35));
 	const DOWN = new THREE.Vector3(0, -Math.cos(0.35), Math.sin(0.35));

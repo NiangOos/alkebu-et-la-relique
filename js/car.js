@@ -37,6 +37,12 @@ const WHEEL_R = 0.36;
 const WHEELS_Z = [1.3, -1.45];
 const ARCH = 0.46;
 const LENGTH = FRONT - REAR;
+// The driver's door on the left, above the front wheel: front edge, back edge, bottom
+const DOOR_Z = [1.0, 1.82];
+const DOOR_Y = 0.86;
+// The car is drawn in these units and scaled up as a whole to match Alkebu: she is a girl of about
+// ten, 2.2 tall in the game, and a real Saviem car rapide stands well above her head
+export const CAR_SCALE = 1.5;
 const FONT = "'Lilita One', 'Arial Black', sans-serif";
 
 // ------------------------------ Hand painting ------------------------------
@@ -756,8 +762,9 @@ function flagTexture() {
 
 // ------------------------------ Shapes ------------------------------
 
-// The side outline in (s, y), s running along the car: notched over both wheels
-function sideShape(sign) {
+// The side outline in (s, y), s running along the car: notched over both wheels, and on the
+// driver's side (door) cut where the door hangs
+function sideShape(sign, door = false) {
 	const pts = [];
 	const a0 = Math.asin((FLOOR - WHEEL_R) / ARCH);
 	pts.push([REAR, FLOOR]);
@@ -768,7 +775,9 @@ function sideShape(sign) {
 			pts.push([zw + Math.cos(t) * ARCH, WHEEL_R + Math.sin(t) * ARCH]);
 		}
 	}
-	pts.push([FRONT, FLOOR], [FRONT, SILL], [REAR, SILL]);
+	pts.push([FRONT, FLOOR], [FRONT, SILL]);
+	if (door) pts.push([DOOR_Z[1], SILL], [DOOR_Z[1], DOOR_Y], [DOOR_Z[0], DOOR_Y], [DOOR_Z[0], SILL]);
+	pts.push([REAR, SILL]);
 	return new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z * sign, y)));
 }
 
@@ -796,6 +805,10 @@ export function createCarRapide() {
 	// The body rides on its springs above the wheels: it squats, pitches, sways and shakes on its own
 	const body = new THREE.Group();
 	group.add(body);
+	group.scale.setScalar(CAR_SCALE);
+	const door = new THREE.Group();
+	const doorSpring = { x: 0, v: 0 };
+	let doorOpen = false;
 
 	const add = (geo, mat, x, y, z, parent = body) => {
 		const m = new THREE.Mesh(geo, typeof mat === "string" ? M[mat] : mat);
@@ -821,20 +834,33 @@ export function createCarRapide() {
 	// ---- Bodywork ----
 	// The two side walls, cut round the wheels, and their painted skins
 	for (const s of [1, -1]) {
-		const wall = new THREE.ExtrudeGeometry(sideShape(1), { depth: 0.05, bevelEnabled: false });
+		const wall = new THREE.ExtrudeGeometry(sideShape(1, s > 0), { depth: 0.05, bevelEnabled: false });
 		wall.rotateY(-Math.PI / 2);
 		add(wall, [M.cream, M.blue], s > 0 ? 0.9 : -0.85, 0, 0);
 		// Facing out: on the left side (+x) the front is on the left of the picture, on the right side it is on the right
-		const skinGeo = new THREE.ShapeGeometry(sideShape(s > 0 ? -1 : 1));
-		const pos = skinGeo.attributes.position;
-		const uv = skinGeo.attributes.uv;
-		for (let i = 0; i < pos.count; i++) {
-			const sx = pos.getX(i) * (s > 0 ? -1 : 1);
-			uv.setXY(i, s > 0 ? (FRONT - sx) / LENGTH : (sx - REAR) / LENGTH, (pos.getY(i) - FLOOR) / (SILL - FLOOR));
-		}
-		skinGeo.rotateY((Math.PI / 2) * s);
-		const skin = add(skinGeo, decal(sideTexture(s > 0)), 0.908 * s, 0, 0);
+		const skinMat = decal(sideTexture(s > 0));
+		const skinOf = (shape) => {
+			const geo = new THREE.ShapeGeometry(shape);
+			const pos = geo.attributes.position;
+			const uv = geo.attributes.uv;
+			for (let i = 0; i < pos.count; i++) {
+				const sx = pos.getX(i) * (s > 0 ? -1 : 1);
+				uv.setXY(i, s > 0 ? (FRONT - sx) / LENGTH : (sx - REAR) / LENGTH, (pos.getY(i) - FLOOR) / (SILL - FLOOR));
+			}
+			return geo.rotateY((Math.PI / 2) * s);
+		};
+		const skin = add(skinOf(sideShape(s > 0 ? -1 : 1, s > 0)), skinMat, 0.908 * s, 0, 0);
 		skin.castShadow = false;
+		if (s < 0) continue;
+		// The driver's door, hinged at its front edge, painted with the piece of the side it was cut from
+		door.position.set(0.9, 0, DOOR_Z[1]);
+		body.add(door);
+		const dl = DOOR_Z[1] - DOOR_Z[0];
+		box(0.05, SILL - DOOR_Y, dl, "cream", -0.025, (SILL + DOOR_Y) / 2, -dl / 2, door);
+		const rect = new THREE.Shape([[DOOR_Z[0], DOOR_Y], [DOOR_Z[1], DOOR_Y], [DOOR_Z[1], SILL], [DOOR_Z[0], SILL]].map(([z, y]) => new THREE.Vector2(-z, y)));
+		const panel = add(skinOf(rect).translate(0.008, 0, -DOOR_Z[1]), skinMat, 0, 0, 0, door);
+		panel.castShadow = false;
+		tube([0.012, SILL + 0.02, 0], [0.012, SILL + 0.02, -dl], 0.04, "blue", door);
 	}
 	// Floor, front wall and its painted face
 	box(1.72, 0.06, LENGTH - 0.1, "floor", 0, 0.62, (FRONT + REAR) / 2);
@@ -879,12 +905,12 @@ export function createCarRapide() {
 	// Dashboard and the wheel she holds, on the left as in Senegal
 	box(1.7, 0.2, 0.32, "dark", 0, 1.1, FRONT - 0.26);
 	const steer = new THREE.Group();
-	steer.position.set(0.45, 1.27, FRONT - 0.5);
-	steer.rotation.x = -0.75;
+	steer.position.set(0.45, 1.4, FRONT - 0.52);
+	steer.rotation.x = -0.9;
 	body.add(steer);
 	add(new THREE.TorusGeometry(0.17, 0.028, 8, 22), "dark", 0, 0, 0, steer);
 	box(0.3, 0.03, 0.03, "dark", 0, 0, 0, steer);
-	tube([0.45, 1.27, FRONT - 0.5], [0.45, 1.12, FRONT - 0.32], 0.025, "dark");
+	tube([0.45, 1.4, FRONT - 0.52], [0.45, 1.18, FRONT - 0.3], 0.025, "dark");
 
 	// Headlights in the painted frames, the indicators that blink, the striped bumpers, the bull bar
 	const lamp = noOutline(toon("#fff6d8", { emissive: new THREE.Color("#ffe9a8"), emissiveIntensity: 0.7 }));
@@ -979,13 +1005,13 @@ export function createCarRapide() {
 
 	// ---- Inside: red benches ----
 	const bench = (w, z, x = 0) => {
-		box(w, 0.1, 0.42, "seat", x, 0.88, z);
-		box(w, 0.36, 0.08, "seat", x, 1.1, z - 0.2);
-		box(w, 0.24, 0.3, "dark", x, 0.72, z);
+		box(w, 0.1, 0.42, "seat", x, 1.0, z);
+		box(w, 0.36, 0.08, "seat", x, 1.23, z - 0.2);
+		box(w, 0.33, 0.3, "dark", x, 0.79, z);
 	};
 	bench(1.6, FRONT - 0.95);
 	bench(1.6, -0.15);
-	for (const s of [-1, 1]) box(0.36, 0.1, 1.15, "seat", 0.62 * s, 0.86, -1.35);
+	for (const s of [-1, 1]) box(0.36, 0.1, 1.15, "seat", 0.62 * s, 1.0, -1.35);
 
 	// ---- Wings: hinged on the sills. On the ground they stand folded in the window band, like the
 	// closed upper side of an ordinary car rapide; to fly they swing out and lay down level ----
@@ -1059,6 +1085,8 @@ export function createCarRapide() {
 	const apprenti = new THREE.Group();
 	apprenti.position.set(-0.12, 0.58, REAR - 0.2);
 	apprenti.rotation.y = Math.PI - 0.5;
+	// A grown man: a head taller than Alkebu once the car is scaled
+	apprenti.scale.setScalar(1.2);
 	body.add(apprenti);
 	const lean = new THREE.Group();
 	lean.rotation.z = 0.18;
@@ -1098,8 +1126,10 @@ export function createCarRapide() {
 		return { m, age: 9, vel: new THREE.Vector3() };
 	});
 
-	// Where Alkebu sits, at the wheel, in car space
-	const seat = new THREE.Vector3(0.45, 0.6, FRONT - 0.95);
+	// Where Alkebu sits, at the wheel, in car space: her hips on the front bench (its top at 1.05)
+	const seat = new THREE.Vector3(0.45, 1.05 - 0.33 / CAR_SCALE, FRONT - 0.95);
+	// Where she stands to climb in, on the ground outside the open door
+	const doorstep = new THREE.Vector3(0.9 + 0.75, 0, (DOOR_Z[0] + DOOR_Z[1]) / 2);
 
 	// ---- Motion ----
 	let time = 0;
@@ -1171,6 +1201,10 @@ export function createCarRapide() {
 		body.position.set(n2 * vib * 0.35, springs.heave.x + bob + n1 * vib, 0);
 		body.rotation.set(springs.pitch.x + n2 * vib * 0.25 + fly * Math.sin(time * 1.7) * 0.015, 0, springs.roll.x + n1 * vib * 0.4);
 
+		// The door swings open outward and bangs shut with a little bounce
+		spring(doorSpring, doorOpen ? 1.25 : 0, 70, doorOpen ? 12 : 6, dt);
+		door.rotation.y = -Math.max(-0.05, doorSpring.x);
+
 		// Wings: they swing out first, still upright, then lay down level; springs give them a little overshoot
 		for (const w of wings) {
 			const sweepT = (1 - smooth(wingsOut / 0.6)) * (Math.PI / 2) * w.side;
@@ -1216,5 +1250,10 @@ export function createCarRapide() {
 		}
 	}
 
-	return { group, body, update, ignite, seat, apprenti };
+	return {
+		group, body, update, ignite, seat, doorstep, apprenti,
+		setDoor(open) {
+			doorOpen = open;
+		},
+	};
 }
