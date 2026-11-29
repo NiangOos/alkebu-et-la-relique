@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { computeBoundsTree, acceleratedRaycast } from "three-mesh-bvh";
+import { windTime } from "./wind.js";
 import { buildWorld } from "./world.js";
 import { createAlkebu } from "./alkebu.js";
 import { createInput } from "./input.js";
@@ -1037,6 +1038,7 @@ function frame(now) {
 	const dt = Math.min(0.05, (now - last) / 1000);
 	last = now;
 	time += dt;
+	windTime.value = time;
 	const inp = input.frame();
 
 	if (inp.pressed.has("KeyM") && (mode === "play" || mode === "map")) toggleMap();

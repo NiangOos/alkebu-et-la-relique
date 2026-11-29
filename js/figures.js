@@ -3,6 +3,7 @@
 // Shapes follow the painted portraits: gowns turned on a lathe, jointed limbs, draped cloth and jewels.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { windyMesh, swayAlong } from "./wind.js";
 
 export const HORSE = { coat: "#8a4a22", dark: "#5e3216", mane: "#1b1410", blaze: "#f4efe4", blanket: "#c8322a", trim: "#e9b730", leather: "#4a2c1c", hoof: "#2a2320", eye: "#15110d" };
 export const KING = { robe: "#2f3f8f", trim: "#e9b730", skin: "#4a2c1c", hat: "#b8282a", sash: "#f1e6cc", beard: "#15110d", leather: "#6b3d22", lips: "#3a1a12", white: "#f4efe4", eye: "#15110d" };
@@ -60,10 +61,21 @@ function builder(group, mat) {
 		group.add(m);
 		return m;
 	};
+	// Weights for the wind on a piece already placed in the figure: growing from `from` along `dir`
+	add.sway = (mesh, from, dir, len, amp, pow = 1.4) => {
+		mesh.updateMatrix();
+		const inv = mesh.matrix.clone().invert();
+		const a = from.clone().applyMatrix4(inv);
+		const d = dir.clone().transformDirection(inv);
+		// Lengths in the piece's own space (it may be scaled)
+		const k = from.clone().add(dir.clone().normalize()).applyMatrix4(inv).distanceTo(a);
+		swayAlong(mesh.geometry, a, d, len * k, amp, pow);
+		return mesh;
+	};
 	// A face on an egg-shaped head (radius R, stretched by sc): almond eyes with whites and pupils, arched brows,
 	// a nose with its bridge, tip and wings, two lips and ears. No round cheeks: the ink outline would ring them.
 	// Returns the eyes, which can close by squashing them (scale.y).
-	add.face = (head, R, sc, { brow = "brow", lips = "lips", frown = 0, full = 1, lipsOut = 0 } = {}) => {
+	add.face = (head, R, sc, { brow = "brow", lips = "lips", frown = 0, full = 1, lipsOut = 0, lids = 0, noseW = 1 } = {}) => {
 		const k = R / 0.19;
 		const dir = (yaw, pitch) => V(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 		const at = (yaw, pitch, out = 0) => {
@@ -84,6 +96,11 @@ function builder(group, mat) {
 			const pupil = add(new THREE.SphereGeometry(0.017 * k, 8, 6), "eye", 0, 0, 0.012 * k, 0, 0, 0, eye);
 			pupil.scale.set(1, 1.1, 0.5);
 			add(new THREE.BoxGeometry(0.09 * k, 0.008 * k, 0.012 * k), brow, 0, 0.022 * k, 0.006 * k, 0, 0, 0, eye);
+			// Heavy upper lids, for a man who has seen battles: they cover the top of the eye
+			if (lids) {
+				const lid = add(new THREE.SphereGeometry(0.036 * k, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), "skin", 0, 0.03 * k * (0.5 - lids), 0.003 * k, 0, 0, 0, eye);
+				lid.scale.set(1.36, 0.75, 0.55);
+			}
 			eyes.push(eye);
 			// Brows: an arch, lower toward the nose when he frowns
 			add.tube(brow, [at(0.17 * s, 0.3 - frown * 0.07, 0.006 * k), at(0.34 * s, 0.35 - frown * 0.02, 0.006 * k), at(0.52 * s, 0.29, 0.004 * k)], 0.011 * k, 8);
@@ -93,7 +110,7 @@ function builder(group, mat) {
 		const tip = at(0, -0.13, 0.03 * k);
 		add.seg("skin", at(0, 0.2, -0.004 * k), tip, 0.012 * k, 0.018 * k, 8);
 		add.ball("skin", tip, 0.024 * k, 1.1, 0.9, 1);
-		for (const s of [-1, 1]) add.ball("skin", tip.clone().add(V(0.024 * s * k, -0.01 * k, -0.014 * k)), 0.017 * k);
+		for (const s of [-1, 1]) add.ball("skin", tip.clone().add(V(0.024 * s * k * noseW, -0.01 * k, -0.014 * k)), 0.017 * k * noseW);
 		// Lips, the lower one fuller
 		const upper = add(new THREE.CapsuleGeometry(0.016 * k * full, 0.05 * k, 4, 10), lips, 0, 0, 0, 0, 0, Math.PI / 2);
 		upper.position.copy(at(0, -0.31, 0.012 * k + lipsOut));
@@ -121,8 +138,10 @@ export function mergeByMaterial(root, keep = []) {
 		let geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(toLocal, o.matrixWorld));
 		if (geo.index) geo = geo.toNonIndexed();
 		// Every piece must carry the same attributes to be merged
-		for (const name of Object.keys(geo.attributes)) if (!["position", "normal", "uv"].includes(name)) geo.deleteAttribute(name);
+		for (const name of Object.keys(geo.attributes)) if (!["position", "normal", "uv", "sway"].includes(name)) geo.deleteAttribute(name);
 		if (!geo.attributes.uv) geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+		// What moves in the wind keeps its weights, the rest stands still
+		if (!geo.attributes.sway) geo.setAttribute("sway", new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count), 1));
 		if (!byMat.has(o.material)) byMat.set(o.material, { list: [], shadow: false });
 		const entry = byMat.get(o.material);
 		entry.list.push(geo);
@@ -132,6 +151,7 @@ export function mergeByMaterial(root, keep = []) {
 	for (const o of merged) o.removeFromParent();
 	for (const [mat, { list, shadow }] of byMat) {
 		const m = new THREE.Mesh(mergeGeometries(list), mat);
+		if (mat.userData.windy) windyMesh(m, mat.userData.windAmount);
 		m.castShadow = shadow;
 		m.receiveShadow = true;
 		root.add(m);
@@ -190,12 +210,14 @@ export function buildHorse(mat) {
 	add.tube("mane", crest, 0.045, 20);
 	for (let i = 0; i < 6; i++) {
 		const p = crest[i].clone().lerp(crest[i + 1], 0.5);
-		add.seg("mane", p, p.clone().add(V(i % 2 ? 0.07 : -0.07, -0.12, -0.05)), 0.035, 0.012, 6);
+		const strand = add.seg("mane", p, p.clone().add(V(i % 2 ? 0.07 : -0.07, -0.12, -0.05)), 0.035, 0.012, 6);
+		add.sway(strand, p, V(0, -1, 0), 0.12, 0.05);
 	}
 	add.seg("mane", V(0, 1.72, 0.9), V(0, 1.64, 1.0), 0.04, 0.015, 6);
 	// Tail, swept back and down
-	add.tube("mane", [V(0, 1.12, -0.72), V(0, 1.02, -0.92), V(0, 0.75, -1.0), V(0, 0.5, -0.98)], 0.055);
-	add.seg("mane", V(0, 0.55, -0.98), V(0, 0.35, -0.95), 0.05, 0.01, 6);
+	const tail = add.tube("mane", [V(0, 1.12, -0.72), V(0, 1.02, -0.92), V(0, 0.75, -1.0), V(0, 0.5, -0.98)], 0.055);
+	add.sway(tail, V(0, 1.12, -0.72), V(0, -1, -0.3), 0.65, 0.1);
+	add.sway(add.seg("mane", V(0, 0.55, -0.98), V(0, 0.35, -0.95), 0.05, 0.01, 6), V(0, 1.12, -0.72), V(0, -1, -0.3), 0.8, 0.12);
 	// Bridle: noseband and cheek straps with gold studs, reins resting on the neck
 	add.ring("leather", nose.clone().addScaledVector(along, -0.06), 0.09, 0.014, along);
 	for (const s of [-1, 1]) {
@@ -211,7 +233,7 @@ export function buildHorse(mat) {
 	for (const z of [-0.33, 0.29]) add(new THREE.CylinderGeometry(0.335, 0.335, 0.05, 24, 1, true, Math.PI - 2.0, 4.0), "trim", 0, 0.97, z, Math.PI / 2).material.side = THREE.DoubleSide;
 	for (const s of [-1, 1]) {
 		add(new THREE.BoxGeometry(0.03, 0.04, 0.62), "trim", 0.297 * s, 0.84, -0.02);
-		for (const z of [-0.24, -0.02, 0.2]) add(new THREE.ConeGeometry(0.03, 0.1, 6), "trim", 0.3 * s, 0.77, z, Math.PI);
+		for (const z of [-0.24, -0.02, 0.2]) add.sway(add(new THREE.ConeGeometry(0.03, 0.1, 6), "trim", 0.3 * s, 0.77, z, Math.PI), V(0, 0.82, 0), V(0, -1, 0), 0.1, 0.03);
 	}
 	add(new THREE.CylinderGeometry(0.2, 0.22, 0.06, 16), "leather", 0, SADDLE - 0.03, -0.02);
 	return g;
@@ -237,7 +259,7 @@ export function buildKing(mat, seated = false) {
 			add.seg("robe", knee, foot, 0.09, 0.07);
 			add(new THREE.BoxGeometry(0.1, 0.07, 0.2), "leather", foot.x, foot.y - 0.03, foot.z + 0.05);
 			add.ring("trim", V(foot.x, foot.y - 0.06, foot.z + 0.04), 0.06, 0.012, V(1, 0, 0));
-			add.sleeve("robe", V(0.2 * s, hip + 0.1, 0), V(0.38 * s, hip - 0.35, 0.02), 0.18, 0.28);
+			add.sway(add.sleeve("robe", V(0.2 * s, hip + 0.1, 0), V(0.38 * s, hip - 0.35, 0.02), 0.18, 0.28), V(0, hip + 0.1, 0), V(0, -1, 0), 0.45, 0.05);
 		}
 	}
 	// Chest and shoulders under the boubou
@@ -251,13 +273,17 @@ export function buildKing(mat, seated = false) {
 		const shoulder = V(0.25 * s, neckY - 0.08, 0);
 		const elbow = seated ? V(0.32 * s, hip + 0.33, 0.2) : V(0.36 * s, hip + 0.25, 0.08);
 		const hand = seated ? V(0.12 * s, hip + 0.08, 0.45) : V(0.36 * s, hip - 0.12, 0.16);
-		add.sleeve("robe", shoulder, elbow.clone().add(V(0.04 * s, -0.08, 0)), 0.1, 0.24);
+		add.sway(add.sleeve("robe", shoulder, elbow.clone().add(V(0.04 * s, -0.08, 0)), 0.1, 0.24), shoulder, V(0, -1, 0), 0.4, 0.045);
 		add.seg("robe", shoulder, elbow, 0.075, 0.065);
 		add.seg("skin", elbow, hand, 0.05, 0.042);
 		add.ball("skin", hand, 0.055);
 	}
 	// The white shawl over his left shoulder, across the chest to the right hip
 	add.tube("sash", [V(0.2, neckY - 0.02, -0.2), V(0.22, neckY + 0.02, 0.02), V(0.1, neckY - 0.22, 0.29), V(-0.14, hip + 0.22, 0.29), V(-0.3, hip + 0.06, 0.12)], 0.07);
+	// Its loose end falls from the hip and lifts in the wind
+	const end = add.tube("sash", [V(-0.3, hip + 0.06, 0.12), V(-0.37, hip - 0.12, 0.04), V(-0.41, hip - 0.32, -0.05), V(-0.43, hip - 0.5, -0.13)], 0.058);
+	add.sway(end, V(-0.3, hip + 0.06, 0.12), V(0, -1, -0.2), 0.58, 0.11);
+	add.sway(add.ball("sash", V(-0.43, hip - 0.5, -0.13), 0.058), V(-0.3, hip + 0.06, 0.12), V(0, -1, -0.2), 0.58, 0.11);
 	// Leather amulet on a cord
 	add.ring("leather", V(0, neckY - 0.08, 0.1), 0.13, 0.008, V(0, 0.85, 0.5));
 	add(new THREE.BoxGeometry(0.09, 0.11, 0.035), "leather", 0, neckY - 0.25, 0.3);
@@ -265,22 +291,40 @@ export function buildKing(mat, seated = false) {
 	add.seg("skin", V(0, neckY - 0.04, 0), V(0, neckY + 0.1, 0.01), 0.07, 0.07);
 	const head = V(0, neckY + 0.24, 0.02);
 	const R = 0.17;
-	const sc = V(0.93, 1.08, 1);
+	const sc = V(0.95, 1.08, 1);
 	add.ball("skin", head, R, sc.x, sc.y, sc.z);
-	add.face(head, R, sc, { brow: "beard", frown: 1, lipsOut: 0.012 });
+	add.face(head, R, sc, { brow: "beard", frown: 1, lipsOut: 0.004, lids: 0.42, noseW: 1.12 });
+	// Short hair at the temples and over the nape, under the cap
+	const hair = (phiStart, phiLength, t0, t1) => {
+		const m = add(new THREE.SphereGeometry(R * 1.035, 22, 8, phiStart, phiLength, t0, t1 - t0), "beard", head.x, head.y, head.z);
+		m.scale.copy(sc);
+		m.material.side = THREE.DoubleSide;
+	};
+	hair(Math.PI / 2 + 0.95, Math.PI * 2 - 1.9, 0.95, 1.3);
+	hair((3 * Math.PI) / 2 - 1.15, 2.3, 1.3, 1.95);
+	// Sideburns from the hair down into the beard
+	const onHead = (yaw, pitch, out) => head.clone().add(V(Math.sin(yaw) * Math.cos(pitch) * sc.x, Math.sin(pitch) * sc.y, Math.cos(yaw) * Math.cos(pitch) * sc.z).multiplyScalar(R + out));
+	for (const s of [-1, 1]) add.tube("beard", [onHead(1.22 * s, 0.24, 0.004), onHead(1.16 * s, 0.0, 0.006), onHead(1.08 * s, -0.3, 0.007)], 0.016, 6);
 	// A short beard along the jaw and over the chin, open at the mouth, and a moustache
-	const beard = add(new THREE.SphereGeometry(R * 1.05, 28, 14, Math.PI / 2 - 1.5, 3.0, 1.78, Math.PI - 1.78), "beard", head.x, head.y, head.z);
+	const beard = add(new THREE.SphereGeometry(R * 1.035, 28, 12, Math.PI / 2 - 1.32, 2.64, 1.9, Math.PI - 1.9), "beard", head.x, head.y, head.z);
 	beard.scale.copy(sc);
 	beard.material.side = THREE.DoubleSide;
 	const lip = (yaw, pitch) => head.clone().add(V(Math.sin(yaw) * Math.cos(pitch) * sc.x, Math.sin(pitch) * sc.y, Math.cos(yaw) * Math.cos(pitch) * sc.z).multiplyScalar(R * 1.045));
 	add.tube("beard", [lip(-0.42, -0.36), lip(-0.2, -0.22), lip(0, -0.2), lip(0.2, -0.22), lip(0.42, -0.36)], 0.016, 12);
-	// Tall red cap, leaning back a little, with a studded gold band
-	const capBase = head.clone().add(V(0, 0.12, -0.01));
-	add(cyl(0.135, 0.165, 0.34, 18), "hat", capBase.x, capBase.y + 0.17, capBase.z - 0.02, -0.12);
-	add.ring("trim", capBase.clone().add(V(0, 0.03, 0)), 0.165, 0.025);
-	for (let i = 0; i < 8; i++) {
-		const a = (i / 8) * Math.PI * 2;
-		add.ball("trim", capBase.clone().add(V(Math.sin(a) * 0.185, 0.03, Math.cos(a) * 0.185)), 0.018);
+	// The soft red cap of his portrait: pulled down over the skull to just above the brows, tipped back a little,
+	// narrowing to a rounded top with a fold of cloth, and its studded gold band low on the forehead
+	const cap = new THREE.Group();
+	cap.position.copy(head).add(V(0, 0.045, -0.012));
+	cap.rotation.set(-0.16, 0, 0.05);
+	cap.scale.set(0.97, 0.9, 0.97);
+	g.add(cap);
+	const prof = [[0.168, 0], [0.171, 0.05], [0.166, 0.13], [0.156, 0.22], [0.14, 0.3], [0.118, 0.36], [0.085, 0.395], [0.04, 0.41], [0, 0.412]];
+	add(new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), 22), "hat", 0, 0, 0, 0, 0, 0, cap).scale.set(0.97, 1, 1.04);
+	add(new THREE.SphereGeometry(0.075, 12, 8), "hat", 0, 0.385, -0.04, 0, 0, 0, cap).scale.set(1.3, 0.5, 1.1);
+	add(new THREE.TorusGeometry(0.17, 0.026, 6, 26), "trim", 0, 0.04, 0, Math.PI / 2, 0, 0, cap).scale.set(0.97, 1.04, 1);
+	for (let i = 0; i < 10; i++) {
+		const a = (i / 10) * Math.PI * 2;
+		add(new THREE.SphereGeometry(0.018, 8, 6), "trim", Math.sin(a) * 0.19 * 0.97, 0.04, Math.cos(a) * 0.19 * 1.04, 0, 0, 0, cap);
 	}
 	return g;
 }

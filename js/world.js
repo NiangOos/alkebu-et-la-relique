@@ -5,6 +5,7 @@ import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { REGIONS, CHALLENGES, project } from "./regions.js";
 import { toon, paintable, setPaint, noOutline, rng, hash } from "./toon.js";
 import { buildHorse, buildKing, buildQueen, buildPoet, buildSenghor, HORSE, KING, QUEEN, POET, SENGHOR, SADDLE, mergeByMaterial } from "./figures.js";
+import { windy, windyMesh, swayUp, stillIfUnset } from "./wind.js";
 
 const DEPTH = 2.2;
 const BEVEL = 0.35;
@@ -158,19 +159,86 @@ const cone = (r, h, seg = 8) => new THREE.ConeGeometry(r, h, seg);
 const blob = (r) => new THREE.IcosahedronGeometry(r, 0);
 
 const HOUSE_COLORS = ["#efe0c0", "#f2a36b", "#79b9cf", "#e8d06a", "#f0c9a8"];
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+// A tapering limb from a to b: a branch, a twig, a piece of trunk
+function limb(a, b, ra, rb, seg = 6) {
+	const d = b.clone().sub(a);
+	const g = new THREE.CylinderGeometry(rb, ra, d.length(), seg);
+	g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), d.clone().normalize()));
+	g.translate(a.x + d.x / 2, a.y + d.y / 2, a.z + d.z / 2);
+	return g;
+}
+// A lumpy clump of leaves, flattened like the crowns of the Sahel
+const leaves = (r, size, flat = 0.62) => {
+	const g = new THREE.IcosahedronGeometry(size, 1);
+	const pos = g.attributes.position;
+	for (let i = 0; i < pos.count; i++) {
+		const k = 0.82 + r() * 0.3;
+		pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k * flat, pos.getZ(i) * k);
+	}
+	g.computeVertexNormals();
+	return g;
+};
+// A palm frond: an arched spine with leaflets on both sides, drooping toward its tip.
+// Both faces are drawn, and its tip moves most in the wind.
+function frond(top, yaw, rise, len) {
+	const pos = [];
+	const sway = [];
+	const out = V3(Math.sin(yaw), 0, Math.cos(yaw));
+	const side = V3(Math.cos(yaw), 0, -Math.sin(yaw));
+	const spine = (u) => top.clone().addScaledVector(out, u * len).add(V3(0, Math.sin(rise) * u * len - 0.55 * u * u * len, 0));
+	const N = 9;
+	const tri = (a, b, c, wa, wb, wc) => {
+		pos.push(...a.toArray(), ...b.toArray(), ...c.toArray(), ...a.toArray(), ...c.toArray(), ...b.toArray());
+		sway.push(wa, wb, wc, wa, wc, wb);
+	};
+	for (let k = 0; k < N; k++) {
+		const u0 = k / N, u1 = (k + 1) / N;
+		const a = spine(u0), b = spine(u1);
+		const w = 0.42 * Math.sin(Math.PI * Math.min(0.92, u0 + 0.1)) + 0.06;
+		const wa = 0.2 * u0 ** 1.5, wb = 0.2 * u1 ** 1.5;
+		for (const s of [-1, 1]) {
+			const tip = a.clone().lerp(b, 0.5).addScaledVector(side, s * w).add(V3(0, -0.18 - u0 * 0.12, 0)).addScaledVector(out, 0.12);
+			tri(a, b, tip, wa, wb, (wa + wb) / 2 + 0.03);
+		}
+		// The spine itself, a thin ribbon
+		const up = V3(0, 0.025, 0);
+		tri(a.clone().add(up), b.clone().add(up), b.clone().sub(up), wa, wb, wb);
+	}
+	const g = new THREE.BufferGeometry();
+	g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+	g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+	g.setAttribute("sway", new THREE.Float32BufferAttribute(sway, 1));
+	g.computeVertexNormals();
+	return g;
+}
 
 const KINDS = {
+	// The baobab: a bottle-shaped trunk on flared roots, a few thick arms forking once, sparse tufts at their tips
 	baobab(r) {
-		const parts = [[place(cyl(0.55, 0.85, 2.6, 8), 0, 1.3, 0), "#8b6248"]];
-		for (let i = 0; i < 4; i++) {
-			const a = (i / 4) * Math.PI * 2 + r() * 0.6;
-			const g = cyl(0.12, 0.25, 1.4, 5);
-			g.translate(0, 0.7, 0);
-			g.rotateZ(0.75);
-			g.rotateY(a);
-			g.translate(0, 2.4, 0);
-			parts.push([g, "#8b6248"]);
-			parts.push([place(blob(0.7 + r() * 0.25), -0.95 * Math.cos(a), 3.45, 0.95 * Math.sin(a), 0, r() * 3, 0, 1, 0.7, 1), "#6c9a3c"]);
+		const BARK = "#8b6248";
+		const prof = [[0.98, 0], [0.9, 0.18], [0.82, 0.6], [0.86, 1.25], [0.78, 1.95], [0.56, 2.55], [0.42, 2.82], [0, 2.9]];
+		const fat = 0.92 + r() * 0.16;
+		const parts = [[new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x * fat, y)), 11), BARK]];
+		for (let i = 0; i < 5; i++) {
+			const a = (i / 5) * Math.PI * 2 + r() * 0.7;
+			parts.push([limb(V3(Math.cos(a) * 0.6, 0.55, Math.sin(a) * 0.6), V3(Math.cos(a) * 1.2, 0.02, Math.sin(a) * 1.2), 0.3, 0.12, 5), BARK]);
+		}
+		const arms = 5 + ((r() * 2) | 0);
+		for (let i = 0; i < arms; i++) {
+			const a = (i / arms) * Math.PI * 2 + r() * 0.5;
+			const tilt = 0.55 + r() * 0.4;
+			const dir = V3(Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt));
+			const base = V3(Math.cos(a) * 0.28, 2.55, Math.sin(a) * 0.28);
+			const tip = base.clone().addScaledVector(dir, 1.1 + r() * 0.5);
+			parts.push([limb(base, tip, 0.24, 0.11), BARK]);
+			for (const s of [-1, 1]) {
+				const twigDir = dir.clone().applyAxisAngle(V3(0, 1, 0), s * (0.45 + r() * 0.3)).add(V3(0, 0.35, 0)).normalize();
+				const end = tip.clone().addScaledVector(twigDir, 0.55 + r() * 0.3);
+				parts.push([swayUp(limb(tip, end, 0.1, 0.045, 5), 2.6, 2.2, 0.03), BARK]);
+				const tuftOf = place(leaves(r, 0.42 + r() * 0.2), end.x, end.y + 0.12, end.z, 0, r() * 3, 0);
+				parts.push([swayUp(tuftOf, 2.4, 2.6, 0.09, 1.2), s > 0 ? "#6c9a3c" : "#7ea94a"]);
+			}
 		}
 		return parts;
 	},
@@ -182,27 +250,38 @@ const KINDS = {
 			[place(cyl(2.03, 2.06, 0.22, 16), 0, 0.11, 0), "#a8704a"],
 			[place(cone(2.75, 2.3, 16), 0, 3.55, 0), "#e2b65c"],
 			[place(cyl(2.76, 2.8, 0.14, 16), 0, 2.43, 0), "#c99a45"],
+			// A second ring of straw higher up, the way the thatch is laid in layers
+			[place(cyl(1.72, 2.02, 0.1, 16), 0, 3.22, 0), "#c99a45"],
 			[place(new THREE.BoxGeometry(0.85, 2.2, 0.14), 0, 1.1, 1.97), "#4a2c1c"],
 			[place(cyl(0.07, 0.14, 0.6, 6), 0, 4.95, 0), "#9c6b42"],
 		];
 	},
+	// A palm leaning a little: a curved trunk ringed with old leaf scars, a crown of drooping fronds and coconuts
 	palm(r) {
 		const parts = [];
-		const lean = 0.5 + r() * 0.5;
-		let x = 0;
-		for (let i = 0; i < 5; i++) {
-			const k = i / 4;
-			x = lean * k * k;
-			parts.push([place(cyl(0.12, 0.16, 0.72, 6), x, 0.36 + i * 0.66, 0, 0, 0, -0.18 * k), "#9c6b42"]);
+		const lean = 0.6 + r() * 0.7;
+		const H = 3.5 + r() * 0.7;
+		const at = (t) => V3(lean * t * t, t * H, 0);
+		const N = 7;
+		for (let i = 0; i < N; i++) {
+			const a = at(i / N), b = at((i + 1) / N);
+			parts.push([limb(a, b, 0.17 - i * 0.008, 0.16 - (i + 1) * 0.008, 7), "#9c6b42"]);
+			// The ring at each joint
+			const ring = new THREE.TorusGeometry(0.165 - i * 0.008, 0.03, 4, 9);
+			ring.rotateX(Math.PI / 2);
+			ring.translate(b.x, b.y, b.z);
+			parts.push([ring, "#7d5230"]);
 		}
-		const top = new THREE.Vector3(x, 3.3, 0);
-		for (let i = 0; i < 7; i++) {
-			const g = new THREE.BoxGeometry(0.22, 0.05, 1.7);
-			g.translate(0, 0, 0.85);
-			g.rotateX(0.35 + r() * 0.3);
-			g.rotateY((i / 7) * Math.PI * 2);
-			g.translate(top.x, top.y, top.z);
-			parts.push([g, "#3e8e43"]);
+		const top = at(1);
+		const fronds = 9 + ((r() * 3) | 0);
+		for (let i = 0; i < fronds; i++) {
+			const yaw = (i / fronds) * Math.PI * 2 + r() * 0.4;
+			// Soft: a frond bends out of her way, only the camera keeps clear of it
+			parts.push([frond(top, yaw, 0.55 - (i % 3) * 0.35 + r() * 0.2, 1.8 + r() * 0.5), i % 2 ? "#3e8e43" : "#4f9d48", "soft"]);
+		}
+		for (let i = 0; i < 4; i++) {
+			const a = (i / 4) * Math.PI * 2 + 0.3;
+			parts.push([place(new THREE.SphereGeometry(0.13, 7, 5), top.x + Math.cos(a) * 0.17, top.y - 0.16, top.z + Math.sin(a) * 0.17), "#6b4a2a"]);
 		}
 		return parts;
 	},
@@ -210,12 +289,21 @@ const KINDS = {
 		const g = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
 		return [[place(g, 0, -0.05, 0, 0, 0, 0, 3.2, 0.9 + r() * 0.5, 2.2), ground]];
 	},
+	// The acacia of the Sahel: a forked trunk holding up a wide, flat umbrella of leaves
 	acacia(r) {
-		return [
-			[place(cyl(0.1, 0.16, 1.9, 5), 0, 0.95, 0, 0, 0, 0.12), "#7a5236"],
-			[place(cyl(2.0, 1.6, 0.42, 8), 0.12, 2.0, 0), "#87a33f"],
-			[place(cyl(1.2, 1.0, 0.34, 7), 0.9, 2.35, 0.35), "#9ab34a"],
-		];
+		const BARK = "#7a5236";
+		const fork = V3(0.1, 1.35, 0);
+		const parts = [[limb(V3(0, 0, 0), fork, 0.16, 0.11), BARK]];
+		for (let i = 0; i < 3; i++) {
+			const a = (i / 3) * Math.PI * 2 + r() * 0.6;
+			const reach = 0.8 + r() * 0.4;
+			const end = V3(fork.x + Math.cos(a) * reach, 2.15 + r() * 0.25, Math.sin(a) * reach);
+			parts.push([limb(fork, end, 0.1, 0.05, 5), BARK]);
+			const crown = place(leaves(r, 1.05 + r() * 0.3, 0.3), end.x, end.y + 0.18, end.z, 0, r() * 3, 0);
+			parts.push([swayUp(crown, 1.9, 1.2, 0.07, 1), i % 2 ? "#87a33f" : "#9ab34a"]);
+		}
+		parts.push([swayUp(place(leaves(r, 1.2, 0.28), fork.x, 2.45, 0), 1.9, 1.2, 0.07, 1), "#87a33f"]);
+		return parts;
 	},
 	hill(r) {
 		return [
@@ -228,6 +316,38 @@ const KINDS = {
 			[place(new THREE.DodecahedronGeometry(0.75), 0, 0.3, 0, r(), r(), 0, 1.3, 0.7, 1), "#8f8070"],
 			[place(new THREE.DodecahedronGeometry(0.4), 0.9, 0.15, 0.4), "#a09080"],
 		];
+	},
+	// Reeds of the river delta: tall blades and a few brown seed heads, swaying; she walks through them
+	reeds(r) {
+		const parts = [];
+		const n = 9 + ((r() * 5) | 0);
+		for (let i = 0; i < n; i++) {
+			const a = r() * Math.PI * 2, d = r() * 0.7;
+			const h = 1.0 + r() * 0.8;
+			const x = Math.cos(a) * d, z = Math.sin(a) * d;
+			const g = new THREE.ConeGeometry(0.035, h, 3);
+			g.translate(0, h / 2, 0);
+			g.rotateZ((r() - 0.5) * 0.35);
+			g.rotateX((r() - 0.5) * 0.35);
+			g.translate(x, 0, z);
+			parts.push([swayUp(g, 0, h, 0.16, 1.5), i % 3 ? "#8fa34a" : "#a6b25a"]);
+			if (i % 3 === 0) parts.push([swayUp(place(cyl(0.05, 0.05, 0.22, 5), x, h + 0.02, z), 0, h, 0.16, 1.5), "#7a5236"]);
+		}
+		return parts;
+	},
+	// A groundnut field of the Baol: ridges of red earth, a low bush every step along them
+	field(r) {
+		const parts = [];
+		const rows = 4;
+		for (let j = 0; j < rows; j++) {
+			const z = (j - (rows - 1) / 2) * 0.8;
+			parts.push([place(new THREE.BoxGeometry(3.6, 0.12, 0.42), 0, 0.06, z), "#b9824a"]);
+			for (let i = 0; i < 7; i++) {
+				const x = (i - 3) * 0.5 + (r() - 0.5) * 0.08;
+				parts.push([swayUp(place(leaves(r, 0.2 + r() * 0.05, 0.7), x, 0.2, z), 0.1, 0.3, 0.025, 1), j % 2 ? "#6f9a3a" : "#7ea94a"]);
+			}
+		}
+		return parts;
 	},
 	salt(r) {
 		return [
@@ -257,6 +377,27 @@ const KINDS = {
 };
 
 const flat = (g) => (g.index ? g.toNonIndexed() : g);
+
+// A tuft of grass: a few thin blades leaning out, their tips in the wind
+function tuft(r) {
+	const parts = [];
+	const n = 6 + ((r() * 4) | 0);
+	const color = GRASS_COLORS[(r() * GRASS_COLORS.length) | 0];
+	for (let i = 0; i < n; i++) {
+		const h = 0.26 + r() * 0.34;
+		const g = new THREE.ConeGeometry(0.045, h, 3, 1, true);
+		g.scale(1, 1, 0.35);
+		g.translate(0, h / 2, 0);
+		g.rotateZ(0.25 + r() * 0.35);
+		g.rotateY(r() * Math.PI * 2);
+		parts.push([swayUp(g, 0, h, 0.05, 1.5), color]);
+	}
+	return parts;
+}
+// Grass has no ink line (it would be thicker than the blades) and casts no shadow
+const GRASS_COLORS = ["#a3b04f", "#c2b25e", "#8fa848"];
+// The islands whose ground grows grass between the decor, and how thick
+const GRASS = { saintlouis: 1, louga: 0.8, diourbel: 1, thies: 0.6 };
 
 // Alkebu bumps into whatever stands between her ankles and the top of her braids
 const ANKLE = 0.25;
@@ -318,7 +459,8 @@ function footprint(geo, out, low = ANKLE) {
 		u0 = Math.min(u0, u); u1 = Math.max(u1, u);
 		v0 = Math.min(v0, v); v1 = Math.max(v1, v);
 	}
-	const half = (v1 - v0) / 2;
+	// A flat or very thin part still gets circles of a sensible size, and not too many of them
+	const half = Math.max(0.15, (v1 - v0) / 2);
 	const vc = (v0 + v1) / 2;
 	const at = (u) => ({ x: mx + u * ux - vc * uz, z: mz + u * uz + vc * ux });
 	if (u1 - u0 <= 2.6 * half) {
@@ -328,7 +470,7 @@ function footprint(geo, out, low = ANKLE) {
 		out.push({ ...c, r });
 		return;
 	}
-	const count = Math.ceil((u1 - u0 - 2 * half) / half) + 1;
+	const count = Math.min(40, Math.ceil((u1 - u0 - 2 * half) / half) + 1);
 	for (let i = 0; i < count; i++) out.push({ ...at(u0 + half + ((u1 - u0 - 2 * half) * i) / (count - 1)), r: half });
 }
 
@@ -345,11 +487,12 @@ function volume(geo, out) {
 }
 
 // How much ground each kind needs around its centre when the decor is laid out
-const ROOM = { baobab: 1.5, hut: 3.05, palm: 1.4, dune: 1.7, acacia: 1.7, hill: 1.7, rock: 1.4, salt: 1.5, stones: 1.7, house: 1.5 };
+const ROOM = { baobab: 1.6, hut: 3.05, palm: 1.4, dune: 1.7, acacia: 1.9, hill: 1.7, rock: 1.4, salt: 1.5, stones: 1.7, house: 1.5, reeds: 1.1, field: 2.3 };
 
 
 // Dunes are soft: she may tread on their low rim, only their body stops her
-const LOW = { dune: 0.55 };
+// Reeds and fields she walks through: nothing of them stands in her way, or in the camera's
+const LOW = { dune: 0.55, reeds: Infinity, field: Infinity };
 
 function buildDecor(region, inner, ground, avoid) {
 	const r = rng(hash(region.id));
@@ -385,19 +528,42 @@ function buildDecor(region, inner, ground, avoid) {
 			new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * Math.PI * 2, 0)),
 			new THREE.Vector3(k, k, k),
 		);
-		for (const [geo, color] of KINDS[kind](r, ground)) {
-			const g = flat(geo);
+		for (const [geo, color, soft] of KINDS[kind](r, ground)) {
+			const g = stillIfUnset(flat(geo));
 			g.applyMatrix4(m);
-			footprint(g, colliders, LOW[kind]);
-			volume(g, volumes);
+			if (LOW[kind] !== Infinity) {
+				if (!soft) footprint(g, colliders, LOW[kind]);
+				volume(g, volumes);
+			}
 			if (!byColor.has(color)) byColor.set(color, []);
 			byColor.get(color).push(g);
 		}
 	}
+	// Grass between everything, kept off the open ground around the statue and out of the cases
+	const thick = GRASS[region.id] || 0;
+	const tufts = Math.round(Math.min(380, area / 3) * thick);
+	for (let i = 0, tries = 0; i < tufts && tries < tufts * 12; tries++) {
+		const x = minX + r() * (maxX - minX);
+		const z = minZ + r() * (maxZ - minZ);
+		if (!pointIn(inner, x, z) || edgeDist(inner, x, z) < 0.8) continue;
+		if (avoid.some((a) => Math.hypot(a.x - x, a.z - z) < a.r * 0.6)) continue;
+		if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < (s.kind === "hut" ? 2.3 : s.kind === "field" ? 2.2 : 0.9))) continue;
+		const m = new THREE.Matrix4().compose(V3(x, 0, z), new THREE.Quaternion(), V3(1, 0.8 + r() * 0.5, 1));
+		for (const [geo, color] of tuft(r)) {
+			const g = stillIfUnset(flat(geo));
+			g.applyMatrix4(m);
+			if (!byColor.has(color)) byColor.set(color, []);
+			byColor.get(color).push(g);
+		}
+		i++;
+	}
 	const meshes = [];
 	for (const [color, list] of byColor) {
-		const mesh = new THREE.Mesh(mergeGeometries(list), paintable(color));
-		mesh.castShadow = true;
+		const grass = GRASS_COLORS.includes(color);
+		const mat = windy(paintable(color));
+		if (grass) noOutline(mat);
+		const mesh = windyMesh(new THREE.Mesh(mergeGeometries(list), mat));
+		mesh.castShadow = !grass;
 		mesh.receiveShadow = true;
 		meshes.push(mesh);
 	}
@@ -409,6 +575,9 @@ function buildStatue(id) {
 	const stone = toon("#a59d92");
 	const dark = toon("#7d766d");
 	const g = new THREE.Group();
+	// Its cloth moves in the wind once it wakes: still as stone while grey
+	const wind = { value: 0 };
+	g.userData.wind = wind;
 	const add = (geo, mat, x, y, z) => {
 		const m = new THREE.Mesh(geo, mat);
 		m.position.set(x, y, z);
@@ -422,7 +591,7 @@ function buildStatue(id) {
 	const tinted = (colors, stone = "#a59d92") => (part) => {
 		const key = `${part}/${colors[part]}/${stone}`;
 		if (!cache.has(key)) {
-			const m = toon(stone);
+			const m = windy(toon(stone), wind);
 			m.userData.locked = new THREE.Color(stone);
 			m.userData.open = new THREE.Color(colors[part]);
 			cache.set(key, m);
@@ -827,6 +996,7 @@ export function buildWorld(scene) {
 					r.paint = Math.min(1, Math.max(0, r.paint + Math.sign(target - r.paint) * dt * 0.6));
 					for (const m of r.mats) setPaint(m, r.paint);
 				}
+				if (r.statue.userData.wind) r.statue.userData.wind.value = r.paint;
 				r.lift += (r.liftTarget - r.lift) * Math.min(1, dt * 8);
 				r.group.position.y = r.lift;
 			}
