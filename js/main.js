@@ -974,6 +974,39 @@ function updatePlay(dt, inp) {
 	const near = a && a.spot.distanceTo(player.pos) < 4.2;
 	showPrompt(near ? (a.def.id === "saintlouis" ? "Réveiller la statue" : "Écouter le griot") : null);
 	if (near && (inp.pressed.has("KeyE") || inp.pressed.has("Enter"))) openDialog(a);
+	drawGoal(a, near);
+}
+
+// The next thing to do, always in view: reach the statue in the light, or fly to the kingdom that waits
+const goalEl = $("goal");
+let goalKey = "";
+function drawGoal(a, near) {
+	let key, html;
+	if (!a) {
+		key = "end";
+		html = done.size ? (touch ? "Touche Sous-verres pour revoir tes tableaux" : "Revois tes sous-verres <small>(V)</small>") : "";
+	} else if (near) {
+		key = "near";
+		html = "";
+	} else if (player.region === a) {
+		// Rounded to 5 m so the text does not flicker every frame
+		const m = Math.max(5, Math.round(a.spot.distanceTo(player.pos) / 5) * 5);
+		key = `here:${a.def.id}:${m}`;
+		html = `Rejoins ${a.def.figure} dans la lumière <small>${m} m</small>`;
+	} else {
+		key = `away:${a.def.id}`;
+		html = touch ? `Touche Carte et vole vers ${a.def.the}` : `Ouvre la carte <small>(M)</small> et vole vers ${a.def.the}`;
+	}
+	if (key === goalKey) return;
+	// A new objective (not just a new distance) gets a short pulse
+	const fresh = key.split(":")[0] + key.split(":")[1] !== goalKey.split(":")[0] + goalKey.split(":")[1];
+	goalKey = key;
+	goalEl.innerHTML = html;
+	if (fresh && html) {
+		goalEl.classList.remove("fresh");
+		void goalEl.offsetWidth;
+		goalEl.classList.add("fresh");
+	}
 }
 
 // While she walks, the camera swings back behind her on its own. Turning it by hand (mouse, finger)

@@ -89,6 +89,33 @@ body.touchscreen .label i { width: 18px; height: 18px; font-size: 11px; }
 	text-shadow: 0 3px 0 var(--ink);
 }
 .title b { color: var(--gold-hi); font-weight: 400; }
+/* What to do next, under the title: shown while she walks only */
+.goal {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	margin: 6px 0 0;
+	max-width: min(440px, calc(100vw - 40px));
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 12px 6px 10px;
+	border-radius: 999px;
+	background: rgba(26, 16, 10, 0.6);
+	border: 1.5px solid rgba(233, 183, 48, 0.45);
+	font-size: 14px;
+	font-weight: 700;
+	color: var(--cream);
+	opacity: 0;
+	transform: translateY(-4px);
+	transition: opacity 0.35s, transform 0.35s;
+}
+.goal::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gold-hi); box-shadow: 0 0 0 3px rgba(233, 183, 48, 0.25); }
+.goal small { font-weight: 600; opacity: 0.7; margin-left: 2px; white-space: nowrap; }
+.goal.fresh::before { animation: goal-pulse 1s ease-out 3; }
+@keyframes goal-pulse { 50% { box-shadow: 0 0 0 7px rgba(233, 183, 48, 0); } }
+body[data-mode="play"] .goal:not(:empty) { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .goal, .goal.fresh::before { transition: none; animation: none; } }
 .pips {
 	display: flex;
 	gap: 7px;
@@ -1015,6 +1042,7 @@ body[data-mode="play"] .map-btn, body[data-mode="map"] .map-btn { display: block
 @media (max-width: 760px) and (orientation: portrait) {
 	.hud-top { top: calc(10px + env(safe-area-inset-top)); left: 12px; right: 12px; }
 	.title { font-size: 17px; white-space: nowrap; }
+	.goal { font-size: 12.5px; padding: 5px 10px 5px 9px; max-width: calc(100vw - 24px); }
 	.title-screen { background-position: center, 24% center, center; }
 	.pips { gap: 4px; padding: 7px 9px; }
 	.pip { width: 8px; height: 8px; }
