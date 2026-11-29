@@ -527,7 +527,7 @@ const HINTS = {
 	strategy: [["ZQSD", "avancer"], ["Clic", "case voisine"], ...(DEV_SITE ? [["Espace", "attendre"]] : []), ["R", "recommencer"], ["Échap", "quitter"]],
 	puzzle: [["ZQSD", "marcher"], ["1 2 3", "répondre"], ["Entrée", "continuer"], ["Échap", "quitter"]],
 	skill: [["← →", "changer de voie"], ["↑", "sauter"], ["Échap", "quitter"]],
-	weave: [["Clic", "prendre / poser une bande"], ["↑ ↓", "choisir"], ["Espace", "prendre / poser"], ["Échap", "quitter"]],
+	weave: [["Clic", "glisser un carré"], ["ZQSD", "pousser vers le vide"], ["Échap", "quitter"]],
 };
 // Modes where the mouse turns the camera; the others need the cursor
 const LOOK = new Set(["play", "dialog", "fly"]);
@@ -593,9 +593,9 @@ const LINES = {
 		["Alkebu", "Un homme de pierre avec un livre... et un grand métier à tisser à côté de lui."],
 		["Le griot de la relique", "Nous sommes à Thiès, au cœur du Diander. Cet homme, c'est Léopold Sédar Senghor, poète et premier président du Sénégal."],
 		["La lissière de Thiès", "Bienvenue à la manufacture, petite. Ici, on tisse des tapisseries d'après les tableaux de nos peintres."],
-		["La lissière de Thiès", "Mais regarde : la tapisserie s'est défaite et ses bandes sont toutes mélangées."],
-		["La lissière de Thiès", "Suis le carton du peintre. Touche deux bandes pour les échanger, jusqu'à ce que chacune retrouve sa place."],
-		["Alkebu", "Bande après bande. J'y vais."],
+		["La lissière de Thiès", "Mais regarde : la tapisserie a été découpée en neuf carrés, tout mélangés, et le dernier a disparu."],
+		["La lissière de Thiès", "Suis le carton du peintre. Fais glisser les carrés dans la case vide, jusqu'à ce que chacun retrouve sa place."],
+		["Alkebu", "Carré après carré. J'y vais."],
 	],
 	dakar: [
 		["Alkebu", "La mer ! Et ce pêcheur de pierre qui regarde le large..."],
@@ -836,11 +836,12 @@ const tapestry = createTapestryChallenge({
 	alkebu,
 	camera,
 	pointer: input.pointer,
+	showSolution: DEV_SITE,
 	onWin(stats) {
 		const r = world.regions.get("thies");
 		openDialog(r, STORY_THIES, () => {
 			completeActive(r);
-			toast("Le Diander est réveillé", stats.moves <= stats.best ? `${stats.moves} échanges, sans un faux pas` : `${stats.moves} échanges (le moins possible : ${stats.best})`);
+			toast("Le Diander est réveillé", stats.moves <= stats.best ? `${stats.moves} coups, sans un faux pas` : `${stats.moves} coups (le moins possible : ${stats.best})`);
 			// The car rapide takes her on to the sea
 			setTimeout(() => mode === "play" && travel(world.regions.get("dakar")), 2200);
 		});
@@ -980,7 +981,23 @@ function toggleMap() {
 }
 for (const b of document.querySelectorAll("[data-zoom]")) b.addEventListener("click", () => zoomMap(Number(b.dataset.zoom)));
 
-const flight = createFlight({ scene, world, alkebu, camera });
+// Nothing raised on the islands between two points: the car rapide's camera keeps it in view with this
+const _clearRay = new THREE.Raycaster();
+_clearRay.firstHitOnly = true;
+const _clearDir = new THREE.Vector3();
+function clearBetween(from, to) {
+	const r = world.regionAt(to.x, to.z) || world.regionAt(from.x, from.z);
+	if (!r) return true;
+	_clearDir.copy(from).sub(to);
+	const len = _clearDir.length();
+	if (len < 1e-3) return true;
+	_clearRay.set(to, _clearDir.divideScalar(len));
+	_clearRay.far = len;
+	const list = world.landmarks.blockers.length ? [...r.blockers, ...world.landmarks.blockers] : r.blockers;
+	list.forEach(withBounds);
+	return !_clearRay.intersectObjects(list, false).length;
+}
+const flight = createFlight({ scene, world, alkebu, camera, clear: clearBetween });
 
 function travel(region) {
 	setHover(null);

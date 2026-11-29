@@ -18,7 +18,8 @@ const angleLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) 
 // An offset given in car space, turned to world space
 const turn = (x, y, z, yaw) => new THREE.Vector3(x * Math.cos(yaw) + z * Math.sin(yaw), y, -x * Math.sin(yaw) + z * Math.cos(yaw));
 
-export function createFlight({ scene, world, alkebu, camera }) {
+// clear(from, to): true when nothing raised on the islands (a loom, a board) stands between two points
+export function createFlight({ scene, world, alkebu, camera, clear = () => true }) {
 	const car = createCarRapide();
 	car.group.visible = false;
 	scene.add(car.group);
@@ -356,6 +357,34 @@ export function createFlight({ scene, world, alkebu, camera }) {
 		}
 	}
 
+	// On the ground the camera keeps the side it had when she called the car, turned around the scene
+	// as little as it takes to see both the car and Alkebu: after the Diander the loom stands next to her,
+	// and it must not hide the car. Picked once per trip, so the view does not swing about.
+	const TURNS = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.6, -2.6, Math.PI];
+	const _seeCar = new THREE.Vector3();
+	const _seeHer = new THREE.Vector3();
+	const _eye = new THREE.Vector3();
+	const shotEye = (out, look, yaw) => out.set(Math.sin(yaw) * Math.cos(0.42), Math.sin(0.42), Math.cos(yaw) * Math.cos(0.42)).multiplyScalar(12).add(look);
+	function groundTurn(r, look) {
+		_seeCar.copy(r.land1).setY(1.4);
+		_seeHer.copy(r.from).setY(1.1);
+		for (const a of TURNS) {
+			shotEye(_eye, look, r.camYaw + a);
+			if (!carInFront(_eye, _seeHer, r.land1) && clear(_eye, _seeCar) && clear(_eye, _seeHer)) return a;
+		}
+		return 0;
+	}
+	// The car itself would hide her: it stands across the line from the camera to her, on the ground
+	const CAR_REACH = 2.6;
+	function carInFront(eye, her, at) {
+		const dx = her.x - eye.x;
+		const dz = her.z - eye.z;
+		const l = dx * dx + dz * dz;
+		const t = l ? ((at.x - eye.x) * dx + (at.z - eye.z) * dz) / l : 0;
+		if (t <= 0 || t >= 1) return false;
+		return Math.hypot(eye.x + dx * t - at.x, eye.z + dz * t - at.z) < CAR_REACH;
+	}
+
 	// Beside the car on the ground, behind it in the air
 	const _gT = new THREE.Vector3();
 	const _gL = new THREE.Vector3();
@@ -364,7 +393,8 @@ export function createFlight({ scene, world, alkebu, camera }) {
 	function groundShot(r, target, look) {
 		const mid = r.land1.clone().lerp(r.from, 0.5);
 		look.copy(mid).setY(1.4);
-		target.set(Math.sin(r.camYaw) * Math.cos(0.42), Math.sin(0.42), Math.cos(r.camYaw) * Math.cos(0.42)).multiplyScalar(12).add(look);
+		if (r.turn1 === undefined) r.turn1 = groundTurn(r, look);
+		shotEye(target, look, r.camYaw + r.turn1);
 	}
 	// Already where the play camera will be once she has her place: behind her, facing the statue,
 	// so handing her back control moves nothing

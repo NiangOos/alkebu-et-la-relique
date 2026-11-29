@@ -1,53 +1,107 @@
-// "La tapisserie de Thiès": the Diander challenge.
-// A loom stands next to Senghor's statue, its tapestry cut into bands that got mixed up.
-// Pick two bands to swap them until the picture matches the painter's cartoon shown in the panel.
-// A band back in its place locks with a gold thread, and the statue takes its colours back as they lock.
+// "La tapisserie de Thiès": the Diander challenge, a sliding puzzle (taquin) of 3 by 3.
+// A loom stands next to Senghor's statue. Its tapestry was cut into nine squares and the last one went missing:
+// slide the eight others through the empty square until the picture matches the painter's cartoon shown in the panel.
+// A square in its place shows a gold thread, the statue takes its colours back as the picture comes together,
+// and once it is whole the ninth square is woven back in.
 import * as THREE from "three";
 import { toon, noOutline, setPaint } from "./toon.js";
 import { getEngine, sting, kora } from "./audio.js";
 
-const BANDS = 6;
+const N = 3;
+const CELLS = N * N;
+// The empty square of the solved picture: bottom right
+const HOLE = CELLS - 1;
 const W = 3.4;
 const H = 3.4;
-const BAND_H = H / BANDS;
-const GAP = 0.06;
+const S = W / N;
+const GAP = 0.05;
 // Where things stand, across (a, to the right as seen from Alkebu) and out from the statue (b)
 const LOOM_A = 3.8;
 const LOOM_B = 3.0;
 const BOTTOM = 0.9;
 const STAND = [1.7, 5.4];
-const NOTES = [392, 440, 523.25, 587.33, 659.25, 783.99];
-const SWAP_TIME = 0.35;
+const NOTES = [392, 440, 523.25, 587.33, 659.25, 783.99, 880, 987.77];
+const SLIDE_TIME = 0.16;
+// How far from solved the puzzle starts, in fewest moves: long enough to think, short enough for a child
+const SHUFFLE = [14, 18];
 const smooth = (t) => t * t * (3 - 2 * t);
 
-// A random order where no band starts in its own place
-function derangement(n) {
+const rowOf = (i) => Math.floor(i / N);
+const colOf = (i) => i % N;
+function neighbours(i) {
+	const r = rowOf(i);
+	const c = colOf(i);
+	const out = [];
+	if (r > 0) out.push(i - N);
+	if (r < N - 1) out.push(i + N);
+	if (c > 0) out.push(i - 1);
+	if (c < N - 1) out.push(i + 1);
+	return out;
+}
+
+// The shortest way from a board to solved (IDA*, guided by how far each square is from home):
+// the cells whose square slides into the empty one, in order
+function solve(board) {
+	const b = board.slice();
+	const manhattan = () => b.reduce((s, k, i) => (k === HOLE ? s : s + Math.abs(rowOf(k) - rowOf(i)) + Math.abs(colOf(k) - colOf(i))), 0);
+	let bound = manhattan();
+	const path = [];
+	const search = (g, h, prev) => {
+		const est = manhattan();
+		if (est === 0) return g;
+		if (g + est > bound) return -(g + est);
+		let next = Infinity;
+		for (const n of neighbours(h)) {
+			if (n === prev) continue;
+			[b[h], b[n]] = [b[n], b[h]];
+			path.push(n);
+			const r = search(g + 1, n, h);
+			if (r >= 0) return r;
+			path.pop();
+			[b[h], b[n]] = [b[n], b[h]];
+			next = Math.min(next, -r);
+		}
+		return -next;
+	};
 	for (;;) {
-		const a = [...Array(n).keys()];
-		for (let i = n - 1; i > 0; i--) {
-			const j = Math.floor(Math.random() * (i + 1));
-			[a[i], a[j]] = [a[j], a[i]];
-		}
-		if (a.every((v, i) => v !== i)) return a;
+		const r = search(0, b.indexOf(HOLE), -1);
+		if (r >= 0) return path;
+		bound = -r;
 	}
 }
 
-// The fewest swaps that sort an order: one less than the length of each cycle
-function fewestSwaps(order) {
-	const seen = new Set();
-	let swaps = 0;
-	for (let i = 0; i < order.length; i++) {
-		let len = 0;
-		for (let j = i; !seen.has(j); j = order[j]) {
-			seen.add(j);
-			len++;
-		}
-		if (len) swaps += len - 1;
-	}
-	return swaps;
+// The same way as arrows: the direction each square slides, which is also the key that moves it
+function arrows(board) {
+	let h = board.indexOf(HOLE);
+	return solve(board).map((n) => {
+		const dr = rowOf(h) - rowOf(n);
+		const dc = colOf(h) - colOf(n);
+		h = n;
+		return dr < 0 ? "↑" : dr > 0 ? "↓" : dc < 0 ? "←" : "→";
+	});
 }
 
-export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit }) {
+// A random board, reached by sliding from solved so it can always be solved, whose fewest moves fall in SHUFFLE
+function shuffled() {
+	for (;;) {
+		const board = [...Array(CELLS).keys()];
+		let h = HOLE;
+		let prev = -1;
+		const steps = 30 + Math.floor(Math.random() * 30);
+		for (let i = 0; i < steps; i++) {
+			const options = neighbours(h).filter((n) => n !== prev);
+			const n = options[Math.floor(Math.random() * options.length)];
+			[board[h], board[n]] = [board[n], board[h]];
+			prev = h;
+			h = n;
+		}
+		const best = solve(board).length;
+		if (best >= SHUFFLE[0] && best <= SHUFFLE[1]) return { board, best };
+	}
+}
+
+// showSolution: on /dev, the panel spells out the fastest way from the board as it stands
+export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit, showSolution = false }) {
 	const panel = document.getElementById("tapestry");
 	const $ = (sel) => panel.querySelector(sel);
 
@@ -59,10 +113,11 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 	let finale = 0;
 	let moves = 0;
 	let best = 0;
-	let picked = null;
-	let cursor = -1;
+	let most = 0;
 	let msgTime = 0;
 	let kept = false;
+	// board[cell] = the square sitting there; HOLE marks the empty cell
+	let board = [...Array(CELLS).keys()];
 	const f = new THREE.Vector3(0, 0, 1);
 	const right = new THREE.Vector3(1, 0, 0);
 	const origin = new THREE.Vector3();
@@ -101,36 +156,55 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		t.position.set(-W / 2 + (i / 16) * W, BOTTOM + H + 0.22, 0.02);
 		loom.add(t);
 	}
+	// Behind the squares, the bare warp: what shows through the empty one
+	const warpBack = (() => {
+		const c = document.createElement("canvas");
+		c.width = c.height = 128;
+		const g = c.getContext("2d");
+		g.fillStyle = "#5a3a22";
+		g.fillRect(0, 0, 128, 128);
+		g.strokeStyle = "#e9dcbc";
+		g.lineWidth = 2;
+		for (let x = 4; x < 128; x += 8) {
+			g.beginPath();
+			g.moveTo(x, 0);
+			g.lineTo(x, 128);
+			g.stroke();
+		}
+		const t = new THREE.CanvasTexture(c);
+		t.colorSpace = THREE.SRGBColorSpace;
+		t.wrapS = t.wrapT = THREE.RepeatWrapping;
+		t.repeat.set(3, 3);
+		return t;
+	})();
+	const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: warpBack }));
+	back.position.set(0, BOTTOM + H / 2, -0.01);
+	loom.add(back);
 
-	// The bands, each showing its own slice of the picture
+	const cellX = (i) => -W / 2 + (colOf(i) + 0.5) * S;
+	const cellY = (i) => BOTTOM + H - (rowOf(i) + 0.5) * S;
+
+	// The squares, each showing its own part of the picture; the ninth one only comes back at the end
 	const glowMat = noOutline(new THREE.MeshBasicMaterial({ color: "#ffd23a", transparent: true, opacity: 0, depthWrite: false }));
-	const bands = Array.from({ length: BANDS }, (_, k) => {
-		const geo = new THREE.PlaneGeometry(W, BAND_H);
+	const tiles = Array.from({ length: CELLS }, (_, k) => {
+		const geo = new THREE.PlaneGeometry(S, S);
 		const uv = geo.attributes.uv;
-		for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (k + 1 - uv.getY(i)) / BANDS);
-		const mesh = new THREE.Mesh(geo, cloth);
-		mesh.userData.band = k;
-		const glow = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.16, BAND_H + 0.12), glowMat.clone());
-		glow.position.z = -0.03;
+		for (let i = 0; i < uv.count; i++) {
+			uv.setX(i, (colOf(k) + uv.getX(i)) / N);
+			uv.setY(i, 1 - (rowOf(k) + 1 - uv.getY(i)) / N);
+		}
+		const mat = k === HOLE ? cloth.clone() : cloth;
+		if (k === HOLE) mat.transparent = true;
+		const mesh = new THREE.Mesh(geo, mat);
+		mesh.userData.tile = k;
+		const glow = new THREE.Mesh(new THREE.PlaneGeometry(S + 0.1, S + 0.1), glowMat.clone());
+		glow.position.z = -0.02;
 		const g = new THREE.Group();
 		g.add(glow, mesh);
 		loom.add(g);
-		// A gold bead on each post once the band is back in its place
-		return { k, slot: k, g, mesh, glow, y: 0, from: 0, to: 0, t: 1, lift: 0, locked: false };
+		return { k, cell: k, g, mesh, glow, x: 0, y: 0, fromX: 0, fromY: 0, t: 1 };
 	});
-	const beadMat = toon("#e9b730", { emissive: new THREE.Color("#6a4a00") });
-	const beads = Array.from({ length: BANDS }, (_, i) =>
-		[-1, 1].map((s) => {
-			const b = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), beadMat);
-			b.position.set(s * (W / 2 + 0.25), slotY(i), 0.14);
-			b.visible = false;
-			loom.add(b);
-			return b;
-		}),
-	);
-	function slotY(i) {
-		return BOTTOM + H - (i + 0.5) * BAND_H;
-	}
+	const movable = () => tiles.filter((t) => t.k !== HOLE);
 
 	// ---------- Statue colours ----------
 
@@ -148,13 +222,30 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		msg.className = "msg" + (text ? " on" : "") + (kind ? ` ${kind}` : "");
 		msgTime = clock;
 	}
-	const placed = () => bands.filter((b) => b.locked).length;
+	const placed = () => movable().filter((t) => t.cell === t.k).length;
+	const solution = showSolution ? Object.assign(document.createElement("p"), { className: "solution" }) : null;
+	if (solution) $(".stats").after(solution);
 	function drawStats() {
-		$(".placed b").textContent = `${placed()} / ${BANDS}`;
+		$(".placed b").textContent = `${placed()} / ${CELLS - 1}`;
 		$(".moves b").textContent = String(moves);
+		if (solution) {
+			const list = mode === "play" || mode === "off" ? arrows(board) : [];
+			solution.innerHTML = list.length ? `<small>Dev · solution en ${list.length} coups</small>${list.join(" ")}` : "";
+		}
 	}
 
 	// ---------- Flow ----------
+
+	function setBoard(b) {
+		board = b.slice();
+		board.forEach((k, cell) => {
+			const t = tiles[k];
+			t.cell = cell;
+			t.x = t.fromX = cellX(cell);
+			t.y = t.fromY = cellY(cell);
+			t.t = 1;
+		});
+	}
 
 	function start(r, p, toward) {
 		region = r;
@@ -171,20 +262,16 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		loom.rotation.y = Math.atan2(f.x, f.z);
 		region.group.add(loom);
 
-		const order = derangement(BANDS);
-		best = fewestSwaps(order);
-		order.forEach((k, slot) => {
-			const b = bands[k];
-			b.slot = slot;
-			b.y = b.from = b.to = slotY(slot);
-			b.t = 1;
-			b.lift = 0;
-			b.locked = false;
-			b.g.scale.set(1, 1, 1);
-			b.mesh.scale.y = (BAND_H - GAP) / BAND_H;
-			b.glow.material.opacity = 0;
-		});
-		for (const pair of beads) for (const b of pair) b.visible = false;
+		const s = shuffled();
+		best = s.best;
+		setBoard(s.board);
+		for (const t of tiles) {
+			t.mesh.scale.setScalar((S - GAP) / S);
+			t.glow.material.opacity = 0;
+		}
+		const ninth = tiles[HOLE];
+		ninth.g.visible = false;
+		ninth.mesh.material.opacity = 0;
 
 		stages = region.statue.userData.stages;
 		painted = stages.map(() => 0);
@@ -198,8 +285,7 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		alkebu.group.rotation.y = player.facing;
 
 		moves = 0;
-		picked = null;
-		cursor = -1;
+		most = placed();
 		clock = 0;
 		finale = 0;
 		drawStats();
@@ -228,57 +314,57 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		onQuit();
 	}
 
-	const bandAt = (slot) => bands.find((b) => b.slot === slot);
+	const sliding = () => tiles.some((t) => t.t < 1);
+	const holeCell = () => board.indexOf(HOLE);
 
-	function pick(b) {
-		if (mode !== "play" || !b || b.locked || b.t < 1) return;
-		if (!picked) {
-			picked = b;
-			kora(engine, NOTES[b.slot], engine.ctx.currentTime, 0.5);
-			return;
-		}
-		if (picked === b) {
-			picked = null;
-			return;
-		}
-		swap(picked, b);
-		picked = null;
-	}
-
-	function swap(a, b) {
+	// Slides the square in `cell` into the empty one, if they touch
+	function slide(cell) {
+		if (mode !== "play" || cell < 0 || cell >= CELLS || sliding()) return false;
+		const h = holeCell();
+		if (!neighbours(h).includes(cell)) return false;
+		const t = tiles[board[cell]];
+		[board[cell], board[h]] = [board[h], board[cell]];
+		t.cell = h;
+		t.fromX = t.x;
+		t.fromY = t.y;
+		t.t = 0;
+		tiles[HOLE].cell = cell;
 		moves++;
-		[a.slot, b.slot] = [b.slot, a.slot];
-		for (const x of [a, b]) {
-			x.from = x.y;
-			x.to = slotY(x.slot);
-			x.t = 0;
-		}
-		const before = placed();
-		for (const x of [a, b]) if (x.slot === x.k) lock(x);
+
+		const before = most;
 		const now = placed();
-		if (now > before) {
-			kora(engine, NOTES[(now - 1) % NOTES.length] * 2, engine.ctx.currentTime + 0.25, 0.8);
-			say(now === BANDS ? "La tapisserie est entière !" : now - before > 1 ? "Deux bandes d'un coup !" : "Une bande à sa place.", "good");
-		} else {
-			kora(engine, 220, engine.ctx.currentTime, 0.5);
-			if (moves > best + 3 && clock - msgTime > 4) say("Regarde le carton : de haut en bas, le soleil, le baobab, les femmes, les cases, la frise.");
-		}
-		if (now >= 2) paintStage(0);
-		if (now >= 4) paintStage(1);
+		most = Math.max(most, now);
+		if (t.cell === t.k) {
+			kora(engine, NOTES[(now - 1) % NOTES.length] * 2, engine.ctx.currentTime + 0.05, 0.7);
+			if (now > before && now < CELLS - 1) say(now >= 6 ? "Presque ! Encore un effort." : "Un carré à sa place.", "good");
+		} else kora(engine, NOTES[colOf(h) + rowOf(h)], engine.ctx.currentTime, 0.35);
+		if (moves > best + 24 && clock - msgTime > 8) say("Astuce : range d'abord la rangée du haut, puis le reste en tournant autour de la case vide.");
+		if (most >= 3) paintStage(0);
+		if (most >= 6) paintStage(1);
 		drawStats();
-		if (now === BANDS) finish();
+		if (now === CELLS - 1) finish();
+		return true;
 	}
 
-	function lock(b) {
-		b.locked = true;
-		for (const bead of beads[b.slot]) bead.visible = true;
+	// Arrow keys push a square toward the empty cell: ← moves the square on its right, and so on
+	function push(dr, dc) {
+		const h = holeCell();
+		const r = rowOf(h) - dr;
+		const c = colOf(h) - dc;
+		if (r < 0 || r >= N || c < 0 || c >= N) return;
+		slide(r * N + c);
 	}
 
 	function finish() {
 		mode = "finale";
 		finale = 0;
-		cursor = -1;
 		sting(engine, true);
+		say("La tapisserie est entière !", "good");
+		const ninth = tiles[HOLE];
+		ninth.cell = HOLE;
+		ninth.x = cellX(HOLE);
+		ninth.y = cellY(HOLE);
+		ninth.g.visible = true;
 		paintStage(0);
 		paintStage(1);
 		paintStage(2);
@@ -288,16 +374,20 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 
 	const ray = new THREE.Raycaster();
 	const ndc = new THREE.Vector2();
-	function bandUnder(x, y) {
+	function tileUnder(x, y) {
 		ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
 		ray.setFromCamera(ndc, camera);
-		const hit = ray.intersectObjects(bands.map((b) => b.mesh), false)[0];
-		return hit ? bands[hit.object.userData.band] : null;
+		const hit = ray.intersectObjects(movable().map((t) => t.mesh), false)[0];
+		return hit ? tiles[hit.object.userData.tile] : null;
 	}
+	const canSlide = (t) => t && neighbours(holeCell()).includes(t.cell);
 
-	const UP = ["ArrowUp", "KeyW", "KeyZ"];
-	const DOWN = ["ArrowDown", "KeyS"];
-	const any = (inp, codes) => codes.some((c) => inp.pressed.has(c));
+	const KEYS = [
+		[["ArrowUp", "KeyW"], -1, 0],
+		[["ArrowDown", "KeyS"], 1, 0],
+		[["ArrowLeft", "KeyA"], 0, -1],
+		[["ArrowRight", "KeyD"], 0, 1],
+	];
 
 	function update(dt, inp) {
 		if (mode === "off") return;
@@ -305,43 +395,27 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		if (mode === "play" && inp.pressed.has("Escape")) return quit();
 
 		if (mode === "play") {
-			// Keyboard: a cursor moves over the free bands, Space or Enter takes and drops
-			const free = bands.filter((b) => !b.locked).map((b) => b.slot).sort((x, y) => x - y);
-			const step = any(inp, DOWN) ? 1 : any(inp, UP) ? -1 : 0;
-			if (step) {
-				if (cursor < 0 || !free.includes(cursor)) cursor = free[step > 0 ? 0 : free.length - 1];
-				else cursor = free[(free.indexOf(cursor) + step + free.length) % free.length];
-			}
-			if (cursor >= 0 && !free.includes(cursor)) cursor = free[0] ?? -1;
-			if ((inp.pressed.has("Space") || inp.pressed.has("Enter")) && cursor >= 0) pick(bandAt(cursor));
-			for (let i = 0; i < BANDS; i++) if (inp.pressed.has(`Digit${i + 1}`)) pick(bandAt(i));
+			for (const [codes, dr, dc] of KEYS) if (codes.some((c) => inp.pressed.has(c))) push(dr, dc);
 			if (inp.click) {
-				const b = bandUnder(inp.click.x, inp.click.y);
-				if (b) {
-					cursor = -1;
-					pick(b);
-				} else picked = null;
+				const t = tileUnder(inp.click.x, inp.click.y);
+				if (t && !slide(t.cell) && !sliding()) kora(engine, 196, engine.ctx.currentTime, 0.25);
 			}
 			if (clock - msgTime > 3 && $(".msg").textContent) say("");
 		}
 
-		// Hover with the mouse, the keyboard cursor, the band in hand lifted toward her
-		const hover = mode === "play" && pointer.inside ? bandUnder(pointer.x, pointer.y) : null;
-		for (const b of bands) {
-			if (b.t < 1) {
-				b.t = Math.min(1, b.t + dt / SWAP_TIME);
-				b.y = b.from + (b.to - b.from) * smooth(b.t);
+		// Hover with the mouse on a square that can slide; a gold thread on the squares in their place
+		const hover = mode === "play" && pointer.inside ? tileUnder(pointer.x, pointer.y) : null;
+		for (const t of tiles) {
+			if (t.t < 1) {
+				t.t = Math.min(1, t.t + dt / SLIDE_TIME);
+				const k = smooth(t.t);
+				t.x = t.fromX + (cellX(t.cell) - t.fromX) * k;
+				t.y = t.fromY + (cellY(t.cell) - t.fromY) * k;
 			}
-			const held = picked === b;
-			const lit = held ? 1 : !b.locked && (hover === b || cursor === b.slot) ? 0.45 : 0;
-			b.lift += ((held ? 0.3 : 0) - b.lift) * Math.min(1, dt * 12);
-			// Two bands passing each other: one goes in front
-			const arc = b.t < 1 ? Math.sin(Math.PI * b.t) * (b.to < b.from ? 0.35 : 0.15) : 0;
-			b.g.position.set(0, b.y, 0.06 + b.lift + arc);
-			b.glow.material.opacity += (lit - b.glow.material.opacity) * Math.min(1, dt * 14);
-			b.g.scale.setScalar(1 + b.lift * 0.08);
+			const lit = mode !== "play" ? 0 : hover === t && canSlide(t) ? 0.7 : t.k !== HOLE && t.cell === t.k ? 0.3 : 0;
+			t.glow.material.opacity += (lit - t.glow.material.opacity) * Math.min(1, dt * 14);
+			t.g.position.set(t.x, t.y, 0.06 + (hover === t && canSlide(t) ? 0.05 : 0));
 		}
-		for (const pair of beads) for (const bead of pair) bead.scale.setScalar(1 + 0.12 * Math.sin(clock * 4));
 
 		painted.forEach((v, i) => {
 			if (v > 0 && v < 1) {
@@ -352,10 +426,14 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 
 		if (mode === "finale") {
 			finale += dt;
-			// The gaps close and the bands become one cloth
-			const k = smooth(Math.min(1, finale / 0.8));
-			for (const b of bands) b.mesh.scale.y = (BAND_H - GAP * (1 - k)) / BAND_H;
-			if (finale > 3.2) {
+			// The ninth square is woven back in, then the gaps close and the squares become one cloth
+			const ninth = tiles[HOLE];
+			const w = smooth(Math.min(1, finale / 0.7));
+			ninth.mesh.material.opacity = w;
+			ninth.g.position.z = 0.06 + (1 - w) * 0.6;
+			const k = smooth(THREE.MathUtils.clamp((finale - 0.7) / 0.8, 0, 1));
+			for (const t of tiles) t.mesh.scale.setScalar((S - GAP * (1 - k)) / S);
+			if (finale > 3.4) {
 				stop(true);
 				onWin({ moves, best });
 			}
@@ -374,17 +452,16 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		pos.copy(at(across - 0.6, LOOM_B + dist, BOTTOM + H * 0.48 + 0.9 + dist * 0.12));
 	}
 
-	// Dev shortcut: every band jumps to its place, the finale and the story still play
+	// Dev shortcut: every square slides to its place, the finale and the story still play
 	function skip() {
 		if (mode !== "play") return;
-		for (const b of bands) {
-			b.from = b.y;
-			b.slot = b.k;
-			b.to = slotY(b.k);
-			b.t = 0;
-			lock(b);
+		for (const t of movable()) {
+			t.fromX = t.x;
+			t.fromY = t.y;
+			t.cell = t.k;
+			t.t = 0;
 		}
-		picked = null;
+		board = [...Array(CELLS).keys()];
 		drawStats();
 		finish();
 	}
@@ -394,9 +471,12 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		update,
 		cameraTarget,
 		skip,
-		peek: () => ({ mode, moves, best, placed: placed(), order: [...bands].sort((a, b) => a.slot - b.slot).map((b) => b.k), picked: picked?.k ?? null }),
-		// Debug: swap the bands sitting in two slots
-		swapSlots: (i, j) => swap(bandAt(i), bandAt(j)),
+		peek: () => ({ mode, moves, best, placed: placed(), board: board.slice(), hole: holeCell() }),
+		// The fastest way from the board as it stands, as the arrows to press
+		solution: () => arrows(board),
+		// Debug: slide the square in a cell, or with the arrows' directions
+		slide: (cell) => slide(cell),
+		push: (dr, dc) => push(dr, dc),
 		get active() {
 			return mode !== "off";
 		},

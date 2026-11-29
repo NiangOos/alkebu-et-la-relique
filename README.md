@@ -9,7 +9,7 @@ La démo contient cinq royaumes :
 - **Le Waalo** (Saint-Louis) : le sabar de Ndaté Yalla Mbodj. Le griot joue une phrase, Alkebu la reprend sur D F J K. La jauge part de 10 % : chaque bon coup la remplit, une note ratée ou une mauvaise touche la fait baisser. Va au bout du morceau sans tomber à 0 % pour réveiller la reine, sinon il faut recommencer.
 - **Le Cayor** (Louga) : le chemin de Malaw. Un plateau au tour par tour pour ramener le cheval de Lat Dior jusqu'à lui, sans se faire voir des soldats ni écraser par le train.
 - **Le Baol** (Diourbel) : la mémoire du poète du wolofal. Ses mots se sont effacés avec ses lettres : cinq fois, il cherche un souvenir de l'histoire du Baol (tiré parmi dix) et Alkebu l'aide à le retrouver. Chaque réponse est écrite sur une tablette en bois : Alkebu marche jusqu'au cercle de la tablette choisie. Une bonne réponse fait voler une lettre arabe sur le grand tableau du poète. Trois lettres (ك ت ب, la racine du mot « écrire ») le réveillent, trois erreurs le rendorment. Questions et règles écrites par Tafouiny.
-- **Le Diander** (Thiès) : la tapisserie de Thiès. À côté de la statue de Senghor, un métier à tisser porte une tapisserie défaite en six bandes mélangées. En suivant le carton du peintre, on touche deux bandes pour les échanger ; une bande remise à sa place se fixe d'un fil d'or et la statue reprend ses couleurs. Puis Senghor et une lissière racontent la manufacture créée à Thiès en 1966.
+- **Le Diander** (Thiès) : la tapisserie de Thiès. À côté de la statue de Senghor, un métier à tisser porte une tapisserie découpée en neuf carrés : un taquin 3 × 3. Huit carrés sont mélangés et le neuvième manque ; en suivant le carton du peintre, on les fait glisser un à un dans la case vide. Un carré à sa place brille d'un fil d'or, la statue reprend ses couleurs à mesure que l'image revient, et le neuvième carré est retissé à la fin. Puis Senghor et une lissière racontent la manufacture créée à Thiès en 1966.
 - **Le pays lébou** (Dakar) : la barre de Yoff. Une course sur trois voies, vue de derrière la pirogue peinte d'un pêcheur lébou, du large jusqu'à la plage de Yoff. D'abord les rochers, les filets et les pirogues qui partent en mer : changer de voie pour les éviter et attraper les poissons d'or. Puis la barre : de grosses vagues barrent toute la mer, il faut sauter par-dessus au bon moment. Un choc ralentit la pirogue et fait tomber un poisson. Le pêcheur ne reprend sa pirogue qu'avec au moins 8 poissons d'or à bord : en arrivant sur la plage avec moins, la course repart du large. Environ 30 secondes.
 
 ## Lancer le jeu
@@ -41,6 +41,7 @@ Sur /dev :
 - Le bouton « Passer le défi » (ou la touche N) compte le défi en cours comme gagné : l'animation de la statue et la suite de l'histoire restent.
 - Le bouton « Accès direct aux défis », en haut à gauche de la carte (M ou le bouton Carte), est sur « oui » au départ : un clic sur une région dont le défi existe y emmène directement, même grise. Les régions d'avant comptent comme réveillées. Le navigateur se souvient du choix.
 - La touche P réveille d'un coup la région active.
+- Sur le taquin de Thiès, le panneau donne la solution la plus courte depuis le plateau en cours, en flèches (la direction où glisse chaque carré, qui est aussi la touche à presser). Elle se recalcule après chaque coup ; dans la console, `alkebu.tapestry.solution()` la renvoie aussi.
 - Sur le plateau de Louga, Malaw peut attendre un tour (Espace, le bouton « Attendre », ou un clic sur sa propre case). Les deux plateaux se résolvent sans attendre.
 - Les options d'adresse ci-dessous marchent, par exemple `/dev#debug&map`. Sur l'adresse normale, elles sont ignorées.
 
@@ -58,7 +59,7 @@ Sur /dev :
 - Sabar : D F J K (ou clic sur les boutons du tambour)
 - Plateau de Louga : ZQSD ou clic sur une case voisine, R pour recommencer (Espace pour attendre, sur /dev seulement)
 - Mémoire du poète (Baol) : marcher jusqu'au cercle d'une tablette, ou 1 2 3, ou clic sur la tablette, Entrée pour continuer
-- Tapisserie de Thiès : clic sur deux bandes pour les échanger, ou ↑ ↓ pour choisir et Espace pour prendre et poser
+- Tapisserie de Thiès (taquin 3 × 3) : clic sur un carré voisin de la case vide pour l'y faire glisser, ou ZQSD / flèches pour pousser un carré vers la case vide
 - Barre de Yoff : ← → ou Q D pour changer de voie, ↑ Z ou Espace pour sauter
 
 Sur téléphone ou tablette (debout ou couché) :
@@ -68,7 +69,7 @@ Sur téléphone ou tablette (debout ou couché) :
 - Sabar : taper sur les boutons du tambour
 - Plateau de Louga : toucher une case voisine, bouton « Recommencer » (« Attendre » en plus sur /dev)
 - Mémoire du poète (Baol) : marcher jusqu'au cercle d'une tablette (joystick à droite) ou toucher la tablette, bouton « Continuer »
-- Tapisserie de Thiès : toucher deux bandes pour les échanger
+- Tapisserie de Thiès : toucher un carré voisin de la case vide pour l'y faire glisser
 - Barre de Yoff : glisser le doigt à gauche ou à droite pour changer de voie, vers le haut pour sauter
 - La croix du panneau quitte le défi
 
@@ -86,7 +87,7 @@ Sur téléphone ou tablette (debout ou couché) :
 | `js/riddles.js`, `js/poet.js` | La mémoire du poète (le Baol) et ses règles, la scène des tablettes et du tableau |
 | `js/voices.js`, `js/speech.js` | Le lien entre chaque réplique et son fichier de voix dans `assets/voice/`, et la lecture de ces voix |
 | `js/pirogue.js` | La barre de Yoff : la course à trois voies, la pirogue lébou, les rochers, les filets et les vagues |
-| `js/tapestry.js` | La tapisserie de Thiès : le métier à tisser, les six bandes à remettre en ordre |
+| `js/tapestry.js` | La tapisserie de Thiès : le métier à tisser et son taquin 3 × 3, huit carrés à faire glisser, le neuvième revient à la fin |
 | `js/car.js`, `js/flight.js` | Le car rapide et les vols entre régions |
 | `js/backdrop.js` | Les décors peints qui se lèvent derrière les statues |
 | `js/gallery.js` | Les sous-verres : chaque région réveillée donne son décor peint, accroché au mur des sous-verres (touche V) |
