@@ -55,7 +55,7 @@ Pendant un défi, le bouton « Passer le défi » (ou la touche N) le compte com
 - E ou Entrée pour parler, M pour la carte
 - Sabar : D F J K (ou clic sur les boutons du tambour)
 - Plateau de Louga : ZQSD ou clic sur une case voisine, Espace pour attendre, R pour recommencer
-- Énigmes du Baol : marcher jusqu'au cercle d'une tablette, ou 1 2 3, ou clic sur la tablette, Entrée pour continuer
+- Mémoire du poète (Baol) : marcher jusqu'au cercle d'une tablette, ou 1 2 3, ou clic sur la tablette, Entrée pour continuer
 - Tapisserie de Thiès : clic sur deux bandes pour les échanger, ou ↑ ↓ pour choisir et Espace pour prendre et poser
 - Barre de Yoff : ← → ou Q D pour changer de voie, ↑ Z ou Espace pour sauter
 
@@ -65,7 +65,7 @@ Sur téléphone ou tablette (debout ou couché) :
 - Toucher le bouton qui apparaît près d'une statue pour parler, toucher la boîte de dialogue pour continuer, bouton « Carte »
 - Sabar : taper sur les boutons du tambour
 - Plateau de Louga : toucher une case voisine, boutons « Attendre » et « Recommencer »
-- Énigmes du Baol : marcher jusqu'au cercle d'une tablette (joystick à droite) ou toucher la tablette, bouton « Continuer »
+- Mémoire du poète (Baol) : marcher jusqu'au cercle d'une tablette (joystick à droite) ou toucher la tablette, bouton « Continuer »
 - Tapisserie de Thiès : toucher deux bandes pour les échanger
 - Barre de Yoff : glisser le doigt à gauche ou à droite pour changer de voie, vers le haut pour sauter
 - La croix du panneau quitte le défi
@@ -75,8 +75,9 @@ Sur téléphone ou tablette (debout ou couché) :
 | Fichier | Rôle |
 | --- | --- |
 | `js/main.js` | Boucle du jeu, modes, caméra, dialogues, enchaînement des régions |
-| `js/world.js` | Les 14 îles, le ciel, le décor, les statues |
-| `js/regions.js` | Contours et données des régions |
+| `js/world.js` | Les 14 îles, le ciel, le décor (baobabs, palmiers, acacias, cases, roseaux du Waalo, champs d'arachide du Baol, herbe), les statues |
+| `js/wind.js` | Le vent : palmes, cimes, herbe, roseaux, et le tissu des statues réveillées bougent dans le shader, le trait d'encre suit |
+| `js/regions.js` | Contours et données des régions (le Waalo, le Cayor et le Baol suivent les anciens royaumes : le delta jusqu'à Dagana, le royaume côtier, le Baol jusqu'à la Petite-Côte) |
 | `js/alkebu.js` | Alkebu en 3D : chargement du modèle, attente, marche, mains sur le sabar, assise dans le car (formes simples en secours) |
 | `js/music.js`, `js/song.js` | Le défi du sabar et sa partition |
 | `js/strategy.js`, `js/board-logic.js`, `js/figures.js` | Le plateau de Louga, ses règles et ses pièces |

@@ -396,6 +396,9 @@ function tuft(r) {
 }
 // Grass has no ink line (it would be thicker than the blades) and casts no shadow
 const GRASS_COLORS = ["#a3b04f", "#c2b25e", "#8fa848"];
+const HUTS_FIRST = { saintlouis: 3 };
+// The first islands are smaller now that they follow the old kingdoms: they get more decor for their size
+const DENSITY = { saintlouis: 2, louga: 1.6, diourbel: 1.7, thies: 2.4 };
 // The islands whose ground grows grass between the decor, and how thick
 const GRASS = { saintlouis: 1, louga: 0.8, diourbel: 1, thies: 0.6 };
 
@@ -494,6 +497,17 @@ const ROOM = { baobab: 1.6, hut: 3.05, palm: 1.4, dune: 1.7, acacia: 1.9, hill: 
 // Reeds and fields she walks through: nothing of them stands in her way, or in the camera's
 const LOW = { dune: 0.55, reeds: Infinity, field: Infinity };
 
+// The open ground a challenge needs around its statue: a circle, or the Cayor's board as a rectangle
+// (its 8 by 5 squares and the frame, with room in front for Alkebu's start). margin widens or narrows it.
+// hut: how much further a case keeps away, its eaves being wide (the Waalo is small: its village comes closer)
+const CLEAR = { louga: { hw: 10.6, hd: 8.6 }, saintlouis: { r: 8.5, hut: 0.6 }, diourbel: { r: 8 }, thies: { r: 7.2 } };
+// The game opens 9 m east of Ndaté Yalla (main.js, the last frame of the intro film): her way to the statue stays open
+const OPENING = { saintlouis: [{ x: 5.5, z: 0, hw: 7, hd: 3.4, hut: 1.5 }] };
+function inClear(a, x, z, margin = 0) {
+	if (a.hw) return Math.abs(x - a.x) < a.hw + margin && Math.abs(z - a.z) < a.hd + margin;
+	return Math.hypot(a.x - x, a.z - z) < a.r + margin;
+}
+
 function buildDecor(region, inner, ground, avoid) {
 	const r = rng(hash(region.id));
 	let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -502,17 +516,19 @@ function buildDecor(region, inner, ground, avoid) {
 		minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
 	}
 	const area = Math.abs(signedArea(inner));
-	const count = Math.max(6, Math.min(80, Math.round(area / 22)));
+	const count = Math.max(6, Math.min(80, Math.round((area / 22) * (DENSITY[region.id] || 1))));
 	// Each kind is chosen with its spot, so a big case keeps room around it: a path wider than Alkebu
 	// between two walls, other things kept out from under its eaves
 	const spots = [];
+	// On a small island the cases go down first, or the palms and reeds would leave them no room
+	const huts = HUTS_FIRST[region.id] || 0;
 	for (let tries = 0; spots.length < count && tries < count * 40; tries++) {
 		const x = minX + r() * (maxX - minX);
 		const z = minZ + r() * (maxZ - minZ);
-		const kind = region.decor[(r() * region.decor.length) | 0];
+		const kind = spots.length < huts && tries < count * 20 ? "hut" : region.decor[(r() * region.decor.length) | 0];
 		const edge = kind === "hut" ? 3.2 : 2;
 		if (!pointIn(inner, x, z) || edgeDist(inner, x, z) < edge) continue;
-		if (avoid.some((a) => Math.hypot(a.x - x, a.z - z) < a.r + (kind === "hut" ? 2 : 0))) continue;
+		if (avoid.some((a) => inClear(a, x, z, kind === "hut" ? a.hut ?? 2 : 0))) continue;
 		if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < Math.max(2.8, ROOM[s.kind] + ROOM[kind] - 0.6))) continue;
 		spots.push({ x, z, kind });
 	}
@@ -546,7 +562,7 @@ function buildDecor(region, inner, ground, avoid) {
 		const x = minX + r() * (maxX - minX);
 		const z = minZ + r() * (maxZ - minZ);
 		if (!pointIn(inner, x, z) || edgeDist(inner, x, z) < 0.8) continue;
-		if (avoid.some((a) => Math.hypot(a.x - x, a.z - z) < a.r * 0.6)) continue;
+		if (avoid.some((a) => inClear(a, x, z, -1.2))) continue;
 		if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < (s.kind === "hut" ? 2.3 : s.kind === "field" ? 2.2 : 0.9))) continue;
 		const m = new THREE.Matrix4().compose(V3(x, 0, z), new THREE.Quaternion(), V3(1, 0.8 + r() * 0.5, 1));
 		for (const [geo, color] of tuft(r)) {
@@ -567,7 +583,7 @@ function buildDecor(region, inner, ground, avoid) {
 		mesh.receiveShadow = true;
 		meshes.push(mesh);
 	}
-	return { meshes, colliders, volumes };
+	return { meshes, colliders, volumes, placed: spots.map((p) => p.kind), wanted: count, area };
 }
 
 // The figure waiting at the spot. Saint-Louis has its queen in stone, the others a carved stele.
@@ -879,7 +895,7 @@ export function buildWorld(scene) {
 		group.add(statue);
 
 		const groundTone = "#" + new THREE.Color(def.ground).offsetHSL(0.01, 0.04, -0.07).getHexString();
-		const { meshes: decor, colliders, volumes } = buildDecor(def, inner, groundTone, [{ x: spot.x, z: spot.z, r: 12 }]);
+		const { meshes: decor, colliders, volumes, placed, wanted, area } = buildDecor(def, inner, groundTone, [{ x: spot.x, z: spot.z, ...(CLEAR[def.id] || { r: 12 }) }, ...(OPENING[def.id] || []).map((o) => ({ ...o, x: spot.x + o.x, z: spot.z + o.z }))]);
 		// The statue's own shape: its base, and for Lat Dior the horse
 		statue.updateMatrixWorld(true);
 		statue.traverse((o) => {
@@ -920,6 +936,8 @@ export function buildWorld(scene) {
 			spot: new THREE.Vector3(spot.x, 0, spot.z),
 			center: new THREE.Vector3(center.x, 0, center.z),
 			open: false, paint: 0, lift: 0, liftTarget: 0,
+			// What the decor layout managed to place, for checks from the console
+			layout: { placed, wanted, area },
 		});
 	}
 

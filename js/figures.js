@@ -358,8 +358,8 @@ export function buildQueen(mat) {
 	const shoulderL = V(0.3, 1.84, 0), shoulderR = V(-0.3, 1.84, 0);
 	const elbowL = V(0.44, 1.42, 0.06), handL = V(0.4, 1.08, 0.2);
 	const elbowR = V(-0.44, 1.5, 0.12), handR = V(-0.34, 1.86, 0.3);
-	add.sleeve("robe", shoulderL, V(0.48, 1.22, 0.04), 0.12, 0.25);
-	add.sleeve("robe", shoulderR, V(-0.5, 1.32, 0.06), 0.12, 0.25);
+	add.sway(add.sleeve("robe", shoulderL, V(0.48, 1.22, 0.04), 0.12, 0.25), shoulderL, V(0, -1, 0), 0.62, 0.05);
+	add.sway(add.sleeve("robe", shoulderR, V(-0.5, 1.32, 0.06), 0.12, 0.25), shoulderR, V(0, -1, 0), 0.52, 0.05);
 	for (const [sh, el, ha] of [[shoulderL, elbowL, handL], [shoulderR, elbowR, handR]]) {
 		add.seg("robe", sh, el, 0.08, 0.07);
 		add.ball("robe", el, 0.07);
@@ -448,8 +448,8 @@ export function buildPoet(mat) {
 	const shoulderL = V(0.32, 1.84, 0), shoulderR = V(-0.32, 1.84, 0);
 	const elbowL = V(0.46, 1.38, 0.14), handL = V(0.25, 1.22, 0.47);
 	const elbowR = V(-0.46, 1.4, 0.16), handR = V(-0.22, 1.36, 0.55);
-	add.sleeve("robe", shoulderL, V(0.54, 1.2, 0.1), 0.13, 0.3);
-	add.sleeve("robe", shoulderR, V(-0.54, 1.22, 0.12), 0.13, 0.3);
+	add.sway(add.sleeve("robe", shoulderL, V(0.54, 1.2, 0.1), 0.13, 0.3), shoulderL, V(0, -1, 0), 0.65, 0.06);
+	add.sway(add.sleeve("robe", shoulderR, V(-0.54, 1.22, 0.12), 0.13, 0.3), shoulderR, V(0, -1, 0), 0.62, 0.06);
 	for (const [sh, el, ha] of [[shoulderL, elbowL, handL], [shoulderR, elbowR, handR]]) {
 		add.seg("robe", sh, el, 0.085, 0.075);
 		add.ball("robe", el, 0.075);
@@ -476,7 +476,7 @@ export function buildPoet(mat) {
 		const a = (i / 16) * Math.PI * 2;
 		add.ball("beads", wrist.clone().add(V(Math.cos(a) * 0.055, -0.26 - Math.sin(a) * 0.13, Math.sin(a) * 0.02)), 0.017);
 	}
-	add.seg("beads", wrist.clone().add(V(0, -0.4, 0)), wrist.clone().add(V(0, -0.5, 0)), 0.022, 0.005, 6);
+	add.sway(add.seg("beads", wrist.clone().add(V(0, -0.4, 0)), wrist.clone().add(V(0, -0.5, 0)), 0.022, 0.005, 6), wrist.clone().add(V(0, -0.38, 0)), V(0, -1, 0), 0.12, 0.03);
 	// Head: an elder face with a grey beard and moustache
 	add.seg("skin", V(0, 1.94, 0), V(0, 2.12, 0.01), 0.085, 0.08);
 	const head = V(0, 2.28, 0.02);
@@ -497,7 +497,7 @@ export function buildPoet(mat) {
 	for (const [Rt, rt, y, z, tilt] of turns) add(new THREE.TorusGeometry(Rt, rt, 8, 20), "turban", 0, y, z, Math.PI / 2 + tilt);
 	add.ball("turban", V(0, 2.65, -0.05), 0.18, 1.05, 0.6, 1.05);
 	add.tube("turban", [V(-0.15, 2.53, 0.13), V(0, 2.48, 0.19), V(0.15, 2.55, 0.12)], 0.032, 10);
-	add.tube("turban", [V(0.06, 2.5, -0.22), V(0.1, 2.18, -0.3), V(0.12, 1.78, -0.36)], 0.05, 14);
+	add.sway(add.tube("turban", [V(0.06, 2.5, -0.22), V(0.1, 2.18, -0.3), V(0.12, 1.78, -0.36)], 0.05, 14), V(0.06, 2.5, -0.22), V(0, -1, -0.2), 0.72, 0.1);
 	return g;
 }
 
