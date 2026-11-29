@@ -587,6 +587,15 @@ const DONE_LINES = {
 	dakar: [["Le pêcheur lébou", "La mer est calme aujourd'hui. Merci encore, Alkebu."]],
 };
 let poetTried = false;
+// Coming back after quitting a challenge: only the griot's instructions again, not the whole story
+const tried = new Set();
+const RETRY = { saintlouis: [3], louga: [3, 4], thies: [4], dakar: [3] };
+function quitChallenge() {
+	const id = nextActive();
+	if (id) tried.add(id);
+	world.setActive(id);
+	setMode("play");
+}
 const STORY_LOUGA = [
 	["Lat Dior", "Malaw ! Mon fidèle compagnon. Merci, petite."],
 	["Lat Dior", "Je suis Lat Dior Ngoné Latyr Diop, damel du Cayor. Au dix-neuvième siècle, j'ai défendu mon royaume."],
@@ -607,6 +616,7 @@ const STORY = [
 const linesFor = (r) =>
 	done.has(r.def.id) ? DONE_LINES[r.def.id] || [["Le griot de la relique", "Cette histoire est réveillée."]] :
 	r.def.id === "diourbel" && poetTried ? [[POET_FIGURE, "Te revoilà, petite. Écoute bien."]] :
+	tried.has(r.def.id) && RETRY[r.def.id] ? RETRY[r.def.id].map((i) => LINES[r.def.id][i]) :
 	LINES[r.def.id] || [
 		["Le griot de la relique", `${r.def.figure}. ${r.def.teaser}`],
 		["Le griot de la relique", "Cette histoire s'ouvrira plus tard dans la relique."],
@@ -702,10 +712,7 @@ const challenge = createSabarChallenge({
 			setTimeout(() => mode === "play" && travel(world.regions.get("louga")), 2200);
 		}, challenge.cameraTarget);
 	},
-	onQuit() {
-		world.setActive(nextActive());
-		setMode("play");
-	},
+	onQuit: quitChallenge,
 });
 
 // ---------- The Louga board ----------
@@ -725,10 +732,7 @@ const strategy = createStrategy({
 			setTimeout(() => mode === "play" && travel(world.regions.get("diourbel")), 2200);
 		});
 	},
-	onQuit() {
-		world.setActive(nextActive());
-		setMode("play");
-	},
+	onQuit: quitChallenge,
 });
 
 // ---------- The Diourbel riddles ----------
@@ -790,10 +794,7 @@ const tapestry = createTapestryChallenge({
 			setTimeout(() => mode === "play" && travel(world.regions.get("dakar")), 2200);
 		});
 	},
-	onQuit() {
-		world.setActive(nextActive());
-		setMode("play");
-	},
+	onQuit: quitChallenge,
 });
 
 function startTapestry(region) {
@@ -828,10 +829,7 @@ const pirogue = createPirogueChallenge({
 			setTimeout(() => mode === "play" && gallery.open(), 6200);
 		});
 	},
-	onQuit() {
-		world.setActive(nextActive());
-		setMode("play");
-	},
+	onQuit: quitChallenge,
 });
 
 function startPirogue(region) {
