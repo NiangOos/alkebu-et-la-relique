@@ -1148,8 +1148,9 @@ function frame(now) {
 	if (mode === "gallery") return requestAnimationFrame(frame);
 	world.update(dt, time, camera);
 	effect.render(scene, camera);
-	// The island names only show on the map: placing them every frame elsewhere is wasted work
-	if (mode === "map") labelsUntil = time + 0.8;
+	// Labels only show on the map (the island names) and in the poet's challenge (the answers on his tablets):
+	// placing them every frame elsewhere is wasted work
+	if (mode === "map" || mode === "puzzle") labelsUntil = time + 0.8;
 	if (time < labelsUntil) labels.render(scene, camera);
 	requestAnimationFrame(frame);
 }
