@@ -464,53 +464,42 @@ body.touchscreen .intro-skip kbd { display: none; }
 	font-weight: 700;
 	animation: nudge 1.4s ease-in-out infinite;
 }
-/* Join card on the title screen: painted like the side of a car rapide, the flying bus of the key art.
-   Night-blue body, a frieze band along its roof, the QR framed like a little sous-verre, the address as a ticket. */
+/* Join card on the title screen: a piece of the key art's sunset sky, edged with the golden glow
+   that runs around the floating islands, with the QR inked on cream like the game's own drawings. */
 .title-screen .join {
 	position: absolute;
 	right: 28px;
 	bottom: 28px;
 	display: flex;
 	align-items: center;
-	gap: 16px;
-	max-width: min(500px, calc(100vw - 56px));
-	padding: 26px 20px 16px 16px;
-	border-radius: 18px;
+	gap: 18px;
+	max-width: min(480px, calc(100vw - 56px));
+	padding: 16px 22px 16px 16px;
+	border-radius: 20px;
 	background:
-		radial-gradient(120% 90% at 100% 100%, rgba(233, 120, 48, 0.55), transparent 60%),
-		radial-gradient(90% 80% at 0% 0%, rgba(47, 86, 201, 0.9), transparent 70%),
-		linear-gradient(160deg, #24357f, var(--night) 70%);
-	border: 3px solid var(--ink);
+		radial-gradient(60% 55% at 12% 115%, rgba(255, 243, 214, 0.55), transparent 70%),
+		radial-gradient(45% 40% at 40% 125%, rgba(255, 243, 214, 0.45), transparent 70%),
+		radial-gradient(70% 90% at 100% 0%, rgba(255, 216, 107, 0.55), transparent 65%),
+		linear-gradient(170deg, #f39a45 0%, #e9734f 45%, #c9506a 100%);
+	border: 2.5px solid var(--ink);
 	box-shadow:
-		0 0 0 3px var(--gold),
-		0 7px 0 3px var(--ink),
-		0 22px 44px rgba(21, 17, 13, 0.55),
-		0 0 70px rgba(255, 170, 70, 0.35);
-	color: var(--cream);
+		0 0 0 2.5px var(--gold-hi),
+		0 0 22px 4px rgba(255, 216, 107, 0.65),
+		0 6px 0 2px var(--ink),
+		0 22px 44px rgba(21, 17, 13, 0.45);
+	color: var(--ink);
 	text-align: left;
-	transform: rotate(-1.6deg);
+	transform: rotate(-1.2deg);
 	animation: join-float 4.6s ease-in-out infinite;
 	overflow: hidden;
 }
-/* The roof band */
-.title-screen .join::before {
-	content: "";
-	position: absolute;
-	left: 0;
-	right: 0;
-	top: 0;
-	height: 13px;
-	background: var(--frieze);
-	background-size: 13px 13px;
-	border-bottom: 2.5px solid var(--ink);
-}
-/* A sweep of light now and then, like the sun catching the paint */
+/* A sweep of light now and then, like the sun catching it */
 .title-screen .join::after {
 	content: "";
 	position: absolute;
 	inset: -40% auto -40% 0;
 	width: 26%;
-	background: linear-gradient(90deg, transparent, rgba(255, 233, 170, 0.22), transparent);
+	background: linear-gradient(90deg, transparent, rgba(255, 243, 214, 0.3), transparent);
 	transform: translateX(-120%) skewX(-18deg);
 	animation: join-shine 7s ease-in-out infinite;
 	will-change: transform;
@@ -518,52 +507,41 @@ body.touchscreen .intro-skip kbd { display: none; }
 }
 .title-screen .join .qr {
 	flex: none;
-	width: 124px;
-	height: 124px;
-	padding: 7px;
-	border-radius: 10px;
-	background: var(--frieze);
-	background-size: 12px 12px;
+	width: 140px;
+	height: 140px;
+	border-radius: 14px;
 	border: 2.5px solid var(--ink);
-	box-shadow: 0 4px 0 var(--ink);
-	transform: rotate(2.4deg);
+	box-shadow: 0 0 0 2px var(--gold-hi), 0 0 14px 2px rgba(255, 216, 107, 0.8), 0 4px 0 2px var(--ink);
+	transform: rotate(2deg);
+	overflow: hidden;
+	background: var(--cream);
 }
-.title-screen .join .qr svg { display: block; width: 100%; height: 100%; border-radius: 4px; background: #fff; }
-.title-screen .join .line {
-	display: inline-block;
-	margin-bottom: 4px;
-	padding: 2px 9px;
-	border-radius: 999px;
-	background: var(--yellow);
-	color: var(--ink);
-	border: 2px solid var(--ink);
-	font: 800 11px var(--body);
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
-}
+.title-screen .join .qr svg { display: block; width: 100%; height: 100%; }
 .title-screen .join b {
 	display: block;
 	font-family: var(--display);
 	font-weight: 400;
-	font-size: 24px;
+	font-size: 26px;
 	line-height: 1.05;
-	color: var(--gold-hi);
+	color: var(--cream);
 	text-shadow: 0 3px 0 var(--ink);
+	-webkit-text-stroke: 1px var(--ink);
 }
-.title-screen .join p { margin: 4px 0 8px; font-size: 13.5px; line-height: 1.35; color: var(--cream); }
+.title-screen .join p { margin: 5px 0 9px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--ink); }
 .title-screen .join code {
 	display: inline-block;
-	padding: 5px 9px;
-	border-radius: 8px;
-	border: 2px dashed var(--gold);
-	background: rgba(21, 17, 13, 0.45);
+	padding: 5px 10px;
+	border-radius: 999px;
+	border: 2px solid var(--ink);
+	background: rgba(255, 243, 214, 0.85);
+	box-shadow: 0 2px 0 var(--ink);
 	font: 700 12px ui-monospace, monospace;
 	white-space: nowrap;
-	color: var(--cream);
+	color: var(--ink);
 }
 @keyframes join-float {
-	0%, 100% { transform: translateY(0) rotate(-1.6deg); }
-	50% { transform: translateY(-6px) rotate(-0.8deg); }
+	0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+	50% { transform: translateY(-6px) rotate(-0.5deg); }
 }
 @keyframes join-shine {
 	0%, 62% { transform: translateX(-120%) skewX(-18deg); }
@@ -573,7 +551,7 @@ body.touchscreen .intro-skip kbd { display: none; }
 .title-screen:not(.on) .join, .title-screen:not(.on) .join::after, .title-screen:not(.on) .start { animation: none; }
 /* Below a wide screen the card would cover the start button: the button moves to the middle of the space left of it */
 @media (max-width: 1600px) and (min-width: 761px) and (hover: hover) and (pointer: fine) {
-	.title-screen .start { left: calc((100vw - 528px) / 2); translate: -50% 0; }
+	.title-screen .start { left: calc((100vw - 508px) / 2); translate: -50% 0; }
 }
 @media (max-width: 760px) {
 	.title-screen .join { left: 16px; right: 16px; bottom: 16px; }

@@ -104,4 +104,4 @@ brev delete alkebu    # supprime tout, sans retour possible
 
 ## Différences avec `serve.py`
 
-`serve.py` reste l'outil pour jouer en local pendant le développement. En ligne, le QR code « Jouer avec nous » et le bandeau « Nouvelle version du jeu » n'apparaissent pas : ils dépendent de la route `/__info` de `serve.py`, et `js/share.js` les désactive tout seul quand elle n'existe pas.
+`serve.py` reste l'outil pour jouer en local pendant le développement. En ligne, le bandeau « Nouvelle version du jeu » n'apparaît pas : il dépend de la route `/__info` de `serve.py`, que `js/share.js` n'interroge que sur `localhost`. Le QR code de l'écran titre donne toujours l'adresse en ligne.

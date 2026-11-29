@@ -22,7 +22,7 @@ python3 serve.py
 
 Puis ouvrir http://localhost:8769.
 
-Sur l'écran titre d'un ordinateur, un QR code donne l'adresse du jeu en ligne (la constante `PUBLIC_URL` de `js/share.js`, le lien stable de Brev). Avec `#lan`, l'ordinateur qui lance `serve.py` montre à la place son adresse sur le wifi, pour tester à plusieurs le code en cours. Quand un fichier change, chaque joueur voit alors un bandeau « Nouvelle version du jeu » pour recharger.
+Sur l'écran titre d'un ordinateur, un QR code donne l'adresse du jeu en ligne (la constante `PUBLIC_URL` de `js/share.js`, le lien stable de Brev). Avec `serve.py`, quand un fichier change, chaque joueur voit un bandeau « Nouvelle version du jeu » pour recharger.
 
 Entrée ou un clic sur l'écran titre lance le film d'intro (`assets/intro.mp4`, 26 s), sans paroles, porté par une musique épique aux tambours calée sur les images : Dakar, la relique, le vortex, les héros de pierre, puis la plongée vers le jeu. Sa dernière image est la vue de départ du jeu, donc le film se fond dans la partie. Quand Alkebu a posé le pied, un court silence, puis son grand-père l'accueille en wolof (`assets/welcome-wolof.mp3`, sous-titré en français) pendant que les sons du jeu baissent. Échap, Entrée ou le bouton « Passer l'intro » coupent le film.
 
@@ -40,7 +40,6 @@ Pour l'héberger sur NVIDIA Brev (nginx dans Docker + lien public), voir [deploy
 | `#debug&title` | Mode debug avec l'écran titre |
 | `#dev` | Allume l'accès direct aux défis (voir plus bas), écran titre gardé |
 | `#map` | Démarre sur la vue de la carte |
-| `#lan` | Le QR code de l'écran titre donne l'adresse wifi de `serve.py` au lieu du lien en ligne |
 | `#unlock=all` | Ouvre les 14 régions |
 
 Les options se combinent : `#debug&map`.
