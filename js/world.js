@@ -507,13 +507,17 @@ const LOW = { dune: 0.55, reeds: Infinity, field: Infinity };
 // hut: how much further a case keeps away, its eaves being wide (the Waalo is small: its village comes closer)
 // low: how much closer what lies low (a groundnut field, grass) may come: it hides nothing. The poet's scene turns
 // to face Alkebu wherever she arrives from, under a camera high above: the Baol keeps a wide circle clear of trees
-const CLEAR = { louga: { hw: 10.6, hd: 8.6 }, saintlouis: { r: 8.5, hut: 0.6 }, diourbel: { r: 8, low: -1 }, thies: { r: 7.2 } };
+const CLEAR = { louga: { hw: 10.6, hd: 8.6 }, saintlouis: { r: 8.5, hut: 0.6 }, diourbel: { r: 8, low: -1 }, thies: { r: 6, crown: true } };
 const LOW_KINDS = new Set(["field"]);
+// How far a tree's crown reaches past its trunk: the fronds of a palm, the arms of a baobab must not hang over a scene
+const CROWN = { palm: 2, baobab: 1.4, acacia: 1.6 };
 // The game opens 9 m east of Ndaté Yalla (main.js, the last frame of the intro film): her way to the statue stays open
 const OPENING = { saintlouis: [{ x: 5.5, z: 0, hw: 7, hd: 3.4, hut: 1.5 }] };
 // The poet's scene faces one way, chosen once: the way the island leaves the longest open run from the statue.
 // Its camera sits 16 m out and high: that run stays clear of trees, 12 m wide.
-const SCENE_RUN = { diourbel: { length: 19, half: 6 } };
+// The Diander's loom stands to the right of Senghor, its camera in front of it: the run is shifted that way (side),
+// and no crown may hang over it
+const SCENE_RUN = { diourbel: { length: 19, half: 6 }, thies: { length: 15, half: 5.5, side: 2.4, crown: true } };
 function sceneDir(inner, spot, run) {
 	let best = null;
 	for (let k = 0; k < 32; k++) {
@@ -521,7 +525,8 @@ function sceneDir(inner, spot, run) {
 		const ux = Math.sin(a), uz = Math.cos(a);
 		let reach = 0;
 		for (let t = 0; t <= 30; t += 0.5) {
-			const ok = [-run.half, 0, run.half].every((o) => pointIn(inner, spot.x + ux * t - uz * o, spot.z + uz * t + ux * o));
+			// Across the run: the scene's right is (uz, -ux), as in the challenges
+			const ok = [-run.half, 0, run.half].every((o) => pointIn(inner, spot.x + ux * t + uz * (o + (run.side || 0)), spot.z + uz * t - ux * (o + (run.side || 0))));
 			if (!ok) break;
 			reach = t;
 		}
@@ -559,7 +564,7 @@ function buildDecor(region, inner, ground, avoid) {
 		const kind = spots.length < huts && tries < count * 20 ? "hut" : region.decor[(r() * region.decor.length) | 0];
 		const edge = kind === "hut" ? 3.2 : 2;
 		if (!pointIn(inner, x, z) || edgeDist(inner, x, z) < edge) continue;
-		if (avoid.some((a) => inClear(a, x, z, kind === "hut" ? a.hut ?? 2 : LOW_KINDS.has(kind) ? a.low ?? 0 : 0))) continue;
+		if (avoid.some((a) => inClear(a, x, z, kind === "hut" ? a.hut ?? 2 : LOW_KINDS.has(kind) ? a.low ?? 0 : a.crown ? CROWN[kind] || 0 : 0))) continue;
 		if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < Math.max(2.8, ROOM[s.kind] + ROOM[kind] - 0.6))) continue;
 		spots.push({ x, z, kind });
 	}
@@ -928,7 +933,7 @@ export function buildWorld(scene) {
 		const groundTone = "#" + new THREE.Color(def.ground).offsetHSL(0.01, 0.04, -0.07).getHexString();
 		const run = SCENE_RUN[def.id];
 		const dir = run ? sceneDir(inner, spot, run) : null;
-		const { meshes: decor, colliders, volumes, placed, wanted, area } = buildDecor(def, inner, groundTone, [{ x: spot.x, z: spot.z, ...(CLEAR[def.id] || { r: 12 }) }, ...(run ? [{ x: spot.x + dir.x * run.length / 2, z: spot.z + dir.z * run.length / 2, ux: dir.x, uz: dir.z, hl: run.length / 2, hw: run.half, low: -2 }] : []), ...(OPENING[def.id] || []).map((o) => ({ ...o, x: spot.x + o.x, z: spot.z + o.z }))]);
+		const { meshes: decor, colliders, volumes, placed, wanted, area } = buildDecor(def, inner, groundTone, [{ x: spot.x, z: spot.z, ...(CLEAR[def.id] || { r: 12 }) }, ...(run ? [{ x: spot.x + dir.x * run.length / 2 + dir.z * (run.side || 0), z: spot.z + dir.z * run.length / 2 - dir.x * (run.side || 0), ux: dir.x, uz: dir.z, hl: run.length / 2, hw: run.half, low: -2, crown: run.crown }] : []), ...(OPENING[def.id] || []).map((o) => ({ ...o, x: spot.x + o.x, z: spot.z + o.z }))]);
 		// The statue's own shape: its base, and for Lat Dior the horse
 		statue.updateMatrixWorld(true);
 		statue.traverse((o) => {

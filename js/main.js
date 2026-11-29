@@ -794,6 +794,8 @@ function startTapestry(region) {
 	showPrompt(null);
 	const a = arrival(region);
 	const toward = new THREE.Vector3(a.x - region.spot.x, 0, a.z - region.spot.z);
+	// The island keeps an open run for the loom and its camera: the scene faces that way
+	if (region.sceneDir) toward.copy(region.sceneDir);
 	// No free landing spot (a locked island in a debug run): face where she comes from
 	if (toward.lengthSq() < 0.01) toward.set(player.pos.x - region.spot.x, 0, player.pos.z - region.spot.z);
 	if (toward.lengthSq() < 0.01) toward.set(0, 0, 1);
