@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run once on the Brev instance: from then on, every push to main goes online within about two minutes.
+# Run once on the Brev instance: from then on, every push to the branch it is on goes online within about two minutes.
 #   bash deploy/install-auto-update.sh
 set -euo pipefail
 
