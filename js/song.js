@@ -22,9 +22,9 @@ const CHART = [
 	"3.......",
 ];
 
-export function buildChart(chart = CHART) {
+export function buildChart() {
 	const notes = [];
-	chart.forEach((bar, i) => {
+	CHART.forEach((bar, i) => {
 		[...bar].forEach((c, pos) => {
 			if (c !== ".") notes.push({ t: at(i + 1, pos), lane: Number(c) });
 		});
@@ -51,8 +51,7 @@ const SINGS = { 1: 0, 3: 1, 5: 0, 7: 1, 9: 0, 11: 1 };
 export const LAST_BAR = 13;
 
 // Every sound of the band, sorted by time: { t, play(engine, when) }
-// key: a frequency ratio, so another kingdom's song sits in its own key (1 = D minor)
-export function buildBacking(key = 1) {
+export function buildBacking() {
 	const ev = [];
 	const add = (t, play) => ev.push({ t, play });
 
@@ -64,16 +63,16 @@ export function buildBacking(key = 1) {
 		for (let p = 0; p < 8; p++) add(at(bar, p), (e, w) => shaker(e, w, p % 2 === 0));
 		if (bar >= 9) for (let p = 0; p < 8; p++) add(at(bar, p + 0.5), (e, w) => shaker(e, w, false));
 		for (const p of [0, 3, 4]) add(at(bar, p), (e, w) => lambe(e, w, p === 0 ? 1 : 0.7));
-		add(at(bar, 0), (e, w) => bass(e, chord.root * key, w, 0.9));
-		add(at(bar, 4), (e, w) => bass(e, chord.root * key, w, 0.5));
-		add(at(bar, 7), (e, w) => bass(e, chord.root * 2 * key, w, 0.25));
-		if (bar >= 5) ARP.forEach((k, p) => add(at(bar, p), (e, w) => kora(e, chord.tones[k] * key, w, p % 2 ? 0.7 : 1)));
+		add(at(bar, 0), (e, w) => bass(e, chord.root, w, 0.9));
+		add(at(bar, 4), (e, w) => bass(e, chord.root, w, 0.5));
+		add(at(bar, 7), (e, w) => bass(e, chord.root * 2, w, 0.25));
+		if (bar >= 5) ARP.forEach((k, p) => add(at(bar, p), (e, w) => kora(e, chord.tones[k], w, p % 2 ? 0.7 : 1)));
 		if (bar >= 9 && bar % 2 === 0) {
 			add(at(bar, 6), (e, w) => tama(e, 300, w, 0.7));
 			add(at(bar, 7), (e, w) => tama(e, 380, w, 0.8));
 		}
 		if (bar in SINGS) {
-			for (const [p, f, len] of PHRASES[SINGS[bar]]) add(at(bar, p), (e, w) => voice(e, f * key, w, len * EIGHTH * 0.92));
+			for (const [p, f, len] of PHRASES[SINGS[bar]]) add(at(bar, p), (e, w) => voice(e, f, w, len * EIGHTH * 0.92));
 		}
 	}
 
@@ -81,9 +80,9 @@ export function buildBacking(key = 1) {
 	const end = at(LAST_BAR, 0);
 	add(end, (e, w) => {
 		lambe(e, w, 1.1);
-		bass(e, N.D2 * key, w, 2.2);
-		CHORDS[0].tones.forEach((f, i) => kora(e, f * key, w + i * 0.035, 1));
-		voice(e, N.D4 * key, w, 1.6);
+		bass(e, N.D2, w, 2.2);
+		CHORDS[0].tones.forEach((f, i) => kora(e, f, w + i * 0.035, 1));
+		voice(e, N.D4, w, 1.6);
 	});
 
 	return ev.sort((a, b) => a.t - b.t);

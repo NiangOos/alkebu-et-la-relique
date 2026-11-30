@@ -21,8 +21,6 @@ import { startSharing } from "./share.js";
 import { createLibrary } from "./library.js";
 import { createSoundtrack } from "./score.js";
 import { REGIONS, CHALLENGES, ORDER } from "./regions.js";
-import { KINGDOMS } from "./kingdoms.js";
-import { createTrials } from "./trials.js";
 
 const $ = (id) => document.getElementById(id);
 // "le Waalo" -> "Le Waalo" at the start of a sentence
@@ -652,7 +650,6 @@ const HINTS = {
 	puzzle: [["ZQSD", "marcher"], ["1 2 3", "répondre"], ["Entrée", "continuer"], ["Échap", "quitter"]],
 	skill: [["← →", "changer de voie"], ["↑", "sauter"], ["Échap", "quitter"]],
 	weave: [["Clic", "glisser un carré"], ["ZQSD", "pousser vers le vide"], ["Échap", "quitter"]],
-	trial: [["Échap", "quitter"]],
 };
 // Modes where the mouse turns the camera; the others need the cursor
 const LOOK = new Set(["play", "dialog", "fly"]);
@@ -758,20 +755,6 @@ let poetTried = false;
 // Coming back after quitting a challenge: only the griot's instructions again, not the whole story
 const tried = new Set();
 const RETRY = { saintlouis: [3], louga: [3, 4], thies: [4], dakar: [3] };
-// The nine kingdoms after the Lebu country bring their own words
-for (const [id, k] of Object.entries(KINGDOMS)) {
-	LINES[id] = k.intro;
-	RETRY[id] = k.retry;
-	DONE_LINES[id] = k.again;
-}
-// After a story: the car rapide to the next kingdom, or after the last one the wall of paintings
-function goOn(r) {
-	const next = ORDER[ORDER.indexOf(r.def.id) + 1];
-	if (next) return setTimeout(() => mode === "play" && travel(world.regions.get(next)), 2200);
-	setTimeout(() => mode === "play" && toast("Les quatorze royaumes sont réveillés", "Tes œuvres t'attendent à la bibliothèque"), 3000);
-	// The finale: the wall of paintings won opens by itself, every frame lit
-	setTimeout(() => mode === "play" && library.enter(), 6200);
-}
 function quitChallenge() {
 	const id = nextActive();
 	if (id) tried.add(id);
@@ -843,15 +826,6 @@ const FACES = {
 	"Le griot de la relique": "assets/portrait-griot.webp",
 	"Le pêcheur lébou": "assets/portrait-pecheur.webp",
 	"La lissière de Thiès": "assets/portrait-lissiere.webp",
-	"Le champion de lutte": "assets/portrait-champion.webp",
-	"La récolteuse de sel": "assets/portrait-recolteuse.webp",
-	"La gardienne des pierres": "assets/portrait-gardienne.webp",
-	"Aline Sitoé Diatta": "assets/portrait-aline.webp",
-	"Le jali du Kaabu": "assets/portrait-jali.webp",
-	"Moussa Molo Baldé": "assets/portrait-moussamolo.webp",
-	"L'ancienne du village bédik": "assets/portrait-bedik.webp",
-	"Le garde du Niokolo-Koba": "assets/portrait-garde.webp",
-	"Thierno Souleymane Baal": "assets/portrait-baal.webp",
 };
 for (const src of Object.values(FACES)) new Image().src = src;
 
@@ -888,8 +862,6 @@ function advance() {
 	setMode("play");
 	takeOverCamera();
 	if (onEnd) return onEnd();
-	const kingdom = KINGDOMS[region.def.id];
-	if (kingdom && !done.has(region.def.id)) return startTrial(region, kingdom);
 	if (region.def.id === "saintlouis" && !done.has("saintlouis")) startSabar(region);
 	if (region.def.id === "louga" && !done.has("louga")) startStrategy(region);
 	if (region.def.id === "diourbel" && !done.has("diourbel")) startPoet(region);
@@ -899,19 +871,16 @@ function advance() {
 
 // ---------- The Saint-Louis sabar ----------
 
-// The region whose drums are playing: the Waalo, or one of the music kingdoms
-let sabarRegion = null;
 const challenge = createSabarChallenge({
 	alkebu,
 	onWin(stats) {
 		orbit.yaw = player.facing + Math.PI;
 		orbit.pitch = 0.22;
-		const r = sabarRegion || world.regions.get("saintlouis");
-		openDialog(r, KINGDOMS[r.def.id]?.story || STORY, () => {
-			completeActive(r);
-			toast(`${cap(r.def.the)} est réveillé`, `${stats.perfect} parfaits sur ${stats.total} frappes`);
-			// The relic sends the car rapide to take her on
-			goOn(r);
+		openDialog(world.regions.get("saintlouis"), STORY, () => {
+			completeActive(world.regions.get("saintlouis"));
+			toast("Le Waalo est réveillé", `${stats.perfect} parfaits sur ${stats.total} frappes`);
+			// The relic sends the car rapide to take her on to Louga
+			setTimeout(() => mode === "play" && travel(world.regions.get("louga")), 2200);
 		}, challenge.cameraTarget);
 	},
 	onQuit: quitChallenge,
@@ -942,43 +911,35 @@ const strategy = createStrategy({
 
 // The way the challenge is laid out: from the statue towards the clearest landing spot
 const poetDir = new THREE.Vector3();
-// The region whose tablets are up: the Baol, or one of the memory kingdoms
-let poetRegion = null;
 const poet = createPoetChallenge({
 	alkebu,
 	camera,
 	onWin(stats) {
-		const r = poetRegion || world.regions.get("diourbel");
-		const k = KINGDOMS[r.def.id];
-		// She walks up to the figure for the story
+		const r = world.regions.get("diourbel");
+		// She walks up to the poet for his story
 		const near = r.spot.clone().addScaledVector(poetDir, 3.4);
 		if (world.walkable(near.x, near.z)) player.pos.copy(near);
-		openDialog(r, k ? k.story : POET_WIN, () => {
+		openDialog(r, POET_WIN, () => {
 			completeActive(r);
-			const what = k ? "Trois étoiles" : "Trois lettres";
-			toast(`${cap(r.def.the)} est réveillé`, stats.wrong ? `${what}, ${stats.wrong} erreur${stats.wrong > 1 ? "s" : ""}` : "Sans une seule erreur");
-			// The car rapide takes her on
-			goOn(r);
+			toast("Le Baol est réveillé", stats.wrong ? `Trois lettres, ${stats.wrong} erreur${stats.wrong > 1 ? "s" : ""}` : "Sans une seule erreur");
+			// The car rapide takes her on to Thiès
+			setTimeout(() => mode === "play" && travel(world.regions.get("thies")), 2200);
 		});
 	},
 	onLose() {
-		const r = poetRegion || world.regions.get("diourbel");
-		const k = KINGDOMS[r.def.id];
-		if (k) tried.add(r.def.id);
-		else poetTried = true;
-		openDialog(r, k ? k.lose : POET_LOSE.map(([, line]) => [POET_FIGURE, line]), () => world.setActive(nextActive()));
+		const r = world.regions.get("diourbel");
+		poetTried = true;
+		openDialog(r, POET_LOSE.map(([, line]) => [POET_FIGURE, line]), () => world.setActive(nextActive()));
 	},
 	onQuit() {
-		if (poetRegion && KINGDOMS[poetRegion.def.id]) tried.add(poetRegion.def.id);
-		else poetTried = true;
+		poetTried = true;
 		world.setActive(nextActive());
 		setMode("play");
 		takeOverCamera();
 	},
 });
 
-function startPoet(region, cfg) {
-	poetRegion = region;
+function startPoet(region) {
 	showPrompt(null);
 	const a = arrival(region);
 	// The island keeps a long open run for this scene and its camera: it faces that way
@@ -986,48 +947,9 @@ function startPoet(region, cfg) {
 	else poetDir.set(a.x - region.spot.x, 0, a.z - region.spot.z).normalize();
 	setMode("puzzle");
 	world.setActive(null);
-	poet.start(region, player, poetDir, cfg);
+	poet.start(region, player, poetDir);
 	// The painting stands well behind the poet's board
 	backdrops.raise(region.def.id, player.pos, 10.5);
-}
-
-// ---------- The trials of the nine kingdoms ----------
-
-let trialRegion = null;
-const trials = createTrials({
-	devSkip: DEV_SITE,
-	onWin(stats) {
-		const r = trialRegion;
-		setMode("play");
-		takeOverCamera();
-		openDialog(r, KINGDOMS[r.def.id].story, () => {
-			completeActive(r);
-			if (stats) toast(`${cap(r.def.the)} est réveillé`, stats);
-			goOn(r);
-		});
-	},
-	onLose() {
-		const r = trialRegion;
-		tried.add(r.def.id);
-		setMode("play");
-		takeOverCamera();
-		openDialog(r, KINGDOMS[r.def.id].lose, () => world.setActive(nextActive()));
-	},
-	onQuit() {
-		tried.add(trialRegion.def.id);
-		world.setActive(nextActive());
-		setMode("play");
-		takeOverCamera();
-	},
-});
-
-function startTrial(region, kingdom) {
-	trialRegion = region;
-	showPrompt(null);
-	setMode("trial");
-	// The light column would wash out the statue's colours as it wakes
-	world.setActive(null);
-	trials.start(region, kingdom);
 }
 
 // ---------- The Thiès tapestry ----------
@@ -1077,8 +999,9 @@ const pirogue = createPirogueChallenge({
 		openDialog(r, STORY_DAKAR, () => {
 			completeActive(r);
 			toast("Le pays lébou est réveillé", `${stats.fish} poisson${stats.fish > 1 ? "s" : ""} sur ${stats.total}, ${stats.hits ? `${stats.hits} choc${stats.hits > 1 ? "s" : ""}` : "sans un choc"}`);
-			// The car rapide takes her south, to the Sine
-			goOn(r);
+			setTimeout(() => mode === "play" && toast("Fin de la démo", `Les ${ORDER.length} œuvres t'attendent à la bibliothèque`), 3000);
+			// The finale: the wall of paintings won opens by itself, every frame lit
+			setTimeout(() => mode === "play" && library.enter(), 6200);
 		});
 	},
 	onQuit: quitChallenge,
@@ -1101,13 +1024,12 @@ function startStrategy(region) {
 	backdrops.raise(region.def.id, player.pos, 11);
 }
 
-function startSabar(region, cfg) {
-	sabarRegion = region;
+function startSabar(region) {
 	showPrompt(null);
 	setMode("music");
 	// The light column would wash out the statue's colours
 	world.setActive(null);
-	challenge.start(region, player, cfg);
+	challenge.start(region, player);
 	backdrops.raise(region.def.id, challenge.viewPoint());
 	alkebu.group.position.copy(player.pos);
 	alkebu.group.rotation.set(0, player.facing, 0);
@@ -1506,7 +1428,6 @@ function skipChallenge() {
 	else if (mode === "puzzle") poet.skip();
 	else if (mode === "skill") pirogue.skip();
 	else if (mode === "weave") tapestry.skip();
-	else if (mode === "trial") trials.skip();
 }
 $("dev-skip").addEventListener("click", skipChallenge);
 
@@ -1622,4 +1543,4 @@ requestAnimationFrame((now) => {
 });
 
 // Handy from the console while building
-window.alkebu = { soundtrack, library, openDialog: (id) => openDialog(world.regions.get(id)), faceOf: (id) => faceOf(world.regions.get(id)), renderer, scene, world, player, arrival: (id) => arrival(world.regions.get(id)), orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), trials, startTrial: (id) => startTrial(world.regions.get(id), KINGDOMS[id]), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), tapestry, startTapestry: () => startTapestry(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
+window.alkebu = { soundtrack, library, openDialog: (id) => openDialog(world.regions.get(id)), faceOf: (id) => faceOf(world.regions.get(id)), renderer, scene, world, player, arrival: (id) => arrival(world.regions.get(id)), orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), tapestry, startTapestry: () => startTapestry(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };

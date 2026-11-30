@@ -74,12 +74,4 @@ export const VOICES = {
 	"Pays lébou ! Pays lébou ! Montez, il reste une place !": "f4acfd17d3",
 	"Accroche-toi, petite, on survole la relique !": "319150cb15",
 	"Terminus ! Va doucement, hein.": "59e83fd2d1",
-	"Un lutteur de pierre, les bras ouverts, comme s'il attendait son adversaire.": "a1f54fd868",
-	"Une femme de pierre, une bassine sur la tête... et tout autour, du sel qui brille.": "369cd2b039",
-	"Des pierres debout, en cercle... Qui les a dressées ici ?": "435e22854a",
-	"Une jeune femme de pierre, au milieu des rizières.": "c93c2c3249",
-	"Un musicien de pierre... il tient un grand instrument à cordes.": "ced9075876",
-	"Une vieille femme de pierre au bord d'une rivière... et des collines partout autour !": "0e67dbdb53",
-	"Un homme de pierre en uniforme, avec un appareil photo autour du cou.": "625e15107c",
-	"Un homme de pierre, un livre à la main, au bord du grand fleuve.": "90a6fcdad2",
 };

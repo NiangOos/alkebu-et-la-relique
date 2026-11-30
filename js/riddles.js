@@ -108,16 +108,15 @@ function shuffle(list, random) {
 
 // Pass the state of the last try so the new one draws riddles the player has not just seen.
 // With ten riddles and five per game, a retry always gets five new ones.
-// pool: the riddles of the kingdom being played (the Baol's by default)
-export function startQuiz(last = null, random = Math.random, pool = RIDDLES) {
-	const seen = new Set(last && last.pool === pool ? last.order : []);
-	const fresh = shuffle(pool.map((_, i) => i).filter((i) => !seen.has(i)), random);
+export function startQuiz(last = null, random = Math.random) {
+	const seen = new Set(last ? last.order : []);
+	const fresh = shuffle(RIDDLES.map((_, i) => i).filter((i) => !seen.has(i)), random);
 	const again = shuffle([...seen], random);
 	const order = [...fresh, ...again].slice(0, PER_GAME);
-	return { pool, order, index: 0, right: 0, wrong: 0, over: null };
+	return { order, index: 0, right: 0, wrong: 0, over: null };
 }
 
-export const current = (state) => (state.pool || RIDDLES)[state.order[state.index]];
+export const current = (state) => RIDDLES[state.order[state.index]];
 
 // Returns the new state plus what happened: { state, correct, explain, over }
 // over is "win", "lose" or null while the riddles go on.

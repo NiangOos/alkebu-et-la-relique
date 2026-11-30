@@ -5,7 +5,6 @@ import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { REGIONS, CHALLENGES, ORDER, project } from "./regions.js";
 import { toon, paintable, setPaint, noOutline, rng, hash, streakTexture } from "./toon.js";
 import { buildHorse, buildKing, buildQueen, buildPoet, buildSenghor, HORSE, KING, QUEEN, POET, SENGHOR, SADDLE, mergeByMaterial } from "./figures.js";
-import { HEROES } from "./heroes.js";
 import { windy, windyMesh, swayUp, stillIfUnset } from "./wind.js";
 
 const DEPTH = 2.2;
@@ -817,47 +816,10 @@ function buildStatue(id) {
 		g.userData.eyes = [];
 		return g;
 	}
-	const hero = HEROES[id];
-	if (hero) {
-		// The hero of the kingdom's trial: the plinth and what they hold first, then their clothes, then the face
-		const plinth = tinted({ plinth: "#e9b730" }, "#7d766d")("plinth");
-		add(cyl(1.15, 1.35, 0.5, 12), plinth, 0, 0.25, 0);
-		add(cyl(1.0, 1.08, 0.12, 12), plinth, 0, 0.56, 0);
-		const dark = new Set(hero.dark);
-		const part = (p) => tinted(hero.colors, dark.has(p) ? "#7d766d" : "#a59d92")(p);
-		const eye = toon("#15110d");
-		const figure = hero.build((p) => (p === "eye" ? eye : part(p)));
-		figure.scale.setScalar(1.05);
-		figure.position.y = 0.62;
-		shade(figure);
-		g.add(figure);
-		// A part left out of the stages wakes with the face
-		const staged = new Set(hero.stages.flat());
-		const rest = Object.keys(hero.colors).filter((p) => p !== "eye" && !staged.has(p));
-		const used = (p) => cache.has(`${p}/${hero.colors[p]}/${dark.has(p) ? "#7d766d" : "#a59d92"}`);
-		const stages = hero.stages.map((parts, i) => [...(i === 0 ? [plinth] : []), ...parts.filter(used).map(part)]);
-		stages.at(-1).push(...rest.filter(used).map(part));
-		g.userData.stages = stages;
-		g.userData.eyes = [];
-		return g;
-	}
-	// The kingdoms without a figure of their own: a stele that takes its colours back as it wakes,
-	// stage by stage like the figures (its base, its stone, its golden crown). No wind on stone.
-	const still = (locked, open) => {
-		const m = toon(locked);
-		m.userData.locked = new THREE.Color(locked);
-		m.userData.open = new THREE.Color(open);
-		return m;
-	};
-	const base = still("#7d766d", "#6e4b34");
-	const body = still("#a59d92", "#c0683f");
-	const crown = still("#a59d92", "#e9b730");
-	add(cyl(1.15, 1.35, 0.5, 12), base, 0, 0.25, 0);
-	const stele = add(new THREE.BoxGeometry(1.0, 2.4, 0.4), body, 0, 1.7, 0);
+	add(cyl(1.15, 1.35, 0.5, 12), dark, 0, 0.25, 0);
+	const stele = add(new THREE.BoxGeometry(1.0, 2.4, 0.4), stone, 0, 1.7, 0);
 	stele.rotation.y = 0.2;
-	add(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), crown, 0, 2.9, 0).scale.set(1, 0.5, 0.4);
-	g.userData.stages = [[base], [body], [crown]];
-	g.userData.eyes = [];
+	add(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), stone, 0, 2.9, 0).scale.set(1, 0.5, 0.4);
 	return g;
 }
 
