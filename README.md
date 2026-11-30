@@ -36,7 +36,7 @@ Pour l'héberger sur NVIDIA Brev (nginx dans Docker + lien public), voir [deploy
 
 ## Version développeur : /dev
 
-L'adresse normale ne donne que le jeu. Les raccourcis pour tester plus vite n'existent que sur **/dev**, en local comme en ligne : http://localhost:8769/dev ou https://alkebulan-app-23my3p4my.gobrev.dev/dev. L'onglet du navigateur affiche alors « (dev) ».
+L'adresse normale ne donne que le jeu. Les raccourcis pour tester plus vite n'existent que sur **/dev**, en local comme en ligne : http://localhost:8769/dev ou https://alkebulan-app-p4me2i5n7.gobrev.dev/dev. L'onglet du navigateur affiche alors « (dev) ».
 
 Sur /dev :
 

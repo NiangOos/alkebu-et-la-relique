@@ -3,7 +3,7 @@
 const QR_LIB = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js";
 const POLL = 3000;
 // Where the game is deployed (deploy/README.md): the stable Brev link, which survives restarts
-const PUBLIC_URL = "https://alkebulan-app-23my3p4my.gobrev.dev/";
+const PUBLIC_URL = "https://alkebulan-app-p4me2i5n7.gobrev.dev/";
 
 // Only serve.py, on the computer the game is edited on, answers /__info
 const isHost = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);

@@ -52,11 +52,11 @@ Le script construit l'image et lance les conteneurs. Le jeu tourne alors sur le 
 
 ## Le lien public
 
-Le jeu en ligne : **https://alkebulan-app-23my3p4my.gobrev.dev**
+Le jeu en ligne : **https://alkebulan-app-p4me2i5n7.gobrev.dev**
 
 C'est un « Secure Link » Brev, créé dans la console : instance `alkebu`, onglet **Access**, section **HTTP Ports**, port **8080**, nom `alkebulan-app`. Par défaut Brev demande aux visiteurs de se connecter. Pour l'ouvrir à tous, il faut cliquer **Share**, cocher **Disable authentication**, puis **confirmer** avec « Yes, disable authentication ». La ligne affiche alors « Authorization : Public ».
 
-Brev ajoute l'identifiant de l'instance au nom (`-23my3p4my`). Si l'instance est supprimée et recréée, il faut refaire le lien et le QR code.
+Brev ajoute l'identifiant de l'instance au nom (`-p4me2i5n7`). Si l'instance est supprimée et recréée, il faut refaire le lien et le QR code.
 
 Le service `tunnel` du `docker-compose.yml` donne en plus une adresse de secours `https://….trycloudflare.com`, publique elle aussi, mais qui change à chaque redémarrage du conteneur `tunnel` ou de l'instance.
 
