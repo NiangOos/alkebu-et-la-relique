@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Labo des arbres — Alkebu et la relique</title>
+	<style>
+		html, body { margin: 0; height: 100%; background: #e9d9bd; font: 600 13px/1.4 system-ui, sans-serif; color: #2a1a11; overflow: hidden; }
+		#info { position: fixed; left: 12px; top: 12px; padding: 8px 12px; border-radius: 8px; background: rgba(255, 250, 236, 0.85); white-space: pre; }
+	</style>
+	<script type="importmap">
+		{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+	</script>
+</head>
+<body>
+	<div id="info">Labo des arbres : chaque espèce de la zone de test, trois variantes. Glisser pour tourner.</div>
+	<script type="module">
+		// A bench to tune the zone's trees: each species in a row, its triangle count beside it
+		import * as THREE from "three";
+		import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+		import { SPECIES, triangles, palmLeafTexture } from "./js/zone-trees.js";
+
+		const renderer = new THREE.WebGLRenderer({ antialias: true });
+		renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+		renderer.setSize(innerWidth, innerHeight);
+		renderer.shadowMap.enabled = true;
+		document.body.appendChild(renderer.domElement);
+		const scene = new THREE.Scene();
+		scene.background = new THREE.Color("#f2c58e");
+		scene.fog = new THREE.Fog("#f2c58e", 80, 200);
+		const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.5, 500);
+		camera.position.set(0, 18, 62);
+		const controls = new OrbitControls(camera, renderer.domElement);
+		controls.target.set(0, 7, 0);
+		scene.add(new THREE.HemisphereLight("#fff3dc", "#6d5a45", 1.4));
+		const sun = new THREE.DirectionalLight("#ffe2b0", 2.4);
+		sun.position.set(-30, 50, 25);
+		sun.castShadow = true;
+		sun.shadow.mapSize.setScalar(2048);
+		Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 160 });
+		scene.add(sun);
+		const loader = new THREE.TextureLoader();
+		const tex = (url, srgb) => { const t = loader.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+		const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex("assets/ez-tree/dirt_color.jpg", true) }));
+		ground.material.map.repeat.set(40, 40);
+		ground.receiveShadow = true;
+		scene.add(ground);
+		const BARK = { oak: "assets/ez-tree/oak_color_1k.jpg", willow: "assets/ez-tree/willow_color_1k.jpg" };
+		const NORMAL = { oak: "assets/ez-tree/oak_normal_1k.jpg", willow: "assets/ez-tree/willow_normal_1k.jpg" };
+		const LEAVES = { ash: "assets/ez-tree/ash_color.png", aspen: "assets/ez-tree/aspen_color.png" };
+		const lines = [];
+		const only = new URLSearchParams(location.search).get("only");
+		Object.entries(SPECIES).forEach(([name, sp], row) => {
+			if (only && only !== name) return;
+			const bark = new THREE.MeshPhongMaterial({ map: tex(BARK[sp.bark], true), normalMap: tex(NORMAL[sp.bark]), color: sp.barkTint, shininess: 4 });
+			const leaf = new THREE.MeshPhongMaterial({ map: sp.leaves === "palm" ? palmLeafTexture() : tex(LEAVES[sp.leaves], true), color: sp.leafTint, alphaTest: 0.5, side: THREE.DoubleSide, shininess: 2 });
+			const t0 = performance.now();
+			const variants = sp.variants(3);
+			const ms = performance.now() - t0;
+			variants.forEach((v, i) => {
+				const x = (i - 1) * 22, z = -row * 26 + 20;
+				for (const [g, m] of [[v.trunk, bark], [v.leaves, leaf]]) {
+					const mesh = new THREE.Mesh(g, m);
+					mesh.position.set(x, 0, z);
+					mesh.castShadow = mesh.receiveShadow = true;
+					scene.add(mesh);
+				}
+			});
+			const tri = variants.map((v) => Math.round(triangles(v.trunk) + triangles(v.leaves)));
+			lines.push(`${name.padEnd(7)} ${tri.join(" / ")} triangles   (${ms.toFixed(0)} ms pour 3)`);
+		});
+		document.getElementById("info").textContent += "\n\n" + lines.join("\n");
+		// lab.look(row): the camera faces one species row (0 acacia, 1 baobab, 2 palm, 3 bush)
+		const look = (row, dist = 38, high = 8) => {
+			const z = -row * 26 + 20;
+			controls.target.set(0, high, z);
+			camera.position.set(0, high + 4, z + dist);
+		};
+		const params = new URLSearchParams(location.search);
+		if (params.has("row")) look(+params.get("row"), +(params.get("dist") || 38), +(params.get("high") || 8));
+		window.lab = { lines, camera, controls, look };
+		addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+		renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+	</script>
+</body>
+</html>

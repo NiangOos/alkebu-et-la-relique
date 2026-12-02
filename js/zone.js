@@ -16,6 +16,7 @@ import { createInput } from "./input.js";
 import { toon, noOutline, rng } from "./toon.js";
 import { getEngine, wind as windBed, chirp, chime, sting } from "./audio.js";
 import { createSoundtrack } from "./score.js";
+import { SPECIES, palmLeafTexture } from "./zone-trees.js";
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
@@ -25,9 +26,9 @@ const params = new URLSearchParams(location.search);
 // ---------- Quality ----------
 
 const QUALITY = {
-	low: { baobab: 36, acacia: 160, palm: 110, bush: 500, grass: 4000, shadow: 0, ratio: 1, seg: 110 },
-	mid: { baobab: 60, acacia: 280, palm: 180, bush: 1000, grass: 12000, shadow: 1024, ratio: 1.25, seg: 160 },
-	high: { baobab: 90, acacia: 420, palm: 260, bush: 1600, grass: 24000, shadow: 2048, ratio: 2, seg: 220 },
+	low: { baobab: 30, acacia: 120, palm: 100, bush: 400, grass: 4000, shadow: 0, ratio: 1, seg: 110, near: 38 },
+	mid: { baobab: 50, acacia: 190, palm: 160, bush: 700, grass: 12000, shadow: 1024, ratio: 1.25, seg: 160, near: 52 },
+	high: { baobab: 75, acacia: 280, palm: 230, bush: 1100, grass: 24000, shadow: 2048, ratio: 2, seg: 220, near: 72 },
 };
 const qName = QUALITY[params.get("q")] ? params.get("q") : touch ? "mid" : "high";
 const Q = QUALITY[qName];
@@ -84,6 +85,7 @@ uniform float uWave;
 uniform float uSoft;
 uniform float windTime;
 varying vec3 vLifePos;
+varying float vTreeLife;
 #ifdef ZONE_WIND
 attribute float sway;
 #endif
@@ -99,6 +101,11 @@ const LIFE_BEGIN = /* glsl */ `
 	lifeBase = modelMatrix * lifeBase;
 	vLifePos = lifeBase.xyz;
 	float lifeV = 1.0 - smoothstep(uWave - uSoft, uWave, length(lifeBase.xz));
+	#ifdef ZONE_PICTURE
+	// A far tree turns green all at once, when the colour reaches its foot
+	vec4 treeFoot = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+	vTreeLife = step(length(treeFoot.xz), uWave - uSoft * 0.5);
+	#endif
 	#ifdef ZONE_CROWN
 	// Bare while grey: each clump of leaves shrinks to a third around its own centre
 	transformed = mix(clump + (transformed - clump) * 0.32, transformed, lifeV);
@@ -120,26 +127,37 @@ const LIFE_FRAGMENT = /* glsl */ `
 		gl_FragColor.rgb = mix(grey, gl_FragColor.rgb, lifeF) + vec3(1.0, 0.8, 0.38) * edge * 0.28;
 	}
 `;
+// A far tree's picture holds four views: front and side (left, right), leafy (top) and bare (bottom)
+const PICTURE_MAP = /* glsl */ `
+#ifdef ZONE_PICTURE
+	diffuseColor *= texture2D(map, vMapUv - vec2(0.0, 0.5 * (1.0 - vTreeLife)));
+#else
+	#include <map_fragment>
+#endif
+`;
 function lifeUniforms(shader) {
 	shader.uniforms.uWave = wave;
 	shader.uniforms.uSoft = soft;
 	shader.uniforms.uFront = front;
 	shader.uniforms.windTime = windTime;
 }
-// A toon material that turns grey outside the wave; `wind` moves its vertices by their `sway`, `crown` shrinks its clumps
-function zoneMat(color, { wind = false, crown = false, ...extra } = {}) {
-	const mat = toon(color, extra);
-	const defines = (wind ? "#define ZONE_WIND\n" : "") + (crown ? "#define ZONE_CROWN\n" : "");
+// A material that turns grey outside the wave; `wind` moves its vertices by their `sway`, `crown` shrinks its clumps.
+// `painted`: a lit, textured material (the vegetation) instead of the toon one (Alkebu's world of ink and flat light).
+// `picture`: a far tree's picture, which shows the tree bare until the colour reaches the tree's foot
+function zoneMat(color, { wind = false, crown = false, painted = false, picture = false, ...extra } = {}) {
+	const mat = painted ? new THREE.MeshLambertMaterial({ color, ...extra }) : toon(color, extra);
+	const defines = (wind ? "#define ZONE_WIND\n" : "") + (crown ? "#define ZONE_CROWN\n" : "") + (picture ? "#define ZONE_PICTURE\n" : "");
 	mat.onBeforeCompile = (shader) => {
 		lifeUniforms(shader);
 		shader.vertexShader = shader.vertexShader
 			.replace("#include <common>", `#include <common>\n${defines}${LIFE_VERTEX}`)
 			.replace("#include <begin_vertex>", `#include <begin_vertex>\n${LIFE_BEGIN}`);
 		shader.fragmentShader = shader.fragmentShader
-			.replace("#include <common>", "#include <common>\nuniform float uWave;\nuniform float uSoft;\nuniform float uFront;\nvarying vec3 vLifePos;")
+			.replace("#include <common>", `#include <common>\n${defines}uniform float uWave;\nuniform float uSoft;\nuniform float uFront;\nvarying vec3 vLifePos;\nvarying float vTreeLife;`)
+			.replace("#include <map_fragment>", PICTURE_MAP)
 			.replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${LIFE_FRAGMENT}`);
 	};
-	mat.customProgramCacheKey = () => `zone-${wind}-${crown}`;
+	mat.customProgramCacheKey = () => `zone-${painted}-${wind}-${crown}-${picture}`;
 	mat.userData.zone = { defines };
 	return mat;
 }
@@ -194,87 +212,6 @@ function tag(geo, { sway = () => 0, clump = null } = {}) {
 	g.setAttribute("clump", new THREE.BufferAttribute(c, 3));
 	g.deleteAttribute("uv");
 	return g;
-}
-// A clump of leaves: a lumpy ball, flattened, at a point
-function leafClump(r, at, flat, seed) {
-	const rand = rng(seed);
-	const g = new THREE.IcosahedronGeometry(r, 1);
-	const p = g.attributes.position;
-	for (let i = 0; i < p.count; i++) {
-		const k = 0.82 + rand() * 0.32;
-		p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * flat, p.getZ(i) * k);
-	}
-	g.translate(at.x, at.y, at.z);
-	return tag(g, { sway: (x, y) => 0.06 + Math.max(0, y - at.y + r) * 0.02, clump: at });
-}
-// A branch from a to b, tapering
-function branch(a, b, r0, r1) {
-	const len = a.distanceTo(b);
-	const g = new THREE.CylinderGeometry(r1, r0, len, 6, 1);
-	g.translate(0, len / 2, 0);
-	g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
-	g.translate(a.x, a.y, a.z);
-	return tag(g, { sway: (x, y) => Math.max(0, y - 4) * 0.012 });
-}
-
-// The baobab: a huge bottle of a trunk, short thick branches, little foliage at their tips
-function baobab() {
-	const profile = [[0, 0], [1.9, 0], [2.1, 1.2], [1.95, 3.2], [1.55, 5.2], [1.05, 6.6], [0.7, 7.2], [0, 7.3]].map(([r, y]) => new THREE.Vector2(r, y));
-	const trunk = [tag(new THREE.LatheGeometry(profile, 12))];
-	const leaves = [];
-	const rand = rng(7);
-	for (let i = 0; i < 7; i++) {
-		const a = (i / 7) * Math.PI * 2 + rand() * 0.4;
-		const from = new THREE.Vector3(Math.cos(a) * 0.5, 6.6, Math.sin(a) * 0.5);
-		const to = new THREE.Vector3(Math.cos(a) * (3 + rand() * 1.4), 8.6 + rand() * 1.6, Math.sin(a) * (3 + rand() * 1.4));
-		trunk.push(branch(from, to, 0.5, 0.2));
-		leaves.push(leafClump(1.1 + rand() * 0.4, to.clone().add(new THREE.Vector3(0, 0.4, 0)), 0.6, 30 + i));
-	}
-	return { trunk: mergeGeometries(trunk), leaves: mergeGeometries(leaves) };
-}
-// The acacia: a slim leaning trunk opening into a flat umbrella crown
-function acacia() {
-	const rand = rng(3);
-	const top = new THREE.Vector3(0.5, 3.4, 0.2);
-	const trunk = [branch(new THREE.Vector3(0, 0, 0), top, 0.2, 0.13)];
-	const leaves = [];
-	for (let i = 0; i < 4; i++) {
-		const a = (i / 4) * Math.PI * 2 + 0.3;
-		trunk.push(branch(top, new THREE.Vector3(top.x + Math.cos(a) * 1.9, 4.5, top.z + Math.sin(a) * 1.9), 0.11, 0.06));
-	}
-	for (let i = 0; i < 7; i++) {
-		const a = (i / 7) * Math.PI * 2;
-		const rr = i ? 2.1 + rand() * 0.6 : 0;
-		leaves.push(leafClump(1.1 + rand() * 0.3, new THREE.Vector3(top.x + Math.cos(a) * rr * 0.8, 4.7 + rand() * 0.3, top.z + Math.sin(a) * rr * 0.8), 0.34, 60 + i));
-	}
-	return { trunk: mergeGeometries(trunk), leaves: mergeGeometries(leaves) };
-}
-// The rônier palm: a tall trunk with a swelling halfway up, a head of fan leaves
-function palm() {
-	const profile = [[0, 0], [0.42, 0], [0.34, 3], [0.44, 7.5], [0.3, 11], [0.26, 12.4], [0, 12.5]].map(([r, y]) => new THREE.Vector2(r, y));
-	const trunk = [tag(new THREE.LatheGeometry(profile, 8), { sway: (x, y) => Math.max(0, y - 8) * 0.01 })];
-	const leaves = [];
-	for (let i = 0; i < 13; i++) {
-		const a = (i / 13) * Math.PI * 2;
-		const tilt = i % 2 ? 0.5 : -0.1;
-		const fan = new THREE.CircleGeometry(1.9, 10, -0.75, 1.5);
-		fan.rotateX(-Math.PI / 2 + tilt);
-		fan.translate(0, 0, 1.4);
-		fan.rotateY(a);
-		fan.translate(0, 12.3, 0);
-		const tip = new THREE.Vector3(Math.sin(a) * 1.4, 12.3, Math.cos(a) * 1.4);
-		leaves.push(tag(fan, { sway: (x, y, z) => Math.hypot(x, z) * 0.05, clump: tip }));
-	}
-	return { trunk: mergeGeometries(trunk), leaves: mergeGeometries(leaves) };
-}
-// A bush: three low clumps
-function bush() {
-	return mergeGeometries([0, 1, 2].map((i) => {
-		const g = new THREE.IcosahedronGeometry(0.7 - i * 0.12, 0);
-		const at = new THREE.Vector3((i - 1) * 0.55, 0.45, (i % 2) * 0.3);
-		g.translate(at.x, at.y, at.z);
-		return tag(g, { sway: (x, y) => y * 0.04, clump: at });
-	}));
 }
 // A tuft of grass: five thin blades
 function tuft() {
@@ -386,13 +323,48 @@ if (Q.shadow) {
 scene.add(hemi, sun, sun.target);
 const SUN_DIR = new THREE.Vector3(-0.55, 1, -0.35).normalize();
 
+// A photo of ground turned into a grey grain, mean 0.5, softened: a mid grey until it has loaded
+function groundGrain(url) {
+	const c = document.createElement("canvas");
+	c.width = c.height = 1;
+	c.getContext("2d").fillStyle = "#808080";
+	c.getContext("2d").fillRect(0, 0, 1, 1);
+	const t = new THREE.CanvasTexture(c);
+	t.wrapS = t.wrapT = THREE.RepeatWrapping;
+	const img = new Image();
+	img.onload = () => {
+		const big = document.createElement("canvas");
+		big.width = big.height = 512;
+		const g = big.getContext("2d");
+		g.drawImage(img, 0, 0, 512, 512);
+		const d = g.getImageData(0, 0, 512, 512);
+		const px = d.data;
+		let mean = 0;
+		for (let i = 0; i < px.length; i += 4) mean += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11;
+		mean /= px.length / 4;
+		for (let i = 0; i < px.length; i += 4) {
+			const l = (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) / mean;
+			const v = Math.max(0, Math.min(255, 128 + (l - 1) * 128 * 0.55));
+			px[i] = px[i + 1] = px[i + 2] = v;
+		}
+		g.putImageData(d, 0, 0);
+		// A new size: the old picture is let go before the new one goes up
+		t.dispose();
+		t.image = big;
+		t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+		t.needsUpdate = true;
+	};
+	img.src = url;
+	return t;
+}
+
 // The ground: one mesh, its colours painted per vertex (dry grass, paths in sand, green banks, the river bed)
 {
 	const size = (R + 40) * 2;
 	const g = new THREE.PlaneGeometry(size, size, Q.seg, Q.seg).rotateX(-Math.PI / 2);
 	const p = g.attributes.position;
 	const col = new Float32Array(p.count * 3);
-	const dry = new THREE.Color("#c8b06a"), sand = new THREE.Color("#e2cd98"), green = new THREE.Color("#8eae5a"), bed = new THREE.Color("#6f5d40");
+	const dry = new THREE.Color("#bfa76a"), sand = new THREE.Color("#e2cd98"), green = new THREE.Color("#8eae5a"), bed = new THREE.Color("#6f5d40"), earth = new THREE.Color("#9a7a52");
 	const c = new THREE.Color();
 	for (let i = 0; i < p.count; i++) {
 		const x = p.getX(i), z = p.getZ(i);
@@ -401,12 +373,19 @@ const SUN_DIR = new THREE.Vector3(-0.55, 1, -0.35).normalize();
 		c.copy(dry).lerp(green, smooth(30, 8, toRiver) * 0.8).lerp(bed, smooth(9, 4, toRiver));
 		c.lerp(sand, smooth(3.2, 1.6, pathDist(x, z)) * 0.9);
 		c.lerp(sand, smooth(24, 14, Math.hypot(x, z)) * 0.6);
+		// Large patches: bare darker earth here, greener grass there
+		const patch = Math.sin(x * 0.06 + 0.4) * Math.cos(z * 0.05 - 1.1) + 0.5 * Math.sin(x * 0.13 - z * 0.11);
+		c.lerp(earth, smooth(0.5, 1.2, patch) * 0.45).lerp(green, smooth(-0.6, -1.2, patch) * 0.3);
 		const n = 0.94 + 0.06 * Math.sin(x * 1.7) * Math.cos(z * 1.3);
 		col.set([c.r * n, c.g * n, c.b * n], i * 3);
 	}
 	g.setAttribute("color", new THREE.BufferAttribute(col, 3));
 	g.computeVertexNormals();
-	const ground = new THREE.Mesh(g, noOutline(zoneMat("#ffffff", { vertexColors: true })));
+	// Painted, with the grain of real ground (grass and earth, CC0) over its colours: the photo is turned into a
+	// grey grain around 0.5 and the material doubles it, so the colours painted per vertex stay what they are
+	const grain = groundGrain("assets/ez-tree/grass.jpg");
+	grain.repeat.set(size / 5, size / 5);
+	const ground = new THREE.Mesh(g, noOutline(zoneMat(new THREE.Color(2, 2, 2), { painted: true, vertexColors: true, map: grain })));
 	ground.receiveShadow = Q.shadow > 0;
 	scene.add(ground);
 	// The river: one water sheet below the ground, seen only where the bed dips under it
@@ -442,22 +421,146 @@ for (let i = 0; i < 9; i++) {
 scene.add(instances(new THREE.CylinderGeometry(2.1, 2.2, 2.3, 12).translate(0, 1.15, 0), zoneMat("#b9865a"), huts));
 scene.add(instances(new THREE.ConeGeometry(2.9, 2.4, 12).translate(0, 3.4, 0), zoneMat("#c9a24f"), huts));
 
-// The trees, the bushes and the grass
+// The trees, the bushes and the grass.
+// Each species comes in three shapes grown by code (js/zone-trees.js). Around Alkebu the trees are drawn in full:
+// bark, leaves, wind and shadow. Further off, each tree is a picture of itself on two crossed cards, four triangles.
+// Which trees are near is sorted again every few metres she walks.
 const counts = {};
-function plant(name, build, n, seed, opts, colours) {
+// The textures load on their own manager: the far trees' pictures are drawn once all of them are in
+const textures = new THREE.TextureLoader();
+const loaded = new Promise((done) => (textures.manager = new THREE.LoadingManager(done)));
+const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+function texture(url, srgb = true) {
+	const t = textures.load(url);
+	t.wrapS = t.wrapT = THREE.RepeatWrapping;
+	t.anisotropy = anisotropy;
+	if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+	return t;
+}
+const barkMaps = {}, leafMaps = {};
+for (const k of ["oak", "willow"]) barkMaps[k] = { map: texture(`assets/ez-tree/${k}_color_1k.jpg`), normalMap: texture(`assets/ez-tree/${k}_normal_1k.jpg`, false) };
+for (const k of ["ash", "aspen"]) leafMaps[k] = texture(`assets/ez-tree/${k}_color.png`);
+leafMaps.palm = palmLeafTexture();
+
+// A tree's picture, drawn from the front and the side, leafy and bare (its leaves shrunk as while grey).
+// It is drawn once the textures have arrived; until then the far trees are invisible
+const shot = { scene: new THREE.Scene(), camera: new THREE.OrthographicCamera() };
+const TILE = touch ? 192 : 256;
+function picture(parts, sp, leafColour) {
+	const box = new THREE.Box3().setFromBufferAttribute(parts.trunk.attributes.position).union(new THREE.Box3().setFromBufferAttribute(parts.leaves.attributes.position));
+	const half = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) * 1.04;
+	const top = box.max.y * 1.03;
+	const target = new THREE.WebGLRenderTarget(TILE * 2, TILE * 2, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+	const draw = () => {
+		const bare = parts.leaves.clone();
+		const p = bare.attributes.position, c = bare.attributes.clump;
+		for (let i = 0; i < p.count; i++) p.setXYZ(i, c.getX(i) + (p.getX(i) - c.getX(i)) * 0.32, c.getY(i) + (p.getY(i) - c.getY(i)) * 0.32, c.getZ(i) + (p.getZ(i) - c.getZ(i)) * 0.32);
+		const trunk = new THREE.Mesh(parts.trunk, new THREE.MeshBasicMaterial({ map: barkMaps[sp.bark].map, color: sp.barkTint }));
+		const leaves = new THREE.Mesh(parts.leaves, new THREE.MeshBasicMaterial({ map: leafMaps[sp.leaves], color: leafColour, alphaTest: 0.5, side: THREE.DoubleSide }));
+		shot.scene.add(trunk, leaves);
+		const cam = shot.camera;
+		Object.assign(cam, { left: -half, right: half, top, bottom: 0, near: -200, far: 200 });
+		cam.updateProjectionMatrix();
+		const clear = renderer.getClearColor(new THREE.Color()), clearAlpha = renderer.getClearAlpha();
+		// See-through around the tree, in the colour of its leaves, so the blurred edges far away are not dark
+		renderer.setClearColor(leafColour.clone().multiplyScalar(0.3), 0);
+		target.viewport.set(0, 0, TILE * 2, TILE * 2);
+		renderer.setRenderTarget(target);
+		renderer.clear();
+		for (const side of [0, 1]) {
+			for (const leafy of [0, 1]) {
+				leaves.geometry = leafy ? parts.leaves : bare;
+				cam.position.set(side ? 50 : 0, 0, side ? 0 : 50);
+				cam.lookAt(0, 0, 0);
+				target.viewport.set(side * TILE, leafy * TILE, TILE, TILE);
+				renderer.setRenderTarget(target);
+				renderer.render(shot.scene, cam);
+			}
+		}
+		renderer.setRenderTarget(null);
+		renderer.setClearColor(clear, clearAlpha);
+		shot.scene.remove(trunk, leaves);
+		trunk.material.dispose();
+		leaves.material.dispose();
+		bare.dispose();
+	};
+	// The two crossed cards, showing the leafy views (the shader moves down to the bare ones while grey)
+	const g = new THREE.BufferGeometry();
+	const w = half, h = top;
+	g.setAttribute("position", new THREE.Float32BufferAttribute([-w, 0, 0, w, 0, 0, w, h, 0, -w, h, 0, 0, 0, w, 0, 0, -w, 0, h, -w, 0, h, w], 3));
+	g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0.5, 0.5, 0.5, 0.5, 1, 0, 1, 0.5, 0.5, 1, 0.5, 1, 1, 0.5, 1], 2));
+	// Lit from above like the ground, so a far tree is as bright as the land around it. Each card is drawn
+	// on both faces by its own triangles: a double-sided material would light the back face from below
+	g.setAttribute("normal", new THREE.Float32BufferAttribute(Array.from({ length: 8 }, () => [0, 1, 0]).flat(), 3));
+	g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 2, 1, 0, 3, 2, 0, 6, 5, 4, 7, 6, 4]);
+	return { geometry: g, map: target.texture, draw };
+}
+
+// The trees near Alkebu and the far ones
+const groves = [];
+// The leaf photos are of dark European leaves: the Sahel's are paler
+const LEAF_GAIN = 1.4;
+function grove(name, n, seed, opts, near = Q.near, shadow = true) {
+	const sp = SPECIES[name];
 	const spots = scatter(n, seed, opts);
 	counts[name] = spots.length;
-	const parts = build();
-	scene.add(patches(parts.trunk, zoneMat(colours.trunk, { wind: true }), spots));
-	scene.add(patches(parts.leaves, zoneMat("#ffffff", { wind: true, crown: true }), spots, { tints: (o) => new THREE.Color(colours.leaf).offsetHSL(0, 0, (o.tint - 0.5) * 0.08) }));
+	const shapes = sp.variants(3);
+	const leafColour = new THREE.Color(sp.leafTint).multiplyScalar(LEAF_GAIN);
+	const bark = noOutline(zoneMat(sp.barkTint, { painted: true, wind: true, ...barkMaps[sp.bark] }));
+	const leaf = noOutline(zoneMat(leafColour, { painted: true, wind: true, crown: true, map: leafMaps[sp.leaves], alphaTest: 0.5, side: THREE.DoubleSide }));
+	shapes.forEach((parts, k) => {
+		const mine = spots.filter((_, i) => i % shapes.length === k);
+		if (!mine.length) return;
+		const matrices = new Float32Array(mine.length * 16);
+		mine.forEach((o, i) => _m.compose(_p.set(o.x, o.y, o.z), _q.setFromAxisAngle(UP, o.rot), _s.setScalar(o.s)).toArray(matrices, i * 16));
+		const pic = picture(parts, sp, leafColour);
+		loaded.then(pic.draw);
+		const meshes = {
+			trunk: new THREE.InstancedMesh(parts.trunk, bark, mine.length),
+			leaves: new THREE.InstancedMesh(parts.leaves, leaf, mine.length),
+			far: new THREE.InstancedMesh(pic.geometry, noOutline(zoneMat("#ffffff", { painted: true, picture: true, map: pic.map, alphaTest: 0.45 })), mine.length),
+		};
+		for (const m of [meshes.trunk, meshes.leaves]) {
+			m.castShadow = shadow && Q.shadow > 0;
+			m.receiveShadow = Q.shadow > 0;
+			m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), near + 25);
+			m.count = 0;
+		}
+		meshes.far.receiveShadow = Q.shadow > 0;
+		meshes.far.frustumCulled = false;
+		meshes.far.count = 0;
+		scene.add(meshes.trunk, meshes.leaves, meshes.far);
+		groves.push({ spots: mine, matrices, meshes, near2: near * near });
+	});
 }
-plant("baobabs", baobab, Q.baobab, 11, { r: 4.5 }, { trunk: "#9a8676", leaf: "#6f8f3a" });
-plant("acacias", acacia, Q.acacia, 12, { r: 3 }, { trunk: "#5b4636", leaf: "#7d9a45" });
-plant("rôniers", palm, Q.palm, 13, { r: 2.2, river: true, inRiver: 7 }, { trunk: "#7b6a55", leaf: "#5f7f3a" });
+// Sorts the trees into near and far around a point, when it has moved a few metres since the last time
+const sortedAt = new THREE.Vector3(1e9, 0, 0);
+function sortGroves(at) {
+	if (sortedAt.distanceToSquared(at) < 9) return;
+	sortedAt.copy(at);
+	for (const { spots, matrices, meshes, near2 } of groves) {
+		let n = 0, f = 0;
+		const trunkArr = meshes.trunk.instanceMatrix.array, leafArr = meshes.leaves.instanceMatrix.array, farArr = meshes.far.instanceMatrix.array;
+		for (let i = 0; i < spots.length; i++) {
+			const m = matrices.subarray(i * 16, i * 16 + 16);
+			if ((spots[i].x - at.x) ** 2 + (spots[i].z - at.z) ** 2 < near2) {
+				trunkArr.set(m, n * 16);
+				leafArr.set(m, n * 16);
+				n++;
+			} else farArr.set(m, f++ * 16);
+		}
+		meshes.trunk.count = meshes.leaves.count = n;
+		meshes.far.count = f;
+		meshes.trunk.instanceMatrix.needsUpdate = meshes.leaves.instanceMatrix.needsUpdate = meshes.far.instanceMatrix.needsUpdate = true;
+		meshes.trunk.boundingSphere.center.copy(at);
+		meshes.leaves.boundingSphere.center.copy(at);
+	}
+}
+grove("baobab", Q.baobab, 11, { r: 5 });
+grove("acacia", Q.acacia, 12, { r: 3.5 });
+grove("palm", Q.palm, 13, { r: 2.4, river: true, inRiver: 7 });
+grove("bush", Q.bush, 14, { r: 1, plaza: 14, path: 2 }, Q.near * 0.7, false);
 {
-	const spots = scatter(Q.bush, 14, { r: 0.9, plaza: 14, path: 2 });
-	counts.buissons = spots.length;
-	scene.add(patches(bush(), zoneMat("#ffffff", { wind: true, crown: true }), spots, { tints: (o) => new THREE.Color("#6e8a3c").offsetHSL(0, 0, (o.tint - 0.5) * 0.1) }, 130));
 	const tufts = scatter(Q.grass, 15, { r: 0, plaza: 6, path: 1.4, inRiver: 5, keep: false });
 	counts.herbe = tufts.length;
 	scene.add(patches(tuft(), noOutline(zoneMat("#ffffff", { wind: true, side: THREE.DoubleSide })), tufts, { shadow: false, tints: (o) => new THREE.Color("#b5a457").lerp(new THREE.Color("#7f9e4a"), o.tint) }, 95));
@@ -669,6 +772,8 @@ function frame() {
 		const c = mesh.boundingSphere.center;
 		mesh.visible = Math.hypot(c.x - player.pos.x, c.z - player.pos.z) - mesh.boundingSphere.radius < mesh.userData.far;
 	}
+	// The trees around her in full, the others as pictures
+	sortGroves(player.pos);
 	sun.target.position.copy(player.pos);
 	sun.position.copy(player.pos).addScaledVector(SUN_DIR, 80);
 	renderer.info.reset();
