@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+	<meta name="theme-color" content="#1d1b4a">
+	<title>Zone de test — Alkebu et la relique</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="css/style.css">
+	<link rel="stylesheet" href="css/zone.css">
+	<script type="importmap">
+		{
+			"imports": {
+				"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+				"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+			}
+		}
+	</script>
+</head>
+<body data-mode="play">
+	<div id="app"></div>
+	<div class="vignette"></div>
+
+	<button class="prompt" id="prompt" type="button" data-key="KeyE"><kbd>E</kbd><span></span></button>
+	<div class="toast" id="toast" aria-live="polite"></div>
+	<div class="touch-ui" id="touch">
+		<div class="stick" id="stick" aria-label="Marcher"><i></i></div>
+	</div>
+
+	<!-- What the test measures: always on screen -->
+	<aside class="zone-perf" id="perf" aria-live="off"></aside>
+
+	<section class="zone-start" id="start">
+		<div>
+			<small>Zone de test · phase 0 de la roadmap</small>
+			<h1>Le Waalo endormi</h1>
+			<p>Une grande zone fermée, grise et silencieuse, sauf le vent. Rejoins la relique au centre et libère-la : la couleur et la vie reviennent.</p>
+			<p class="zone-q">Qualité : <a href="?q=low">basse</a> · <a href="?q=mid">moyenne</a> · <a href="?q=high">haute</a></p>
+			<button type="button" id="go">Entrer dans la zone</button>
+			<p class="zone-keys">ZQSD ou flèches pour marcher, Maj pour courir, glisser pour regarder, E pour libérer la relique, R pour tout remettre en gris</p>
+		</div>
+	</section>
+
+	<script type="module" src="js/zone.js"></script>
+</body>
+</html>

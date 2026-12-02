@@ -1,0 +1,46 @@
+/* The test zone (zone.html): its start card and the performance read-out */
+.zone-perf {
+	position: fixed;
+	top: calc(12px + env(safe-area-inset-top));
+	right: calc(12px + env(safe-area-inset-right));
+	z-index: 5;
+	min-width: 190px;
+	padding: 8px 12px;
+	border-radius: 10px;
+	background: rgba(20, 14, 10, 0.72);
+	color: #fbf1dc;
+	font: 600 12px/1.45 "DM Sans", system-ui, sans-serif;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+	white-space: pre;
+}
+.zone-perf b { color: #ffd86b; font-weight: 700; }
+
+.zone-start {
+	position: fixed;
+	inset: 0;
+	z-index: 8;
+	display: grid;
+	place-items: center;
+	padding: 24px;
+	background: radial-gradient(ellipse at 50% 40%, rgba(60, 62, 70, 0.55), rgba(18, 18, 22, 0.88));
+	color: #ecebe6;
+	text-align: center;
+}
+.zone-start[hidden] { display: none; }
+.zone-start > div { max-width: 520px; }
+.zone-start small { font: 600 12px "DM Sans", sans-serif; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.7; }
+.zone-start h1 { margin: 6px 0 10px; font: 400 clamp(30px, 6vw, 46px) / 1 "Lilita One", sans-serif; }
+.zone-start p { margin: 8px 0; font: 400 16px/1.5 "DM Sans", sans-serif; }
+.zone-start .zone-q a { color: #ffd86b; font-weight: 700; }
+.zone-start .zone-keys { font-size: 13px; opacity: 0.75; }
+.zone-start button {
+	margin-top: 14px;
+	padding: 12px 22px;
+	border-radius: 999px;
+	border: 2px solid #ffd86b;
+	background: #2a1a11;
+	color: #ffd86b;
+	font: 400 20px "Lilita One", sans-serif;
+	cursor: pointer;
+}

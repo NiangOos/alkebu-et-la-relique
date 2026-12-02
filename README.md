@@ -54,6 +54,15 @@ Sur /dev :
 | `#map` | Démarre sur la vue de la carte |
 | `#unlock=all` | Ouvre les 14 régions |
 
+## Zone de test : /zone.html
+
+Prototype de la phase 0 de la roadmap, à part du jeu : une seule grande zone de mission fermée (320 m de large), le Waalo endormi. Elle sert à vérifier qu'une zone bien plus grande, pleine de vrais arbres, tient dans le navigateur d'un téléphone.
+
+- Au départ tout est gris, les arbres sont nus, on n'entend que le vent. Près de la relique, au centre, E (ou le bouton) la libère : une vague de couleur part de la relique, les feuilles repoussent, les habitants et les oiseaux apparaissent, la musique entre. R remet tout en gris.
+- Baobabs, acacias, rôniers, buissons et herbe sont instanciés et découpés en carrés de 80 m : seuls les carrés visibles sont dessinés, l'herbe et les buissons seulement autour d'Alkebu. Le gris et la couleur sont un seul effet de shader, sans deuxième version du décor.
+- `?q=low`, `?q=mid` ou `?q=high` règlent la densité, les ombres et la résolution (par défaut : `mid` sur téléphone, `high` sur ordinateur). Le panneau en haut à droite donne les images par seconde, les appels de dessin et les triangles.
+- Sur un téléphone du même réseau Wi-Fi : l'adresse « network » que donne `serve.py`, suivie de `/zone.html?q=low`.
+
 ## Commandes
 
 - ZQSD ou flèches pour marcher, Maj pour courir, glisser la souris pour regarder
@@ -93,6 +102,7 @@ Sur téléphone ou tablette (debout ou couché) :
 | `js/tapestry.js` | La tapisserie de Thiès : le métier à tisser et son taquin 3 × 3, huit carrés à faire glisser, le neuvième revient à la fin |
 | `js/car.js`, `js/flight.js` | Le car rapide et les vols entre régions |
 | `js/backdrop.js` | Les décors peints qui se lèvent derrière les statues |
+| `js/zone.js`, `zone.html`, `css/zone.css` | La zone de test de la roadmap : grande zone fermée, végétation instanciée par carrés, passage du gris à la couleur |
 | `js/library.js`, `js/library-works.js` | La bibliothèque : la pièce où Alkebu marche parmi les sous-verres gagnés (gris tant que le royaume dort), et la page éducative de chaque œuvre (textes et images dans `library-works.js`) |
 | `js/audio.js` | Les sons, tous générés en code (Web Audio) |
 | `js/score.js` | Les musiques de fond : la course de Dakar qui suit la pirogue, les boucles de Louga, du Baol et de Thiès, le vent, les oiseaux et la mer entre les défis |
