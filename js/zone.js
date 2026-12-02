@@ -80,10 +80,13 @@ const wave = { value: 0 };
 const soft = { value: 14 };
 const front = { value: 0 };
 const windTime = { value: 0 };
+// Where Alkebu stands: grass and bushes bend away from her
+const uPlayer = { value: new THREE.Vector3(1e5, 0, 0) };
 const LIFE_VERTEX = /* glsl */ `
 uniform float uWave;
 uniform float uSoft;
 uniform float windTime;
+uniform vec3 uPlayer;
 varying vec3 vLifePos;
 varying float vTreeLife;
 #ifdef ZONE_WIND
@@ -116,6 +119,20 @@ const LIFE_BEGIN = /* glsl */ `
 	vec3 push = vec3(0.45 + sin(windTime * 1.7 + ph) * 0.75, 0.0, cos(windTime * 1.3 + ph * 0.8) * 0.5);
 	transformed += push * sway * gust;
 	#endif
+		#ifdef ZONE_BEND
+		{
+			// Brushed aside: the higher above its foot, the further a blade or a twig leans away from her.
+			// The push is worked out in the world, then brought back into the plant's own turned and scaled frame
+			vec4 plantFoot = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+			float up = clamp(lifeBase.y - plantFoot.y, 0.0, 1.6);
+			vec2 away = lifeBase.xz - uPlayer.xz;
+			float d = length(away);
+			float touch = (1.0 - smoothstep(0.2, ZONE_BEND, d)) * step(abs(uPlayer.y - plantFoot.y), 2.5);
+			vec3 lean = vec3(away.x / max(d, 0.001) * 0.75, -0.3, away.y / max(d, 0.001) * 0.75) * touch * up;
+			mat3 im = mat3(instanceMatrix);
+			transformed += transpose(im) * lean / dot(im[0], im[0]);
+		}
+		#endif
 `;
 const LIFE_FRAGMENT = /* glsl */ `
 	{
@@ -140,13 +157,15 @@ function lifeUniforms(shader) {
 	shader.uniforms.uSoft = soft;
 	shader.uniforms.uFront = front;
 	shader.uniforms.windTime = windTime;
+	shader.uniforms.uPlayer = uPlayer;
 }
 // A material that turns grey outside the wave; `wind` moves its vertices by their `sway`, `crown` shrinks its clumps.
 // `painted`: a lit, textured material (the vegetation) instead of the toon one (Alkebu's world of ink and flat light).
-// `picture`: a far tree's picture, which shows the tree bare until the colour reaches the tree's foot
-function zoneMat(color, { wind = false, crown = false, painted = false, picture = false, ...extra } = {}) {
+// `picture`: a far tree's picture, which shows the tree bare until the colour reaches the tree's foot.
+// `bend` (metres): grass and bushes closer than that to Alkebu lean away from her
+function zoneMat(color, { wind = false, crown = false, painted = false, picture = false, bend = 0, ...extra } = {}) {
 	const mat = painted ? new THREE.MeshLambertMaterial({ color, ...extra }) : toon(color, extra);
-	const defines = (wind ? "#define ZONE_WIND\n" : "") + (crown ? "#define ZONE_CROWN\n" : "") + (picture ? "#define ZONE_PICTURE\n" : "");
+	const defines = (wind ? "#define ZONE_WIND\n" : "") + (crown ? "#define ZONE_CROWN\n" : "") + (picture ? "#define ZONE_PICTURE\n" : "") + (bend ? `#define ZONE_BEND ${bend.toFixed(2)}\n` : "");
 	mat.onBeforeCompile = (shader) => {
 		lifeUniforms(shader);
 		shader.vertexShader = shader.vertexShader
@@ -157,7 +176,7 @@ function zoneMat(color, { wind = false, crown = false, painted = false, picture 
 			.replace("#include <map_fragment>", PICTURE_MAP)
 			.replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${LIFE_FRAGMENT}`);
 	};
-	mat.customProgramCacheKey = () => `zone-${painted}-${wind}-${crown}-${picture}`;
+	mat.customProgramCacheKey = () => `zone-${painted}-${wind}-${crown}-${picture}-${bend}`;
 	mat.userData.zone = { defines };
 	return mat;
 }
@@ -230,6 +249,36 @@ function tuft() {
 // ---------- Placing things ----------
 
 const occupied = [];
+// What Alkebu cannot walk through, sorted into squares of the ground so she only checks the few around her
+const BLOCK_CELL = 8;
+const blocks = new Map();
+function block(x, z, r) {
+	for (let i = Math.floor((x - r) / BLOCK_CELL); i <= Math.floor((x + r) / BLOCK_CELL); i++) {
+		for (let j = Math.floor((z - r) / BLOCK_CELL); j <= Math.floor((z + r) / BLOCK_CELL); j++) {
+			const key = `${i},${j}`;
+			if (!blocks.has(key)) blocks.set(key, []);
+			blocks.get(key).push({ x, z, r });
+		}
+	}
+}
+// Pushes a point out of whatever it stands in: walking into a trunk slides her along it
+const BODY = 0.45;
+function unblock(p) {
+	const list = blocks.get(`${Math.floor(p.x / BLOCK_CELL)},${Math.floor(p.z / BLOCK_CELL)}`);
+	if (!list) return;
+	for (let pass = 0; pass < 2; pass++) {
+		for (const b of list) {
+			const dx = p.x - b.x, dz = p.z - b.z;
+			const d = Math.hypot(dx, dz), min = b.r + BODY;
+			if (d >= min) continue;
+			if (d < 1e-4) p.x += min;
+			else {
+				p.x = b.x + (dx / d) * min;
+				p.z = b.z + (dz / d) * min;
+			}
+		}
+	}
+}
 const free = (x, z, r) => occupied.every((o) => (o.x - x) ** 2 + (o.z - z) ** 2 > (o.r + r) ** 2);
 // Random spots in the zone, away from the plaza, the village, the paths and the river, in loose groves
 function scatter(count, seed, { r = 1, river = false, inRiver = 8, plaza = 24, path = 3, keep = true } = {}) {
@@ -408,6 +457,7 @@ const relic = new THREE.Group();
 	relic.position.y = height(0, 0);
 	scene.add(relic);
 	occupied.push({ x: 0, z: 0, r: 3 });
+	block(0, 0, 1.8);
 }
 
 // The village: round huts of banco under straw roofs
@@ -417,6 +467,7 @@ for (let i = 0; i < 9; i++) {
 	const x = VILLAGE.x + Math.cos(a) * (10 + (i % 3) * 4), z = VILLAGE.y + Math.sin(a) * (10 + (i % 3) * 4);
 	huts.push({ x, z, y: height(x, z), rot: a, s: 0.9 + (i % 3) * 0.12 });
 	occupied.push({ x, z, r: 3.2 });
+	block(x, z, 2.2 * huts.at(-1).s);
 }
 scene.add(instances(new THREE.CylinderGeometry(2.1, 2.2, 2.3, 12).translate(0, 1.15, 0), zoneMat("#b9865a"), huts));
 scene.add(instances(new THREE.ConeGeometry(2.9, 2.4, 12).translate(0, 3.4, 0), zoneMat("#c9a24f"), huts));
@@ -500,20 +551,28 @@ function picture(parts, sp, leafColour) {
 const groves = [];
 // The leaf photos are of dark European leaves: the Sahel's are paler
 const LEAF_GAIN = 1.4;
-function grove(name, n, seed, opts, near = Q.near, shadow = true) {
+// `block`: she bumps into the trunks; `bend`: the plant leans away from her instead (the bushes)
+function grove(name, n, seed, opts, { near = Q.near, shadow = true, bend = 0, solid = true } = {}) {
 	const sp = SPECIES[name];
 	const spots = scatter(n, seed, opts);
 	counts[name] = spots.length;
 	const shapes = sp.variants(3);
 	const leafColour = new THREE.Color(sp.leafTint).multiplyScalar(LEAF_GAIN);
-	const bark = noOutline(zoneMat(sp.barkTint, { painted: true, wind: true, ...barkMaps[sp.bark] }));
-	const leaf = noOutline(zoneMat(leafColour, { painted: true, wind: true, crown: true, map: leafMaps[sp.leaves], alphaTest: 0.5, side: THREE.DoubleSide }));
+	const bark = noOutline(zoneMat(sp.barkTint, { painted: true, wind: true, bend, ...barkMaps[sp.bark] }));
+	const leaf = noOutline(zoneMat(leafColour, { painted: true, wind: true, crown: true, bend, map: leafMaps[sp.leaves], alphaTest: 0.5, side: THREE.DoubleSide }));
 	shapes.forEach((parts, k) => {
 		const mine = spots.filter((_, i) => i % shapes.length === k);
 		if (!mine.length) return;
 		const matrices = new Float32Array(mine.length * 16);
 		mine.forEach((o, i) => _m.compose(_p.set(o.x, o.y, o.z), _q.setFromAxisAngle(UP, o.rot), _s.setScalar(o.s)).toArray(matrices, i * 16));
 		const pic = picture(parts, sp, leafColour);
+		// The trunk's width at the foot, for bumping into it
+		if (solid) {
+			const p = parts.trunk.attributes.position;
+			let foot = 0;
+			for (let i = 0; i < p.count; i++) if (p.getY(i) < 1) foot = Math.max(foot, Math.hypot(p.getX(i), p.getZ(i)));
+			for (const o of mine) block(o.x, o.z, foot * o.s * 0.92);
+		}
 		loaded.then(pic.draw);
 		const meshes = {
 			trunk: new THREE.InstancedMesh(parts.trunk, bark, mine.length),
@@ -530,7 +589,7 @@ function grove(name, n, seed, opts, near = Q.near, shadow = true) {
 		meshes.far.frustumCulled = false;
 		meshes.far.count = 0;
 		scene.add(meshes.trunk, meshes.leaves, meshes.far);
-		groves.push({ spots: mine, matrices, meshes, near2: near * near });
+		groves.push({ name, spots: mine, matrices, meshes, near2: near * near });
 	});
 }
 // Sorts the trees into near and far around a point, when it has moved a few metres since the last time
@@ -559,11 +618,11 @@ function sortGroves(at) {
 grove("baobab", Q.baobab, 11, { r: 5 });
 grove("acacia", Q.acacia, 12, { r: 3.5 });
 grove("palm", Q.palm, 13, { r: 2.4, river: true, inRiver: 7 });
-grove("bush", Q.bush, 14, { r: 1, plaza: 14, path: 2 }, Q.near * 0.7, false);
+grove("bush", Q.bush, 14, { r: 1, plaza: 14, path: 2 }, { near: Q.near * 0.7, shadow: false, bend: 1.9, solid: false });
 {
 	const tufts = scatter(Q.grass, 15, { r: 0, plaza: 6, path: 1.4, inRiver: 5, keep: false });
 	counts.herbe = tufts.length;
-	scene.add(patches(tuft(), noOutline(zoneMat("#ffffff", { wind: true, side: THREE.DoubleSide })), tufts, { shadow: false, tints: (o) => new THREE.Color("#b5a457").lerp(new THREE.Color("#7f9e4a"), o.tint) }, 95));
+	scene.add(patches(tuft(), noOutline(zoneMat("#ffffff", { wind: true, bend: 1, side: THREE.DoubleSide })), tufts, { shadow: false, tints: (o) => new THREE.Color("#b5a457").lerp(new THREE.Color("#7f9e4a"), o.tint) }, 95));
 }
 
 // The people of the village and of the river bank, and the birds: they only appear once the colour reaches them
@@ -623,7 +682,9 @@ function walk(dt) {
 	if (move.lengthSq()) {
 		const nx = player.pos.x + move.x * speed * dt, nz = player.pos.z + move.z * speed * dt;
 		// The zone is closed: the Oubli stops her at its edge
-		if (Math.hypot(nx, nz) < R - 8 && Math.abs(nz - riverZ(nx)) > 4.5) player.pos.set(nx, 0, nz);
+		const next = _p.set(nx, 0, nz);
+		unblock(next);
+		if (Math.hypot(next.x, next.z) < R - 8 && Math.abs(next.z - riverZ(next.x)) > 4.5) player.pos.set(next.x, 0, next.z);
 		else if (Math.hypot(nx, nz) >= R - 8) toast("L'Oubli recouvre encore le reste du royaume");
 		let d = Math.atan2(move.x, move.z) - player.facing;
 		d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -774,6 +835,7 @@ function frame() {
 	}
 	// The trees around her in full, the others as pictures
 	sortGroves(player.pos);
+	uPlayer.value.copy(player.pos);
 	sun.target.position.copy(player.pos);
 	sun.position.copy(player.pos).addScaledVector(SUN_DIR, 80);
 	renderer.info.reset();
@@ -791,6 +853,8 @@ addEventListener("resize", () => {
 function enter() {
 	$("start").hidden = true;
 	started = true;
+	// ?muet: no sound at all (test windows)
+	if (params.has("muet")) return;
 	engine = getEngine();
 	air = windBed(engine);
 	air.set(1, 2);
@@ -810,5 +874,14 @@ window.zone = {
 	regrey,
 	player,
 	orbit,
+	// The spots of a species (checks of the bushes bending, the trunks blocking)
+	spots: (name) => groves.filter((g) => g.name === name).flatMap((g) => g.spots),
+	// The trunk nearest to a point, and where a step into it would leave her
+	nearestBlock: (x, z) => [...blocks.values()].flat().reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)),
+	unblock: (x, z) => {
+		const p = new THREE.Vector3(x, 0, z);
+		unblock(p);
+		return { x: p.x, z: p.z };
+	},
 };
 frame();
