@@ -114,21 +114,38 @@ const LIFE_BEGIN = /* glsl */ `
 	transformed = mix(clump + (transformed - clump) * 0.32, transformed, lifeV);
 	#endif
 	#ifdef ZONE_WIND
-	float ph = dot(lifeBase.xz, vec2(0.37, 0.53));
+	// The whole plant sways together: its phase comes from where it stands, not from each vertex,
+	// or a crown would twist like jelly. Only the leaves add a small flutter of their own
+	#ifdef USE_INSTANCING
+	vec4 windFoot = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+	#else
+	vec4 windFoot = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+	#endif
+	float ph = dot(windFoot.xz, vec2(0.37, 0.53));
 	float gust = 0.55 + 0.45 * sin(windTime * 0.41 + ph * 0.13);
 	vec3 push = vec3(0.45 + sin(windTime * 1.7 + ph) * 0.75, 0.0, cos(windTime * 1.3 + ph * 0.8) * 0.5);
 	transformed += push * sway * gust;
+	#ifdef ZONE_CROWN
+	float flutter = sin(windTime * 5.0 + dot(lifeBase.xyz, vec3(2.3, 1.7, 3.1)));
+	transformed += vec3(0.0, flutter * 0.04, flutter * 0.03) * sway * gust;
+	#endif
 	#endif
 		#ifdef ZONE_BEND
 		{
-			// Brushed aside: the higher above its foot, the further a blade or a twig leans away from her.
+			// Brushed aside: the whole plant leans away from her, from its foot, the more the closer she is.
+			// A blade of grass leans straight; a bush bends, its base stays put and its top gives way.
 			// The push is worked out in the world, then brought back into the plant's own turned and scaled frame
 			vec4 plantFoot = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
 			float up = clamp(lifeBase.y - plantFoot.y, 0.0, 1.6);
-			vec2 away = lifeBase.xz - uPlayer.xz;
+			vec2 away = plantFoot.xz - uPlayer.xz;
 			float d = length(away);
-			float touch = (1.0 - smoothstep(0.2, ZONE_BEND, d)) * step(abs(uPlayer.y - plantFoot.y), 2.5);
-			vec3 lean = vec3(away.x / max(d, 0.001) * 0.75, -0.3, away.y / max(d, 0.001) * 0.75) * touch * up;
+			float touch = (1.0 - smoothstep(0.3, ZONE_BEND, d)) * step(abs(uPlayer.y - plantFoot.y), 2.5);
+			#ifdef ZONE_BEND_SOFT
+			float give = up * up * 0.2;
+			#else
+			float give = up * 0.75;
+			#endif
+			vec3 lean = vec3(away.x / max(d, 0.001), -0.25, away.y / max(d, 0.001)) * touch * give;
 			mat3 im = mat3(instanceMatrix);
 			transformed += transpose(im) * lean / dot(im[0], im[0]);
 		}
@@ -162,10 +179,10 @@ function lifeUniforms(shader) {
 // A material that turns grey outside the wave; `wind` moves its vertices by their `sway`, `crown` shrinks its clumps.
 // `painted`: a lit, textured material (the vegetation) instead of the toon one (Alkebu's world of ink and flat light).
 // `picture`: a far tree's picture, which shows the tree bare until the colour reaches the tree's foot.
-// `bend` (metres): grass and bushes closer than that to Alkebu lean away from her
-function zoneMat(color, { wind = false, crown = false, painted = false, picture = false, bend = 0, ...extra } = {}) {
+// `bend` (metres): grass and bushes closer than that to Alkebu lean away from her; `bendSoft`: the base stays, the top gives (bushes)
+function zoneMat(color, { wind = false, crown = false, painted = false, picture = false, bend = 0, bendSoft = false, ...extra } = {}) {
 	const mat = painted ? new THREE.MeshLambertMaterial({ color, ...extra }) : toon(color, extra);
-	const defines = (wind ? "#define ZONE_WIND\n" : "") + (crown ? "#define ZONE_CROWN\n" : "") + (picture ? "#define ZONE_PICTURE\n" : "") + (bend ? `#define ZONE_BEND ${bend.toFixed(2)}\n` : "");
+	const defines = (wind ? "#define ZONE_WIND\n" : "") + (crown ? "#define ZONE_CROWN\n" : "") + (picture ? "#define ZONE_PICTURE\n" : "") + (bend ? `#define ZONE_BEND ${bend.toFixed(2)}\n` : "") + (bendSoft ? "#define ZONE_BEND_SOFT\n" : "");
 	mat.onBeforeCompile = (shader) => {
 		lifeUniforms(shader);
 		shader.vertexShader = shader.vertexShader
@@ -176,7 +193,7 @@ function zoneMat(color, { wind = false, crown = false, painted = false, picture 
 			.replace("#include <map_fragment>", PICTURE_MAP)
 			.replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${LIFE_FRAGMENT}`);
 	};
-	mat.customProgramCacheKey = () => `zone-${painted}-${wind}-${crown}-${picture}-${bend}`;
+	mat.customProgramCacheKey = () => `zone-${painted}-${wind}-${crown}-${picture}-${bend}-${bendSoft}`;
 	mat.userData.zone = { defines };
 	return mat;
 }
@@ -558,8 +575,8 @@ function grove(name, n, seed, opts, { near = Q.near, shadow = true, bend = 0, so
 	counts[name] = spots.length;
 	const shapes = sp.variants(3);
 	const leafColour = new THREE.Color(sp.leafTint).multiplyScalar(LEAF_GAIN);
-	const bark = noOutline(zoneMat(sp.barkTint, { painted: true, wind: true, bend, ...barkMaps[sp.bark] }));
-	const leaf = noOutline(zoneMat(leafColour, { painted: true, wind: true, crown: true, bend, map: leafMaps[sp.leaves], alphaTest: 0.5, side: THREE.DoubleSide }));
+	const bark = noOutline(zoneMat(sp.barkTint, { painted: true, wind: true, bend, bendSoft: true, ...barkMaps[sp.bark] }));
+	const leaf = noOutline(zoneMat(leafColour, { painted: true, wind: true, crown: true, bend, bendSoft: true, map: leafMaps[sp.leaves], alphaTest: 0.5, side: THREE.DoubleSide }));
 	shapes.forEach((parts, k) => {
 		const mine = spots.filter((_, i) => i % shapes.length === k);
 		if (!mine.length) return;
@@ -618,7 +635,7 @@ function sortGroves(at) {
 grove("baobab", Q.baobab, 11, { r: 5 });
 grove("acacia", Q.acacia, 12, { r: 3.5 });
 grove("palm", Q.palm, 13, { r: 2.4, river: true, inRiver: 7 });
-grove("bush", Q.bush, 14, { r: 1, plaza: 14, path: 2 }, { near: Q.near * 0.7, shadow: false, bend: 1.9, solid: false });
+grove("bush", Q.bush, 14, { r: 1, plaza: 14, path: 2 }, { near: Q.near * 0.7, shadow: false, bend: 1.6, solid: false });
 {
 	const tufts = scatter(Q.grass, 15, { r: 0, plaza: 6, path: 1.4, inRiver: 5, keep: false });
 	counts.herbe = tufts.length;
