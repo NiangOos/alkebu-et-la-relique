@@ -18,6 +18,7 @@ import { getEngine, wind as windBed, chirp, chime, sting } from "./audio.js";
 import { createSoundtrack } from "./score.js";
 import { SPECIES, palmLeafTexture } from "./zone-trees.js";
 import { flyShard } from "./shards.js";
+import { objectsOf, cap } from "./objects.js";
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
@@ -597,6 +598,90 @@ function take(sh, show = true) {
 	});
 }
 
+// ---------- The objects ----------
+// The Waalo's three objects (js/objects.js) lie somewhere in the zone, to be searched for: no column of light,
+// only a glint once she comes within a few dozen metres. Taking one shows its card and puts it in her bag.
+const OBJECT_SPOTS = {
+	"waalo-sabar": { x: VILLAGE.x + 3, z: VILLAGE.y - 4 },
+	"waalo-calebasse": { x: -40, z: riverZ(-40) - 6 },
+	"waalo-pagne": { x: -120, z: 20 },
+};
+const OBJECTS = objectsOf("saintlouis").map((o) => ({ ...o, ...OBJECT_SPOTS[o.id] }));
+const OBJECT_KEY = "alkebu-zone-objects";
+const owned = new Set();
+try {
+	for (const id of JSON.parse(localStorage.getItem(OBJECT_KEY) || "[]")) if (OBJECTS.some((o) => o.id === id)) owned.add(id);
+} catch {}
+const keepObjects = () => {
+	try {
+		localStorage.setItem(OBJECT_KEY, JSON.stringify([...owned]));
+	} catch {}
+};
+{
+	// Their shapes: a sabar lying on its side, a calebasse turned up, a folded pagne in indigo strips
+	const shapes = {
+		"waalo-sabar": () => {
+			const g = new THREE.Group();
+			const body = new THREE.Mesh(new THREE.LatheGeometry([[0.16, 0], [0.2, 0.08], [0.12, 0.38], [0.15, 0.72], [0.21, 0.92], [0.22, 0.96]].map(([x, y]) => new THREE.Vector2(x, y)), 14), zoneMat("#a8652f"));
+			const skin = new THREE.Mesh(new THREE.CircleGeometry(0.22, 14).rotateX(-Math.PI / 2).translate(0, 0.96, 0), zoneMat("#efdcb3"));
+			g.add(body, skin);
+			g.rotation.set(0, 0.6, Math.PI / 2 - 0.15);
+			g.position.y = 0.2;
+			return g;
+		},
+		"waalo-calebasse": () => {
+			const m = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), zoneMat("#d9a64a", { side: THREE.DoubleSide }));
+			m.position.y = 0.3;
+			return m;
+		},
+		"waalo-pagne": () => {
+			const c = document.createElement("canvas");
+			c.width = 64;
+			c.height = 16;
+			const g = c.getContext("2d");
+			g.fillStyle = "#f4ead2";
+			g.fillRect(0, 0, 64, 16);
+			g.fillStyle = "#2c4f8f";
+			for (let i = 0; i < 8; i++) g.fillRect(i * 8, i % 2 ? 0 : 8, 8, 8);
+			const t = new THREE.CanvasTexture(c);
+			t.colorSpace = THREE.SRGBColorSpace;
+			const m = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.14, 0.55), zoneMat("#ffffff", { map: t }));
+			m.position.y = 0.07;
+			m.rotation.y = 0.4;
+			return m;
+		},
+	};
+	// A four-pointed twinkle, drawn once
+	const c = document.createElement("canvas");
+	c.width = c.height = 64;
+	const g = c.getContext("2d");
+	const glow = g.createRadialGradient(32, 32, 0, 32, 32, 14);
+	glow.addColorStop(0, "rgba(255, 250, 225, 1)");
+	glow.addColorStop(1, "rgba(255, 230, 150, 0)");
+	g.fillStyle = glow;
+	g.fillRect(0, 0, 64, 64);
+	g.fillStyle = "rgba(255, 246, 216, 0.9)";
+	for (const [w, h] of [[3, 30], [30, 3]]) {
+		g.beginPath();
+		g.ellipse(32, 32, w, h, 0, 0, Math.PI * 2);
+		g.fill();
+	}
+	const glint = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+	for (const o of OBJECTS) {
+		const group = new THREE.Group();
+		group.add(shapes[o.id]());
+		o.glint = new THREE.Sprite(glint.clone());
+		o.glint.position.y = 0.8;
+		o.glint.scale.setScalar(0.7);
+		group.add(o.glint);
+		group.position.set(o.x, height(o.x, o.z), o.z);
+		group.visible = !owned.has(o.id);
+		scene.add(group);
+		o.group = group;
+		occupied.push({ x: o.x, z: o.z, r: 2.5 });
+	}
+}
+
 // The trees, the bushes and the grass.
 // Each species comes in three shapes grown by code (js/zone-trees.js). Around Alkebu the trees are drawn in full:
 // bark, leaves, wind and shadow. Further off, each tree is a picture of itself on two crossed cards, four triangles.
@@ -851,6 +936,54 @@ function prompt(text, action = true) {
 	el.classList.toggle("no-key", !action);
 }
 
+// ---------- The bag ----------
+const bagBtn = $("bag-btn"), bagEl = $("bag");
+let bagOpen = false;
+const KIND = { héros: "Objet de héros", trésor: "Trésor du quotidien" };
+function drawBag(fresh = null) {
+	bagBtn.querySelector("b").textContent = `${owned.size}/${OBJECTS.length}`;
+	bagEl.querySelector("h2").textContent = fresh ? `Tu as trouvé ${fresh.name} !` : "Le sac d'Alkebu";
+	$("bag-list").innerHTML = OBJECTS.map((o) =>
+		owned.has(o.id)
+			? `<article class="bag-item${fresh === o ? " new" : ""}"><div class="bag-icon">${o.icon}</div><div><small>${KIND[o.kind]} · ${o.era}</small><h3>${cap(o.name)}</h3><p>${o.about}</p><p class="bag-use"><b>Dans le jeu :</b> ${o.use}</p></div></article>`
+			: `<article class="bag-item missing"><div class="bag-icon">?</div><div><small>${KIND[o.kind]}</small><h3>Encore à trouver</h3><p>${o.where}</p></div></article>`
+	).join("");
+}
+function showBag(open, fresh = null) {
+	bagOpen = open;
+	if (open) drawBag(fresh);
+	bagEl.hidden = !open;
+	if (open) prompt(null);
+}
+drawBag();
+function takeObject(o) {
+	if (!o || owned.has(o.id)) return;
+	owned.add(o.id);
+	keepObjects();
+	o.group.visible = false;
+	if (engine) chime(engine, engine.ctx.currentTime, 0.8);
+	showBag(true, o);
+}
+// The sabar's rhythm points to the nearest éclat still missing: an arrow that beats like the drum
+const guideEl = $("guide");
+function guide() {
+	const on = owned.has("waalo-sabar") && missing() > 0 && !bagOpen && !freed && !freeing && started;
+	guideEl.classList.toggle("on", on);
+	if (!on) return;
+	let best = null, bestD = Infinity;
+	for (const sh of SHARDS) {
+		if (got.has(sh.id)) continue;
+		const d = Math.hypot(sh.x - player.pos.x, sh.z - player.pos.z);
+		if (d < bestD) (best = sh), (bestD = d);
+	}
+	// In the camera's frame: ahead is up on the screen
+	const dx = best.x - player.pos.x, dz = best.z - player.pos.z;
+	const fx = -Math.sin(orbit.yaw), fz = -Math.cos(orbit.yaw);
+	const a = Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz);
+	guideEl.style.setProperty("--a", `${a.toFixed(3)}rad`);
+	guideEl.querySelector("span").textContent = `${Math.round(bestD)} m`;
+}
+
 // ---------- Freeing the relic ----------
 
 let engine = null;
@@ -876,6 +1009,10 @@ function regrey() {
 	keepShards();
 	for (const sh of SHARDS) sh.group.visible = true;
 	drawShards();
+	owned.clear();
+	keepObjects();
+	for (const o of OBJECTS) o.group.visible = true;
+	drawBag();
 	wave.value = 0;
 	front.value = 0;
 	soundtrack?.mode("map");
@@ -894,7 +1031,7 @@ function drawPerf(dt) {
 	ms = (acc / frames) * 1000;
 	const info = renderer.info.render;
 	const total = Object.values(counts).reduce((a, b) => a + b, 0);
-	$("perf").innerHTML = `<b>${fps.toFixed(0)} i/s</b>  ${ms.toFixed(1)} ms (pire ${(worst * 1000).toFixed(0)})\nappels ${info.calls} · ${(info.triangles / 1000).toFixed(0)} k triangles\nqualité ${qName} · ${renderer.getPixelRatio()}× · ${innerWidth}×${innerHeight}\n${total} plantes et arbres\nzone ${R * 2} m · ${freed ? "libérée" : freeing ? "la couleur revient…" : "grise"} · éclats ${got.size}/${SHARDS.length}`;
+	$("perf").innerHTML = `<b>${fps.toFixed(0)} i/s</b>  ${ms.toFixed(1)} ms (pire ${(worst * 1000).toFixed(0)})\nappels ${info.calls} · ${(info.triangles / 1000).toFixed(0)} k triangles\nqualité ${qName} · ${renderer.getPixelRatio()}× · ${innerWidth}×${innerHeight}\n${total} plantes et arbres\nzone ${R * 2} m · ${freed ? "libérée" : freeing ? "la couleur revient…" : "grise"} · éclats ${got.size}/${SHARDS.length} · objets ${owned.size}/${OBJECTS.length}`;
 	frames = 0;
 	acc = 0;
 	worst = 0;
@@ -908,12 +1045,21 @@ function frame() {
 	const dt = Math.min(0.05, clock.getDelta());
 	windTime.value += dt;
 	const inp = input.frame();
-	if (started) {
+	if (started && bagOpen) {
+		// The bag is open: she waits, the same keys close it
+		if (["KeyI", "KeyE", "Enter", "Escape", "Space"].some((k) => inp.pressed.has(k))) showBag(false);
+	} else if (started) {
 		walk(dt);
 		if (inp.pressed.has("KeyR")) regrey();
+		if (inp.pressed.has("KeyI")) showBag(true);
+		const act = inp.pressed.has("KeyE") || inp.pressed.has("Enter");
 		const near = Math.hypot(player.pos.x, player.pos.z) < 5;
-		if (!freed && !freeing) prompt(near ? (missing() ? missingText() : "Libérer la relique") : null, !missing());
-		if (near && !freed && !missing() && (inp.pressed.has("KeyE") || inp.pressed.has("Enter"))) free_();
+		const found = OBJECTS.find((o) => !owned.has(o.id) && Math.hypot(player.pos.x - o.x, player.pos.z - o.z) < 2.2);
+		if (found) {
+			prompt(`Prendre ${found.name}`);
+			if (act) takeObject(found);
+		} else if (!freed && !freeing) prompt(near ? (missing() ? missingText() : "Libérer la relique") : null, !missing());
+		if (!found && near && !freed && !missing() && act) free_();
 		// An éclat is taken by walking into it
 		for (const sh of SHARDS) if (!got.has(sh.id) && Math.hypot(player.pos.x - sh.x, player.pos.z - sh.z) < 1.8) take(sh);
 	}
@@ -924,6 +1070,14 @@ function frame() {
 		sh.crystal.rotation.y += dt * 1.3;
 		sh.crystal.position.y = Math.sin(windTime.value * 2 + sh.x) * 0.15;
 	}
+	// An object glints only once she is near enough to look around for it
+	for (const o of OBJECTS) {
+		if (!o.group.visible) continue;
+		const d = Math.hypot(player.pos.x - o.x, player.pos.z - o.z);
+		o.glint.visible = d < 35;
+		o.glint.material.opacity = 0.35 + 0.65 * Math.max(0, Math.sin(windTime.value * 3 + o.x));
+	}
+	guide();
 
 	// The wave of colour spreads from the relic, the music comes in behind it
 	if (freeing) {
@@ -1012,6 +1166,10 @@ window.zone = {
 	},
 	// The éclats: where they are, which are found, and taking one as if she walked into it
 	shards: () => SHARDS.map(({ id, name, x, z }) => ({ id, name, x, z, got: got.has(id) })),
+	// The objects: where they lie, which are in the bag; taking one as if she pressed E beside it
+	objects: () => OBJECTS.map(({ id, name, x, z }) => ({ id, name, x, z, owned: owned.has(id) })),
+	takeObject: (id) => takeObject(OBJECTS.find((o) => o.id === id)),
+	bag: (open = true) => showBag(open),
 	take: (id) => take(SHARDS.find((sh) => sh.id === id)),
 	regrey,
 	player,

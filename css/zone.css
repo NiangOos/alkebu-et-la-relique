@@ -60,3 +60,92 @@
 .prompt.no-key { pointer-events: none; }
 /* A phone held upright: the read-out takes the top right, the relic keeps only its diamonds */
 @media (max-width: 560px) { .zone-shards-name { display: none; } }
+
+/* The bag: its button under the relic's diamonds, and the panel of the objects found */
+.zone-bag-btn {
+	position: fixed;
+	top: calc(58px + env(safe-area-inset-top));
+	left: calc(12px + env(safe-area-inset-left));
+	z-index: 5;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 12px 6px 8px;
+	border-radius: 999px;
+	border: 1.5px solid rgba(233, 183, 48, 0.5);
+	background: rgba(26, 16, 10, 0.6);
+	color: #fbf1dc;
+	font: 700 13px "DM Sans", system-ui, sans-serif;
+	cursor: pointer;
+}
+.zone-bag-btn b { color: #ffd86b; }
+.zone-bag {
+	position: fixed;
+	inset: 0;
+	z-index: 9;
+	display: grid;
+	place-items: center;
+	padding: 16px;
+	background: rgba(12, 10, 8, 0.55);
+}
+.zone-bag[hidden] { display: none; }
+.zone-bag-card {
+	width: min(560px, 100%);
+	max-height: calc(100dvh - 32px);
+	overflow: auto;
+	padding: 16px 18px 12px;
+	border-radius: 16px;
+	border: 2px solid #e9b730;
+	background: linear-gradient(180deg, #3a2516, #26170d);
+	color: #fbf1dc;
+	font: 400 15px/1.45 "DM Sans", system-ui, sans-serif;
+	box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+.zone-bag-card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.zone-bag-card h2 { margin: 0; font: 400 26px/1.1 "Lilita One", sans-serif; color: #ffd86b; }
+.zone-bag-card header button { border: 0; background: none; color: #fbf1dc; font-size: 28px; line-height: 1; cursor: pointer; }
+.bag-item { display: grid; grid-template-columns: 64px 1fr; gap: 12px; margin-top: 12px; padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
+.bag-item.new { background: rgba(233, 183, 48, 0.16); box-shadow: inset 0 0 0 1.5px #e9b730; }
+.bag-item.missing { opacity: 0.7; }
+.bag-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); font: 400 30px "Lilita One", sans-serif; color: #b9ad97; }
+.bag-icon svg { width: 56px; height: 56px; }
+.bag-item small { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #e9b730; }
+.bag-item h3 { margin: 2px 0 4px; font: 400 20px "Lilita One", sans-serif; }
+.bag-item p { margin: 4px 0 0; }
+.bag-use { color: #f3d68a; }
+.zone-bag-keys { margin: 10px 0 0; font-size: 12px; opacity: 0.7; text-align: right; }
+body.touchscreen .zone-bag-keys { display: none; }
+
+/* The sabar's guide: an arrow round the middle of the screen that beats like the drum, toward the nearest éclat */
+.zone-guide { position: fixed; left: 50%; top: 56%; z-index: 4; width: 0; height: 0; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
+.zone-guide.on { opacity: 1; }
+.zone-guide i {
+	position: absolute;
+	left: -14px;
+	top: -14px;
+	width: 28px;
+	height: 28px;
+	transform: rotate(var(--a, 0rad)) translateY(-96px);
+}
+.zone-guide i::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: #ffd86b;
+	clip-path: polygon(50% 0, 100% 80%, 50% 62%, 0 80%);
+	filter: drop-shadow(0 0 6px rgba(255, 216, 107, 0.9));
+	animation: guide-beat 0.6s ease-out infinite;
+}
+.zone-guide span {
+	position: absolute;
+	left: -30px;
+	top: -8px;
+	width: 60px;
+	text-align: center;
+	font: 700 12px "DM Sans", sans-serif;
+	color: #fbf1dc;
+	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+	transform: rotate(var(--a, 0rad)) translateY(-128px) rotate(calc(-1 * var(--a, 0rad)));
+}
+@keyframes guide-beat { 0% { transform: scale(1.35); } 40% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .zone-guide i::before { animation: none; } }
