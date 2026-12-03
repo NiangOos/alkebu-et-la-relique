@@ -3,13 +3,16 @@
 //
 // An episode says:
 //   id        its éclat de mémoire's name of its own, kept in the saved zone once won (never rename one that has shipped)
-//   year      when it happens, as told to the player
+//   year      when it happens, as told to the player (on the end card)
+//   when      the same, inside a sentence ("en 1820")
 //   title     its name
 //   shard     the name of the éclat it gives once won
 //   at        where it happens in the zone, in metres from the relic: { x, z }, or { x, bank } for a spot
 //             `bank` metres from the river's middle (negative: on the relic's side)
 //   figure    who tells it: name (shown over the dialogue), look (a key of FIGURES in js/zone.js), face (a portrait, optional)
-//   challenge which panel plays it (js/zone-challenges.js): "balance", "gates" or "rhythm"
+//   challenge what plays it: "chase" (in the zone itself, js/zone-chase.js), or a panel (js/zone-challenges.js):
+//             "gates" or "rhythm"
+//   risen     for the chase: what is said once the man of the waters has risen, before running after him
 //   bonus     the object (js/objects.js) that helps in it, and the line said when she carries it
 //   intro     what is said before the challenge: [speaker, line] pairs
 //   lost      what is said when the challenge is lost, before trying again
@@ -18,7 +21,7 @@
 //   early     what the figure says while an earlier episode is still to be lived
 //
 // The texts are drafts, for the review committee and the historian to read again before they ship:
-// above all the trade on the river in 1659 and the Talaatay Nder in 1820, told to children with care.
+// above all the legend of Ndiadiane Ndiaye (told as a legend) and the Talaatay Nder in 1820, told to children with care.
 
 export const GRANDPA = "Grand-père";
 
@@ -29,47 +32,54 @@ export const OPENING = [
 	[GRANDPA, "Mais l'Oubli s'est levé. Il a tout recouvert de gris : les couleurs, les chants, les histoires."],
 	[GRANDPA, "Ici, c'est le Waalo, le royaume du fleuve. Sa part de la relique s'est brisée en trois éclats de mémoire."],
 	[GRANDPA, "Chaque éclat dort dans un moment de son histoire. Va vivre ces moments, dans l'ordre, et rapporte-moi les éclats."],
-	[GRANDPA, "Suis la colonne de lumière : elle te mène au premier, au bord du fleuve, en 1659."],
+	[GRANDPA, "Suis la colonne de lumière, tu la verras de partout : elle te mène au premier, au bord du fleuve, il y a très, très longtemps."],
 	["Alkebu", "J'y vais, grand-père. Je te ramènerai les trois éclats."],
 ];
 
 // What the grandfather says when she comes back to him, by how far she has gone
 export const GRANDPA_HINTS = {
-	next: (ep) => [[GRANDPA, `Suis la colonne de lumière : ${ep.figure.name.charAt(0).toLowerCase() + ep.figure.name.slice(1)} t'attend, en ${ep.year}.`]],
+	next: (ep) => [[GRANDPA, `Suis la colonne de lumière : ${ep.figure.name.charAt(0).toLowerCase() + ep.figure.name.slice(1)} t'attend, ${ep.when}.`]],
 	whole: [[GRANDPA, "Les trois éclats sont réunis ! Pose-les dans la relique, juste là, et libère-la."]],
 	freed: [[GRANDPA, "Le Waalo respire de nouveau. Promène-toi, regarde : tout ce que tu as réveillé est là."]],
 };
 
 export const EPISODES = [
 	{
-		id: "waalo-comptoir",
-		year: "1659",
-		title: "Le comptoir du fleuve",
-		shard: "Le comptoir du fleuve",
-		at: { x: 60, bank: -10 },
-		figure: { name: "L'envoyé du Brak", look: "envoy" },
-		challenge: "balance",
-		bonus: { object: "waalo-calebasse", line: ["L'envoyé du Brak", "Tu portes une calebasse ? Parfait : elle nous servira de mesure. Avec elle, tu verras ce que vaut chaque marchandise."] },
+		id: "waalo-ndiadiane",
+		year: "Il y a très longtemps",
+		when: "il y a très longtemps",
+		title: "L'homme sorti des eaux",
+		shard: "Le partage des eaux",
+		at: { x: 60, bank: -11 },
+		figure: { name: "Un pêcheur du fleuve", look: "fisher" },
+		challenge: "chase",
+		bonus: { object: "waalo-calebasse", line: ["Un pêcheur du fleuve", "Tu as une calebasse ? Ramasse les poissons d'or sur la rive en courant : dedans, chacun te donnera deux fois plus de temps."] },
 		intro: [
-			["L'envoyé du Brak", "Bienvenue, voyageuse. Tu arrives en 1659, au bord du grand fleuve."],
-			["L'envoyé du Brak", "Des marchands venus de France veulent bâtir un fort sur l'île de Ndar, tout près d'ici. Ils l'appelleront Saint-Louis."],
-			["L'envoyé du Brak", "L'île est au Waalo. Le Brak, notre roi, est d'accord, s'ils paient chaque année la coutume et si les échanges sont justes."],
-			["L'envoyé du Brak", "Aide-moi à peser les marchandises. Sur la balance, notre côté doit valoir exactement ce que le marchand propose."],
-			["Alkebu", "Une balance bien droite… Je m'en occupe."],
+			[null, "Le Waalo, il y a très longtemps. Une légende que les griots racontent encore."],
+			["Un pêcheur du fleuve", "Regarde-les ! Depuis ce matin, les pêcheurs se disputent la pêche du jour. Chacun dit que le plus gros poisson est à lui."],
+			["Alkebu", "Ils vont finir par se battre…"],
+			["Un pêcheur du fleuve", "Attends… L'eau bouge. Quelque chose sort du fleuve !"],
 		],
-		lost: [],
+		// Once he has risen from the water, before the chase
+		risen: [
+			[null, "Un homme sort de l'eau. Sans un mot, il partage le poisson en parts égales, une pour chacun. La dispute s'arrête net."],
+			["Un pêcheur du fleuve", "Il replonge ! Personne ne sait qui il est. Suis-le le long du fleuve : là où l'eau s'allume, il va reparaître. Cours !"],
+		],
+		lost: [["Un pêcheur du fleuve", "Il a disparu sous l'eau… Ne te décourage pas : il remonte toujours au même endroit. On recommence !"]],
 		won: [
-			["L'envoyé du Brak", "La balance est droite : le Waalo n'a rien perdu, le marchand non plus."],
-			["L'envoyé du Brak", "Saint-Louis grandira sur son île. Elle deviendra une grande ville du fleuve, de commerce et de rencontres."],
-			["L'envoyé du Brak", "Mais sache-le : sur ce fleuve, on n'a pas échangé que des peaux et de la gomme. Des hommes, des femmes et des enfants ont été vendus. C'est une page sombre, qu'on ne doit pas oublier."],
-			["L'envoyé du Brak", "Prends cet éclat de mémoire. Le suivant t'attend à Nder, la capitale du Waalo, en 1820."],
+			["L'homme des eaux", "Tu cours vite, petite. Personne n'avait jamais réussi à me suivre."],
+			["Un pêcheur du fleuve", "Le Brak, le roi du Waalo, est arrivé en courant. En le voyant, il s'est écrié : « Ndiadiane ! », comme on dit « Incroyable ! »."],
+			["Ndiadiane Ndiaye", "Le nom m'est resté : Ndiadiane Ndiaye. Plus tard, j'ai réuni les pays wolof en un grand royaume, le Djolof."],
+			["Ndiadiane Ndiaye", "Souviens-toi de ce jour : un chef, c'est d'abord quelqu'un qui partage avec justice."],
+			["Un pêcheur du fleuve", "C'est une légende, Alkebu, mais on la raconte depuis des siècles. Prends cet éclat : le suivant t'attend à Nder, en 1820."],
 		],
-		after: [["L'envoyé du Brak", "Un échange juste, c'est une balance droite. Garde ça en tête, toujours."]],
+		after: [["Un pêcheur du fleuve", "Maintenant, on partage la pêche en parts égales. Comme l'homme des eaux nous l'a appris."]],
 		early: [],
 	},
 	{
 		id: "waalo-nder",
 		year: "1820",
+		when: "en 1820",
 		title: "Le mardi de Nder",
 		shard: "La mémoire de Nder",
 		at: { x: 72, z: -68 },
@@ -97,6 +107,7 @@ export const EPISODES = [
 	{
 		id: "waalo-sabar",
 		year: "1855",
+		when: "en 1855",
 		title: "Le sabar de la linguère",
 		shard: "Le rythme du sabar",
 		at: { x: -45, z: -31 },
@@ -126,7 +137,7 @@ export const EPISODES = [
 export const ENDING = [
 	[GRANDPA, "Tu as réussi, Alkebu. Regarde : le Waalo a retrouvé ses couleurs."],
 	["Alkebu", "Les oiseaux, les gens du village… Tout revient !"],
-	[GRANDPA, "Le comptoir du fleuve, les femmes de Nder, la reine Ndaté Yalla : leur mémoire vit de nouveau, parce que tu l'as portée."],
+	[GRANDPA, "L'homme sorti des eaux, les femmes de Nder, la reine Ndaté Yalla : leur mémoire vit de nouveau, parce que tu l'as portée."],
 	[GRANDPA, "Mais la relique a d'autres morceaux, dans d'autres royaumes. L'Oubli recouvre encore le Cayor…"],
 	["Alkebu", "Alors on continue. Je suis prête."],
 ];

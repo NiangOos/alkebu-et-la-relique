@@ -1,5 +1,5 @@
-// The Waalo zone's three challenges (zone.html), each played on a panel over the zone:
-//   "balance"  1659, the trading post: weigh the Waalo's goods against the merchant's until the scale is level
+// Two of the Waalo zone's challenges (zone.html), played on a panel over the zone (the first episode, the chase
+// after the man of the waters, is played in the zone itself: js/zone-chase.js):
 //   "gates"    1820, Nder: send the women to close the gates of the palisade before the riders' dust reaches them
 //   "rhythm"   1855, the sabar: the griot plays a rhythm, Alkebu plays it back
 // None asks to be quick with a hand: a child takes the time she needs, only Nder has a clock, and it is slow.
@@ -12,7 +12,7 @@
 import { sabar, sting, chime, hooves, splash, kora } from "./audio.js";
 
 export function createChallenge(kind, opts) {
-	return { balance, gates, rhythm }[kind](opts);
+	return { gates, rhythm }[kind](opts);
 }
 
 // Its own keys while the panel is open
@@ -29,113 +29,6 @@ const h = (html) => {
 	t.innerHTML = html.trim();
 	return t.content.firstElementChild;
 };
-
-// ---------- 1659: the balance of the trading post ----------
-// The merchant's goods sit on the left pan. She puts the Waalo's on the right one, and takes them off again by
-// touching them, until the beam is level. With the calebasse, each good shows its worth in measures.
-
-const WAALO_GOODS = [
-	{ id: "peau", name: "Peau", worth: 1, draw: `<svg viewBox="0 0 40 40"><path d="M8 10c4-4 8 2 12 0s8-4 12 0c-2 6 2 10 0 16s-8 6-12 4-8 2-12-2c-2-6 2-10 0-18z" fill="#b07a45" stroke="#3b2414" stroke-width="2"/></svg>` },
-	{ id: "mil", name: "Mil", worth: 2, draw: `<svg viewBox="0 0 40 40"><path d="M6 20h28c0 9-6 14-14 14S6 29 6 20z" fill="#d9a64a" stroke="#3b2414" stroke-width="2"/><ellipse cx="20" cy="20" rx="14" ry="4" fill="#f1d27a" stroke="#3b2414" stroke-width="2"/><g fill="#e8c35a" stroke="#8a6420" stroke-width="1"><circle cx="15" cy="16" r="3"/><circle cx="21" cy="14" r="3"/><circle cx="26" cy="17" r="3"/></g></svg>` },
-	{ id: "gomme", name: "Gomme arabique", worth: 3, draw: `<svg viewBox="0 0 40 40"><g stroke="#5a3010" stroke-width="2"><path d="M10 24l6-10 8 4-2 12-10 2z" fill="#e0a13a"/><path d="M22 14l8-4 4 10-8 6z" fill="#f0b850"/><path d="M20 30l8-4 4 6-10 2z" fill="#d48f2a"/></g></svg>` },
-];
-const MERCHANT_GOODS = {
-	tissu: { name: "Tissu", worth: 2, draw: `<svg viewBox="0 0 40 40"><path d="M6 12h28v18H6z" fill="#3a5fb0" stroke="#1d2a50" stroke-width="2"/><path d="M6 18h28M6 24h28" stroke="#f4ead2" stroke-width="2"/></svg>` },
-	fer: { name: "Barre de fer", worth: 3, draw: `<svg viewBox="0 0 40 40"><path d="M4 24l26-12 6 4-26 12z" fill="#7d7f86" stroke="#2a2b30" stroke-width="2" stroke-linejoin="round"/></svg>` },
-	cuivre: { name: "Bassine de cuivre", worth: 4, draw: `<svg viewBox="0 0 40 40"><path d="M4 16h32l-4 14H8z" fill="#c8743a" stroke="#5a2a10" stroke-width="2" stroke-linejoin="round"/><ellipse cx="20" cy="16" rx="16" ry="3" fill="#e89a5a" stroke="#5a2a10" stroke-width="2"/></svg>` },
-};
-// The three trades, in order: what the merchant puts down
-const TRADES = [["tissu", "tissu"], ["fer", "cuivre"], ["cuivre", "fer", "tissu", "tissu"]];
-
-function balance({ root, engine, bonus, onProgress, onWin }) {
-	let round = 0;
-	let pan = [];
-	let settled = false;
-	let timer = 0;
-	const worthOf = (list) => list.reduce((a, g) => a + g.worth, 0);
-	const tag = (g) => (bonus ? `<b class="zc-worth">vaut ${g.worth}</b>` : "");
-	root.innerHTML = "";
-	const el = h(`<div class="zc-balance">
-		<p class="zc-step"></p>
-		<svg class="zc-scale" viewBox="0 0 400 230" aria-hidden="true">
-			<path d="M200 60v150M150 212h100" stroke="#5a3519" stroke-width="10" stroke-linecap="round"/>
-			<g class="zc-beam"><path d="M60 60h280" stroke="#7a4a24" stroke-width="10" stroke-linecap="round"/><circle cx="200" cy="60" r="10" fill="#e9b730" stroke="#3b2414" stroke-width="3"/>
-				<g class="zc-pan-l"><path d="M60 60l-38 70M60 60l38 70" stroke="#3b2414" stroke-width="2"/><path d="M14 130h92c0 14-20 22-46 22s-46-8-46-22z" fill="#c9a36a" stroke="#3b2414" stroke-width="3"/></g>
-				<g class="zc-pan-r"><path d="M340 60l-38 70M340 60l38 70" stroke="#3b2414" stroke-width="2"/><path d="M294 130h92c0 14-20 22-46 22s-46-8-46-22z" fill="#c9a36a" stroke="#3b2414" stroke-width="3"/></g>
-			</g>
-		</svg>
-		<div class="zc-pans"><div class="zc-left"><small>Le marchand</small><div></div></div><div class="zc-right"><small>Le Waalo · touche pour reprendre</small><div></div></div></div>
-		<div class="zc-stock"></div>
-	</div>`);
-	root.append(el);
-	const beam = el.querySelector(".zc-beam");
-	const step = el.querySelector(".zc-step");
-	el.querySelector(".zc-stock").innerHTML = WAALO_GOODS.map((g, i) => `<button type="button" data-i="${i}"><kbd>${i + 1}</kbd>${g.draw}<span>${g.name}</span>${tag(g)}</button>`).join("");
-	el.querySelector(".zc-stock").addEventListener("click", (e) => {
-		const b = e.target.closest("button");
-		if (b) put(WAALO_GOODS[+b.dataset.i]);
-	});
-	el.querySelector(".zc-right div").addEventListener("click", (e) => {
-		const b = e.target.closest("button");
-		if (b) takeBack(+b.dataset.i);
-	});
-	function draw() {
-		const left = TRADES[round].map((id) => MERCHANT_GOODS[id]);
-		const diff = worthOf(pan) - worthOf(left);
-		// The heavier side goes down: a little more for each measure, up to a limit
-		const a = Math.max(-14, Math.min(14, diff * 3.5));
-		beam.style.transform = `rotate(${a}deg)`;
-		el.querySelector(".zc-pan-l").style.transform = `rotate(${-a}deg)`;
-		el.querySelector(".zc-pan-r").style.transform = `rotate(${-a}deg)`;
-		el.querySelector(".zc-left div").innerHTML = left.map((g) => `<span class="zc-good">${g.draw}<i>${g.name}</i>${tag(g)}</span>`).join("");
-		el.querySelector(".zc-right div").innerHTML = pan.length
-			? pan.map((g, i) => `<button type="button" class="zc-good" data-i="${i}" aria-label="Reprendre : ${g.name}">${g.draw}<i>${g.name}</i>${tag(g)}</button>`).join("")
-			: `<em>Choisis des marchandises du Waalo, en bas</em>`;
-		step.textContent = `Échange ${round + 1} sur ${TRADES.length} · ${diff === 0 && pan.length ? "La balance est droite !" : diff < 0 ? "Le côté du marchand est plus lourd" : "Le côté du Waalo est plus lourd"}`;
-		el.classList.toggle("level", diff === 0 && pan.length > 0);
-	}
-	function put(g) {
-		if (settled || pan.length >= 8) return;
-		pan.push(g);
-		if (engine) chime(engine, engine.ctx.currentTime, 0.25);
-		check();
-	}
-	function takeBack(i) {
-		if (settled) return;
-		pan.splice(i, 1);
-		check();
-	}
-	function check() {
-		draw();
-		const left = TRADES[round].map((id) => MERCHANT_GOODS[id]);
-		if (worthOf(pan) !== worthOf(left)) return;
-		// Level: a moment to see it, then the next trade
-		settled = true;
-		if (engine) sting(engine, true);
-		onProgress((round + 1) / TRADES.length);
-		timer = setTimeout(() => {
-			round++;
-			pan = [];
-			settled = false;
-			if (round >= TRADES.length) return onWin({ trades: TRADES.length });
-			draw();
-		}, 1300);
-	}
-	const off = keys((code) => {
-		const n = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[code];
-		if (n !== undefined) return put(WAALO_GOODS[n]), true;
-		if (code === "Backspace" && pan.length) return takeBack(pan.length - 1), true;
-	});
-	draw();
-	return {
-		stop() {
-			off();
-			clearTimeout(timer);
-		},
-		// For the test scripts: as if the last trade were level
-		win: () => onWin({ trades: TRADES.length }),
-	};
-}
 
 // ---------- 1820: the gates of Nder ----------
 // Seen from above: the town in its round palisade, six gates. Clouds of dust come from the north toward a gate;

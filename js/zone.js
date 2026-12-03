@@ -22,6 +22,7 @@ import { objectsOf, cap } from "./objects.js";
 import { buildKing, buildQueen, KING, QUEEN, mergeByMaterial } from "./figures.js";
 import { EPISODES as STORY, OPENING, ENDING, GRANDPA_HINTS, FACES } from "./zone-story.js";
 import { createChallenge } from "./zone-challenges.js";
+import { createChase } from "./zone-chase.js";
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
@@ -236,15 +237,21 @@ ${LIFE_BEGIN}`);
 		material.userData.zoneDone = true;
 		material.needsUpdate = true;
 	};
+	// OutlineEffect also puts the old hook back after its pass: one of ours is kept as it is, never wrapped again
+	// (wrapping it each frame nested one call deeper every frame, until the stack overflowed after a few minutes)
+	const ours = new WeakSet();
 	let hook = () => {};
+	ours.add(hook);
 	Object.defineProperty(mesh, "onBeforeRender", {
 		configurable: true,
 		get: () => hook,
 		set: (fn) => {
+			if (fn && ours.has(fn)) return void (hook = fn);
 			hook = (renderer, scene, camera, geometry, material, group) => {
 				patch(material);
 				fn?.(renderer, scene, camera, geometry, material, group);
 			};
+			ours.add(hook);
 		},
 	});
 	mesh.onBeforeRender = null;
@@ -555,7 +562,9 @@ const keepStory = () => {
 const LOOKS = {
 	grandpa: { build: "king", colours: { ...KING, robe: "#6b4a2e", trim: "#e9b730", hat: "#f4efe4", sash: "#e9b730", beard: "#e4ded2", leather: "#3b2414" } },
 	griot: { build: "king", colours: { ...KING, robe: "#9a3324", trim: "#e9b730", hat: "#2a2320", sash: "#f1e6cc" } },
-	envoy: { build: "king", colours: { ...KING, robe: "#f0e4c8", trim: "#2e5aa8", hat: "#2e5aa8", sash: "#e9b730", beard: "#2a2320" } },
+	fisher: { build: "king", colours: { ...KING, robe: "#c9b28a", trim: "#6b4a2e", hat: "#2c4f8f", sash: "#f4ead2", beard: "#2a2320" } },
+	fisherA: { build: "king", colours: { ...KING, robe: "#8a5a3a", trim: "#c9a24f", hat: "#f4ead2", sash: "#c8322a" } },
+	fisherB: { build: "king", colours: { ...KING, robe: "#3f6a8a", trim: "#e9b730", hat: "#a8322a", sash: "#f4ead2" } },
 	guardian: { build: "queen", colours: { ...QUEEN, robe: "#6b4226", trim: "#c9a24f", wrap: "#8a2f2a", gold: "#c9a24f" }, hide: ["pipe", "bowl"] },
 };
 const nothing = noOutline(new THREE.MeshBasicMaterial({ visible: false }));
@@ -620,34 +629,61 @@ function warmQueen(t) {
 	warmQueen(got.has(sh.id) ? 1 : 0);
 }
 
-// The places: the merchant's boat and bales on the bank in 1659, and Nder behind its palisade in 1820
+// The places: the fishermen's camp on the bank, in the legend of the man of the waters, and Nder behind its palisade in 1820
 {
-	const sh = SHARDS.find((s) => s.ep.challenge === "balance");
-	const wood = zoneMat("#7a4a24"), dark = zoneMat("#4a2d19"), cloth = zoneMat("#efe6d2", { side: THREE.DoubleSide });
-	const bank = (dx, dz, mesh, y = 0) => {
+	const sh = SHARDS.find((s) => s.ep.challenge === "chase");
+	const dark = zoneMat("#4a2d19");
+	const bank = (dx, dz, mesh, y = 0, r = 0.8) => {
 		const x = sh.x + dx, z = sh.z + dz;
 		mesh.position.set(x, height(x, z) + y, z);
 		mesh.castShadow = mesh.receiveShadow = true;
 		scene.add(mesh);
-		occupied.push({ x, z, r: 1.6 });
-		block(x, z, 0.8);
+		occupied.push({ x, z, r: r + 1 });
+		block(x, z, r);
 		return mesh;
 	};
-	bank(3, 1.5, new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 1.2), wood), 0.45).rotation.y = 0.3;
-	bank(4.2, -0.6, new THREE.Mesh(new THREE.BoxGeometry(1, 0.8, 1), wood), 0.4).rotation.y = -0.2;
-	bank(-2.6, 2, new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.3, 10).rotateZ(Math.PI / 2), zoneMat("#b07a45")), 0.45);
-	bank(-3.4, 0.4, new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.2, 10).rotateZ(Math.PI / 2), zoneMat("#d9a64a")), 0.4).rotation.y = 0.5;
-	// The merchant's boat, moored in the river
-	const boat = new THREE.Group();
-	const hull = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.7, 7, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI), dark);
-	hull.scale.set(1, 0.8, 1);
-	const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6, 6).translate(0, 3, 0), wood);
-	const sail = new THREE.Mesh(new THREE.PlaneGeometry(3, 3.4).translate(0, 3.4, 0), cloth);
-	sail.rotation.y = Math.PI / 2;
-	boat.add(hull, mast, sail);
-	boat.position.set(sh.x + 1, -0.95, riverZ(sh.x + 1));
-	boat.rotation.y = 0.15;
-	scene.add(boat);
+	// Two pirogues pulled up on the sand, a basket of the catch between the quarrelling fishermen
+	const pirogue = () => {
+		const m = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.45, 5.5, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI), dark);
+		m.scale.set(1, 0.7, 1);
+		return m;
+	};
+	bank(-5, 3.5, pirogue(), 0.5, 1.2).rotation.y = 0.4;
+	bank(6, 3.8, pirogue(), 0.5, 1.2).rotation.y = -0.3;
+	bank(0.5, 4.2, new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.5, 0.6, 12), zoneMat("#c9a24f")), 0.3, 0.7);
+	// The two sides of the quarrel, facing each other over the basket
+	const basket = { x: sh.x + 0.5, z: sh.z + 4.2 };
+	person("fisherA", sh.x - 1.6, sh.z + 5.6, basket);
+	person("fisherA", sh.x - 2.2, sh.z + 3.6, basket);
+	person("fisherB", sh.x + 2.8, sh.z + 5.2, basket);
+}
+// The man of the waters: a figure of light, who rises from the river (js/zone-chase.js)
+const waters = (() => {
+	const glow = toon("#ffe3a0", { emissive: "#ffb21f", emissiveIntensity: 0.85, transparent: true, opacity: 0 });
+	const g = buildKing(() => glow);
+	mergeByMaterial(g);
+	g.scale.setScalar(PERSON);
+	g.visible = false;
+	scene.add(g);
+	return g;
+})();
+// Where he comes up, from the fishermen's camp downstream along the river: in the water, a few metres from the bank
+const CHASE = [64, 40, 15, -10, -36, -62].map((x) => ({ x, z: riverZ(x) - 2.4 }));
+// No trees on the fishermen's camp, nor on the strip of bank she runs along: the palms stand back from it
+{
+	const camp = SHARDS.find((s) => s.ep.challenge === "chase");
+	occupied.push({ x: camp.x, z: camp.z, r: 14 });
+	for (let x = CHASE[0].x + 6; x >= CHASE.at(-1).x - 6; x -= 3) occupied.push({ x, z: riverZ(x) - 6.5, r: 3 });
+}
+function showWaters() {
+	// Once the legend is lived, he stays standing on the water where she caught up with him
+	const won = got.has(SHARDS.find((s) => s.ep.challenge === "chase").id);
+	const p = CHASE.at(-1);
+	if (!won) return;
+	waters.visible = true;
+	waters.position.set(p.x, -1.02, p.z);
+	waters.rotation.y = Math.atan2(-p.x, -p.z);
+	waters.traverse((o) => o.isMesh && (o.material.opacity = 1));
 }
 {
 	const sh = SHARDS.find((s) => s.ep.challenge === "gates");
@@ -687,16 +723,23 @@ function warmQueen(t) {
 	const halo = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false });
 	const crystalGeo = new THREE.OctahedronGeometry(0.42, 0).scale(1, 1.7, 1);
 	const crystalMat = new THREE.MeshBasicMaterial({ color: "#ffd86b" });
-	const beamGeo = new THREE.CylinderGeometry(0.1, 0.32, 40, 8, 1, true).translate(0, 20, 0);
-	const beamMat = noOutline(new THREE.MeshBasicMaterial({ color: "#ffd36a", transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+	// Tall above the trees and untouched by the fog: seen from anywhere in the zone
+	// It rises from the éclat over the figure and widens as it goes up, so it still shows at the far end of the zone
+	const beamGeo = new THREE.CylinderGeometry(10, 0.45, 220, 16, 1, true).translate(0, 110, 0);
+	const beamMat = noOutline(new THREE.MeshBasicMaterial({ color: "#ffb21f", transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+	const coreGeo = new THREE.CylinderGeometry(3, 0.16, 220, 10, 1, true).translate(0, 110, 0);
+	const coreMat = noOutline(new THREE.MeshBasicMaterial({ color: "#fff1b0", transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+	halo.fog = false;
 	for (const sh of SHARDS) {
 		const group = new THREE.Group();
 		const crystal = new THREE.Mesh(crystalGeo, crystalMat);
 		const glow = new THREE.Sprite(halo);
 		glow.scale.setScalar(2.1);
 		const beam = new THREE.Mesh(beamGeo, beamMat);
-		beam.position.y = -3.4;
-		group.add(crystal, glow, beam);
+		const core = new THREE.Mesh(coreGeo, coreMat);
+		beam.position.y = core.position.y = 0.4;
+		beam.frustumCulled = core.frustumCulled = false;
+		group.add(crystal, glow, beam, core);
 		group.position.set(sh.x, height(sh.x, sh.z) + 3.4, sh.z);
 		scene.add(group);
 		sh.group = group;
@@ -706,6 +749,7 @@ function warmQueen(t) {
 function drawMarkers() {
 	const next = story.opened ? current() : null;
 	for (const sh of SHARDS) sh.group.visible = sh === next;
+	showWaters();
 }
 drawMarkers();
 // The relic's diamonds, top left: one per éclat
@@ -1144,11 +1188,13 @@ dress();
 // An arrow that beats like the drum
 const guideEl = $("guide");
 function guide() {
+	// While she runs after the man of the waters, it shows where he is, sabar or not
+	const chasing = playing?.inWorld && !talk && ["up", "wait"].includes(playing.ch.state);
 	const busy = bagOpen || talk || playing || !endEl.hidden || !story.opened;
-	const on = owned.has("waalo-sabar") && !freed && !freeing && started && !busy;
+	const on = chasing || (owned.has("waalo-sabar") && !freed && !freeing && started && !busy);
 	guideEl.classList.toggle("on", on);
 	if (!on) return;
-	const best = current() || { x: 0, z: 0 };
+	const best = chasing ? playing.ch.target() : current() || { x: 0, z: 0 };
 	const bestD = Math.hypot(best.x - player.pos.x, best.z - player.pos.z);
 	// In the camera's frame: ahead is up on the screen
 	const dx = best.x - player.pos.x, dz = best.z - player.pos.z;
@@ -1255,6 +1301,7 @@ function talkToFigure(sh) {
 }
 function play(sh) {
 	const { ep } = sh;
+	if (ep.challenge === "chase") return chase(sh);
 	panel.querySelector(".zc-year").textContent = ep.year;
 	panel.querySelector("h2").textContent = ep.title;
 	panel.hidden = false;
@@ -1281,6 +1328,58 @@ function play(sh) {
 	});
 	playing = { sh, ch };
 }
+// The first episode is played in the zone itself: she runs along the river after the man of the waters
+function chase(sh) {
+	const { ep } = sh;
+	sh.group.visible = false;
+	prompt(null);
+	// The camera turns to the river, where he rises
+	const p = CHASE[0];
+	orbit.yaw = Math.atan2(player.pos.x - p.x, player.pos.z - p.z) + 0.35;
+	orbit.pitch = 0.3;
+	orbit.dist = Math.min(orbit.dist, 9);
+	player.facing = Math.atan2(p.x - player.pos.x, p.z - player.pos.z);
+	const ch = createChase({
+		scene,
+		player,
+		height,
+		riverZ,
+		man: waters,
+		legs: CHASE,
+		engine,
+		bonus: !!(ep.bonus && owned.has(ep.bonus.object)),
+		hud: $("chase"),
+		onRisen: () =>
+			say(ep.risen, () => {
+				ch.run();
+				// The camera turns to where he will come up next: downstream, along the river
+				const to = CHASE[1];
+				orbit.yaw = Math.atan2(player.pos.x - to.x, player.pos.z - to.z);
+				orbit.pitch = 0.32;
+			}, waters),
+		onProgress: () => {},
+		onWin: () => {
+			stopPlaying();
+			sh.group.visible = false;
+			say(ep.won, () => take(sh), waters);
+		},
+		onLose: () => {
+			stopPlaying();
+			say(ep.lost, () => {
+				// Back to the fishermen's camp, where he rises again
+				const at = unblockAt(sh.x - 1.5, sh.z - 2);
+				player.pos.set(at.x, 0, at.z);
+				chase(sh);
+			}, sh.figure);
+		},
+	});
+	playing = { sh, ch, inWorld: true };
+}
+const unblockAt = (x, z) => {
+	const p = new THREE.Vector3(x, 0, z);
+	unblock(p);
+	return p;
+};
 function stopPlaying() {
 	if (!playing) return;
 	playing.ch.stop();
@@ -1350,6 +1449,7 @@ function regrey() {
 	drawShards();
 	warmQueen(0);
 	stopPlaying();
+	waters.visible = false;
 	owned.clear();
 	keepObjects();
 	for (const o of OBJECTS) o.group.visible = true;
@@ -1393,7 +1493,8 @@ function frame() {
 	} else if (talk) {
 		if (goOn) advanceTalk();
 	} else if (playing) {
-		// The challenge has its own keys; Escape (or the ×) leaves it
+		// The challenge has its own keys; Escape (or the ×) leaves it. The chase is run in the zone: she walks
+		if (playing.inWorld && !["rise", "risen"].includes(playing.ch.state)) walk(dt);
 		if (inp.pressed.has("Escape")) quitPlaying();
 	} else if (!endEl.hidden) {
 		if (goOn || inp.pressed.has("Escape")) closeEnd();
@@ -1426,7 +1527,8 @@ function frame() {
 			if (near && !missing() && act) free_();
 		} else prompt(null);
 	}
-	if (talk || playing || bagOpen) player.move = 0;
+	if (playing?.inWorld) playing.ch.update(dt);
+	if (talk || bagOpen || (playing && !playing.inWorld) || (playing?.inWorld && ["rise", "risen"].includes(playing.ch.state))) player.move = 0;
 	place();
 	alkebu.update(dt, player.move);
 	follow(dt, inp);
@@ -1543,6 +1645,9 @@ window.zone = {
 	talkTo: (id) => (id === "grandpa" ? talkToGrandpa() : talkToFigure(SHARDS.find((sh) => sh.id === id))),
 	play: (id) => play(SHARDS.find((sh) => sh.id === id)),
 	win: () => playing && playing.ch.win?.(),
+	// The chase: where she has to run to, and where it stands ("rise", "up", "wait", "down", "gone", "done")
+	chaseTarget: () => (playing?.inWorld ? playing.ch.target() : null),
+	chaseState: () => (playing?.inWorld ? playing.ch.state : null),
 	// The éclats: where they are, which are found, and taking one as if she walked into it
 	shards: () => SHARDS.map(({ id, name, x, z }) => ({ id, name, x, z, got: got.has(id) })),
 	grandpa: () => ({ x: grandpa.position.x, z: grandpa.position.z }),
