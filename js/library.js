@@ -226,9 +226,10 @@ function bookcase(w, h, rows, seed) {
 
 // ---------- The library ----------
 
-export function createLibrary({ scene, camera, order, regions, isDone, sleeping, showPrompt, toast, onEnter, onLeave }) {
+export function createLibrary({ scene, camera, order, regions, isDone, sleeping, showPrompt, toast, onEnter, onLeave, seen: alreadySeen = [], onRead }) {
 	const ids = order.filter((id) => WORKS[id]);
-	const seen = new Set();
+	// The pages already read (kept by the saved game), so a work only glows as new until it is read
+	const seen = new Set(alreadySeen);
 	let open = false;
 	let reading = null;
 	let busy = false;
@@ -543,7 +544,9 @@ export function createLibrary({ scene, camera, order, regions, isDone, sleeping,
 		const w = WORKS[id];
 		const def = regions.get(id).def;
 		reading = id;
+		const first = !seen.has(id);
 		seen.add(id);
+		if (first) onRead?.(id);
 		refresh();
 		page.setAttribute("aria-label", w.title);
 		$(".lib-kingdom").textContent = cap(def.the);
@@ -763,6 +766,9 @@ export function createLibrary({ scene, camera, order, regions, isDone, sleeping,
 		},
 		refresh,
 		unlock,
+		get seen() {
+			return [...seen];
+		},
 		update,
 		cameraTarget,
 		walkable,

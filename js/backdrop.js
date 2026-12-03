@@ -99,7 +99,8 @@ export function createBackdrops(world) {
 			return list.get(id)?.painting || null;
 		},
 		// Stand the flat behind the statue, seen from where Alkebu stands
-		raise(id, from, distance = 9) {
+		// `instant`: already standing (a saved game), without the pop-up
+		raise(id, from, distance = 9, instant = false) {
 			const b = list.get(id);
 			if (!b) return;
 			const dir = new THREE.Vector3(from.x - b.region.spot.x, 0, from.z - b.region.spot.z);
@@ -122,6 +123,10 @@ export function createBackdrops(world) {
 				}
 			}
 			b.target = 1;
+			if (instant) {
+				b.raised = 1;
+				b.pivot.rotation.x = 0;
+			}
 		},
 		update(dt) {
 			for (const b of list.values()) {

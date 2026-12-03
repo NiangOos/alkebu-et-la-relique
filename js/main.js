@@ -16,9 +16,11 @@ import { createTapestryChallenge } from "./tapestry.js";
 import { INTRO as POET_INTRO, WIN as POET_WIN, LOSE as POET_LOSE } from "./riddles.js";
 import { createBackdrops } from "./backdrop.js";
 import { getEngine } from "./audio.js";
+import { setPaint } from "./toon.js";
 import { speak, hush, prefetch } from "./speech.js";
 import { startSharing } from "./share.js";
 import { createLibrary } from "./library.js";
+import { loadSave, writeSave, clearSave, progressCode, readCode } from "./save.js";
 import { createSoundtrack } from "./score.js";
 import { REGIONS, CHALLENGES, ORDER } from "./regions.js";
 
@@ -125,6 +127,8 @@ for (const id of ORDER) {
 // ---------- Progress ----------
 
 const done = new Set();
+// The saved game: the kingdoms woken and the pages read on an earlier visit (restored once the world is built)
+const saved = loadSave();
 // Developer option, on /dev only: from the map, jump straight to any region whose challenge is built.
 // On by default there; a switch on the map turns it off, and the browser remembers it for the next visit.
 let DEV = DEV_SITE;
@@ -164,6 +168,8 @@ const library = createLibrary({
 	sleeping: () => REGIONS.length - ORDER.length,
 	showPrompt: (text) => showPrompt(text),
 	toast: (title, text) => toast(title, text),
+	seen: saved.seen,
+	onRead: () => persist(),
 	onEnter(at, facing) {
 		libraryFrom = { mode, pos: player.pos.clone(), facing: player.facing, region: player.region, yaw: orbit.yaw, pitch: orbit.pitch, dist: orbit.dist };
 		setHover(null);
@@ -1035,12 +1041,13 @@ function startSabar(region) {
 	alkebu.group.rotation.set(0, player.facing, 0);
 }
 
-// Debug only: finish the active region to see the next one come alive
+// A challenge won (or, on /dev, P): the kingdom wakes, the next one opens, the game is saved
 function completeActive(r = world.active) {
 	if (!r) return;
 	const fresh = !done.has(r.def.id);
 	done.add(r.def.id);
 	if (fresh) library.unlock(r.def.id);
+	persist();
 	const next = ORDER[ORDER.indexOf(r.def.id) + 1];
 	if (next) world.setOpen(next);
 	world.setActive(nextActive());
@@ -1061,6 +1068,39 @@ function jumpTo(region) {
 	travel(region);
 	if (region === player.region) toast(region.def.name, "Le défi t'attend");
 }
+
+// ---------- The saved game ----------
+
+const saveCode = $("save-code");
+function persist() {
+	const state = { done: ORDER.filter((id) => done.has(id)), seen: library.seen, best: saved.best };
+	writeSave(state);
+	drawSaveCode(state);
+}
+function drawSaveCode(state = { done: [...done], seen: library.seen }) {
+	saveCode.hidden = !state.done.length;
+	saveCode.querySelector("b").textContent = progressCode(state);
+}
+// The statues' last stages and the painted flats, as a challenge leaves them, at once
+const RAISE = { saintlouis: 9, louga: 11, diourbel: 10.5, thies: 9.5, dakar: 7 };
+function wakeInstantly(id) {
+	const r = world.regions.get(id);
+	done.add(id);
+	world.setOpen(id, true);
+	for (const m of r.statue.userData.stages.flat()) setPaint(m, 1);
+	for (const e of r.statue.userData.eyes || []) e.scale.y = 1;
+	const from = id === "dakar" ? { x: r.spot.x - 10, z: r.spot.z } : arrival(r);
+	backdrops.raise(id, from, RAISE[id] ?? 9, true);
+	const next = ORDER[ORDER.indexOf(id) + 1];
+	if (next) world.setOpen(next, true);
+}
+function restoreSave() {
+	for (const id of ORDER) if (saved.done.includes(id)) wakeInstantly(id);
+	world.setActive(nextActive());
+	drawPips();
+	drawSaveCode();
+}
+const resuming = () => saved.done.some((id) => ORDER.includes(id));
 
 // ---------- Map overview ----------
 
@@ -1328,7 +1368,7 @@ function frame(now) {
 		poet.update(dt, inp);
 	}
 	else if (mode === "title") {
-		if (inp.pressed.has("Enter") || inp.pressed.has("Space") || inp.click) playIntro();
+		if (inp.pressed.has("Enter") || inp.pressed.has("Space") || inp.click) resuming() ? resumeGame() : playIntro();
 	}
 	else if (mode === "intro") {
 		if (inp.pressed.has("Escape") || inp.pressed.has("Enter") || inp.pressed.has("Space")) endIntro();
@@ -1441,6 +1481,51 @@ function startGame() {
 	setTimeout(() => toast("Waalo", "Ndaté Yalla Mbodj"), 700);
 }
 
+// A saved game: no film, she is back where her journey stopped
+function resumeGame() {
+	getEngine();
+	$("title-screen").classList.remove("on");
+	const r = player.region;
+	setMode("play");
+	snapCamera();
+	setTimeout(() => toast(cap(r.def.the), done.size >= ORDER.length ? "Toute la démo est réveillée" : "Ta partie reprend ici"), 500);
+}
+
+// The title card's saved-game choices: start over, or bring a game from another device by its code
+{
+	const box = $("resume");
+	const n = saved.done.filter((id) => ORDER.includes(id)).length;
+	if (resuming()) {
+		box.hidden = false;
+		box.querySelector(".resume-count").textContent = `${n} royaume${n > 1 ? "s" : ""} réveillé${n > 1 ? "s" : ""} sur ${ORDER.length}`;
+		$("title-screen").querySelector(".start").innerHTML = touch ? "Touche l'écran pour reprendre ta partie" : "<kbd>Entrée</kbd> pour reprendre ta partie";
+	}
+	box.addEventListener("click", (e) => e.stopPropagation());
+	box.querySelector(".resume-new").addEventListener("click", () => {
+		if (!confirm("Recommencer depuis le début ? Les royaumes réveillés et les pages lues seront oubliés sur cet appareil.")) return;
+		clearSave();
+		location.reload();
+	});
+	const form = box.querySelector("form");
+	box.querySelector(".resume-code").addEventListener("click", () => {
+		form.hidden = !form.hidden;
+		if (!form.hidden) form.querySelector("input").focus();
+	});
+	form.addEventListener("submit", (e) => {
+		e.preventDefault();
+		const state = readCode(form.querySelector("input").value);
+		const msg = form.querySelector(".resume-msg");
+		if (!state) {
+			msg.textContent = "Ce code ne marche pas : vérifie les lettres.";
+			return;
+		}
+		writeSave(state);
+		location.reload();
+	});
+	// Keys typed in the code field are not the game's
+	form.querySelector("input").addEventListener("keydown", (e) => e.stopPropagation());
+}
+
 // ---------- Intro film ----------
 // Played from the title card, on music alone. Its last frame is the game's opening view, so the film melts into play.
 const introEl = $("intro");
@@ -1515,7 +1600,9 @@ introVideo.addEventListener("error", endIntro);
 $("intro-skip").addEventListener("click", endIntro);
 
 // The opening view is the last frame of the intro film: the spot and the camera turn it was drawn from
-placePlayer(world.regions.get(ORDER[0]), -0.3, [9, 0]);
+restoreSave();
+if (resuming()) placePlayer(world.active || world.regions.get(ORDER.filter((id) => done.has(id)).at(-1)));
+else placePlayer(world.regions.get(ORDER[0]), -0.3, [9, 0]);
 setMode(showTitle ? "title" : flags.has("map") ? "map" : "play");
 if (showTitle) {
 	// At once, under the loading screen: a fade here would cross the loading screen's own fade
@@ -1538,7 +1625,7 @@ requestAnimationFrame((now) => {
 	Promise.race([alkebu.ready, slow]).then(() => {
 		alkebu.showStandIn();
 		$("loading").classList.add("off");
-		if (mode === "play") setTimeout(() => toast("Waalo", "Ndaté Yalla Mbodj"), 600);
+		if (mode === "play" && !resuming()) setTimeout(() => toast("Waalo", "Ndaté Yalla Mbodj"), 600);
 	});
 });
 

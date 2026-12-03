@@ -106,6 +106,7 @@
 		<div class="msg" aria-live="polite"></div>
 	</section>
 	<div class="jump-cue" id="jump-cue" aria-hidden="true">↑ Saute !</div>
+	<p class="save-code" id="save-code" hidden>Ta partie est gardée sur cet appareil. Pour la reprendre ailleurs, ton code : <b></b></p>
 	<button class="dev-skip dev-jump" id="dev-jump" type="button" aria-pressed="false"><small>Dev</small>Accès direct aux défis <b>non</b></button>
 	<button class="dev-skip" id="dev-skip" type="button"><kbd>N</kbd>Passer le défi</button>
 	<footer class="hint" id="hint"></footer>
@@ -122,6 +123,16 @@
 		<h1><b>Alkebu</b> et la relique</h1>
 		<p class="theme">Sunu Cosaan, Sunu Doole, Sunu ëllëg</p>
 		<p class="start"><kbd>Entrée</kbd> pour entrer dans la relique</p>
+		<div class="resume" id="resume" hidden>
+			<span class="resume-count"></span>
+			<button class="resume-new" type="button">Nouvelle partie</button>
+			<button class="resume-code" type="button">J'ai un code</button>
+			<form hidden>
+				<input type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="ex. 3KQ7M-3XPAB" aria-label="Code de reprise">
+				<button type="submit">Reprendre</button>
+				<small class="resume-msg" aria-live="polite"></small>
+			</form>
+		</div>
 	</div>
 	<div class="intro" id="intro">
 		<video id="intro-video" playsinline preload="auto"></video>

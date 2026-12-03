@@ -1407,3 +1407,64 @@ body[data-mode="library"] .lib-banner { display: block; }
 	.gallery-btn.fresh, .gallery-btn.bump, .lib-page.on, .lib-sheet { animation: none; }
 	.lib-fade { transition: none; }
 }
+
+/* The saved game: the title card's choices (start over, a code from another device) and, on the map, the code itself */
+.title-screen .resume {
+	/* Under the title, clear of the start pill and of the join card at the bottom */
+	margin-top: 10px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 8px 10px;
+	max-width: min(560px, 92vw);
+	padding: 8px 14px;
+	border-radius: 14px;
+	background: rgba(27, 17, 11, 0.78);
+	color: var(--cream);
+	font-weight: 700;
+	font-size: 14px;
+}
+.title-screen .resume[hidden], .title-screen .resume form[hidden] { display: none; }
+.title-screen .resume button {
+	padding: 6px 12px;
+	border-radius: 999px;
+	border: 1.5px solid var(--gold);
+	background: transparent;
+	color: var(--gold-hi);
+	font: inherit;
+	cursor: pointer;
+}
+.title-screen .resume form { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; }
+.title-screen .resume input {
+	width: 12em;
+	padding: 6px 10px;
+	border-radius: 8px;
+	border: 1.5px solid var(--gold);
+	background: var(--cream);
+	color: var(--ink);
+	font: 700 15px ui-monospace, "Cascadia Mono", monospace;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+.title-screen .resume-msg { width: 100%; color: #ffb3a1; font-weight: 600; }
+.title-screen .resume-msg:empty { display: none; }
+.save-code {
+	display: none;
+	position: fixed;
+	left: 20px;
+	/* Above the row of key hints */
+	bottom: calc(64px + env(safe-area-inset-bottom));
+	z-index: 3;
+	max-width: min(380px, 70vw);
+	margin: 0;
+	padding: 8px 12px;
+	border-radius: 10px;
+	background: rgba(27, 17, 11, 0.8);
+	color: var(--cream);
+	font-size: 12.5px;
+	line-height: 1.4;
+}
+.save-code b { display: inline-block; color: var(--gold-hi); font: 700 15px ui-monospace, "Cascadia Mono", monospace; letter-spacing: 0.08em; user-select: all; }
+body[data-mode="map"] .save-code:not([hidden]) { display: block; }
+body.touchscreen .save-code { bottom: calc(140px + env(safe-area-inset-bottom)); }
