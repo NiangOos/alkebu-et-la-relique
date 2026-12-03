@@ -90,11 +90,19 @@ Sur téléphone ou tablette (debout ou couché) :
 - Bibliothèque : bouton « Bibliothèque », joystick pour marcher, toucher une œuvre (ou le bouton qui apparaît devant) pour lire sa page, bouton « Sortir »
 - La croix du panneau quitte le défi
 
+## Ajouter un épisode
+
+Un épisode s'ajoute dans `js/episodes.js`, sans toucher au moteur : une entrée qui dit son royaume, son époque, quel défi le joue (`sabar`, `board`, `riddles`, `loom` ou `pirogue`), les réglages de ce défi (plateaux, énigmes, temps, poissons à ramener), les répliques avant et après, la ligne de récompense et où va le car rapide ensuite. Le haut du fichier décrit chaque champ.
+
+Un royaume peut avoir plusieurs épisodes : ils se jouent dans l'ordre de la liste, et le royaume ne se réveille qu'une fois tous gagnés. Une faute dans une entrée (royaume ou défi inconnu, réplique mal écrite) s'affiche dans la console au chargement. Une nouvelle réplique reste muette tant que sa voix n'est pas enregistrée.
+
 ## Organisation du code
 
 | Fichier | Rôle |
 | --- | --- |
-| `js/main.js` | Boucle du jeu, modes, caméra, dialogues, enchaînement des régions |
+| `js/main.js` | Boucle du jeu, modes, caméra, dialogues, enchaînement des épisodes et des régions |
+| `js/episodes.js` | Les épisodes, décrits seulement par des données : royaume, époque, défi, réglages du défi, répliques, récompense, suite |
+| `js/save.js` | La partie gardée dans le navigateur (royaumes réveillés, épisodes gagnés, pages lues) et le code pour la reprendre sur un autre appareil |
 | `js/world.js` | Les 14 îles, le ciel, le décor (baobabs, palmiers, acacias, cases, roseaux du Waalo, champs d'arachide du Baol, herbe), les statues |
 | `js/wind.js` | Le vent : palmes, cimes, herbe, roseaux, et le tissu des statues réveillées bougent dans le shader, le trait d'encre suit |
 | `js/regions.js` | Contours et données des régions (le Waalo, le Cayor et le Baol suivent les anciens royaumes : le delta jusqu'à Dagana, le royaume côtier, le Baol jusqu'à la Petite-Côte) |

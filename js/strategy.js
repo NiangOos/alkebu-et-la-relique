@@ -30,6 +30,8 @@ export function createStrategy({ alkebu, camera, onWin, onQuit, canWait = false 
 	let mode = "off";
 	let region = null;
 	let levelIndex = 0;
+	// The boards of the episode being played (js/episodes.js), the game's own by default
+	let levels = LEVELS;
 	let level = null;
 	let state = null;
 	let board = null;
@@ -269,13 +271,13 @@ export function createStrategy({ alkebu, camera, onWin, onQuit, canWait = false 
 
 	function loadLevel(i) {
 		levelIndex = i;
-		level = parseLevel(LEVELS[i]);
+		level = parseLevel(levels[i]);
 		state = initial(level);
 		moves = 0;
 		buildBoard();
 		placeAll(state, true);
 		drawMarks();
-		$(".level b").textContent = `Plateau ${i + 1} sur ${LEVELS.length}`;
+		$(".level b").textContent = `Plateau ${i + 1} sur ${levels.length}`;
 		$(".level span").textContent = level.name;
 		$(".tip").textContent = canWait && level.devHint ? level.devHint : level.hint;
 		$(".legend .orange").parentElement.hidden = !level.rail;
@@ -283,15 +285,16 @@ export function createStrategy({ alkebu, camera, onWin, onQuit, canWait = false 
 		say("");
 	}
 
-	function start(r, player) {
+	function start(r, player, settings = {}) {
 		region = r;
+		levels = settings.levels || LEVELS;
 		engine = getEngine();
 		totalMoves = 0;
 		finale = 0;
 		mode = "play";
 		region.statue.visible = false;
 		levelIndex = 0;
-		level = parseLevel(LEVELS[0]);
+		level = parseLevel(levels[0]);
 		center.copy(region.spot);
 		// Alkebu watches from the south edge of the board
 		player.pos.copy(region.spot).add(new THREE.Vector3(0, 0, (level.h / 2) * TILE + 1.8));
@@ -369,11 +372,11 @@ export function createStrategy({ alkebu, camera, onWin, onQuit, canWait = false 
 		}
 		if (result === "win") {
 			sting(engine, true);
-			say(levelIndex + 1 < LEVELS.length ? "Bien joué ! Malaw passe." : "Malaw a rejoint Lat Dior !", "good");
+			say(levelIndex + 1 < levels.length ? "Bien joué ! Malaw passe." : "Malaw a rejoint Lat Dior !", "good");
 			mode = "wait";
 			setTimeout(() => {
 				if (mode !== "wait") return;
-				if (levelIndex + 1 < LEVELS.length) {
+				if (levelIndex + 1 < levels.length) {
 					mode = "play";
 					loadLevel(levelIndex + 1);
 				} else {

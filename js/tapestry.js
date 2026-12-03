@@ -120,7 +120,9 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 	let most = 0;
 	let msgTime = 0;
 	let kept = false;
-	let left = TIME;
+	// The clock of the episode being played (js/episodes.js), the game's own by default
+	let time = TIME;
+	let left = time;
 	let shown = -1;
 	let retry = 0;
 	// board[cell] = the square sitting there; HOLE marks the empty cell
@@ -263,9 +265,10 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		});
 	}
 
-	function start(r, p, toward) {
+	function start(r, p, toward, settings = {}) {
 		region = r;
 		player = p;
+		time = settings.time || TIME;
 		engine = getEngine();
 		f.copy(toward).setY(0).normalize();
 		right.set(f.z, 0, -f.x);
@@ -311,7 +314,7 @@ export function createTapestryChallenge({ alkebu, camera, pointer, onWin, onQuit
 		moves = 0;
 		most = placed();
 		finale = 0;
-		left = TIME;
+		left = time;
 		shown = -1;
 		onTempo(1);
 		drawTime();

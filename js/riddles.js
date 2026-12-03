@@ -108,15 +108,18 @@ function shuffle(list, random) {
 
 // Pass the state of the last try so the new one draws riddles the player has not just seen.
 // With ten riddles and five per game, a retry always gets five new ones.
-export function startQuiz(last = null, random = Math.random) {
-	const seen = new Set(last ? last.order : []);
-	const fresh = shuffle(RIDDLES.map((_, i) => i).filter((i) => !seen.has(i)), random);
+// `rules` comes from the episode (js/episodes.js): its own riddles and how many to win or lose, the game's own by default
+export function startQuiz(last = null, random = Math.random, rules = {}) {
+	const { riddles = RIDDLES, perGame = PER_GAME, toWin = TO_WIN, toLose = TO_LOSE } = rules;
+	// The last try only counts if it was on the same riddles
+	const seen = new Set(last && last.riddles === riddles ? last.order : []);
+	const fresh = shuffle(riddles.map((_, i) => i).filter((i) => !seen.has(i)), random);
 	const again = shuffle([...seen], random);
-	const order = [...fresh, ...again].slice(0, PER_GAME);
-	return { order, index: 0, right: 0, wrong: 0, over: null };
+	const order = [...fresh, ...again].slice(0, perGame);
+	return { order, index: 0, right: 0, wrong: 0, over: null, riddles, perGame, toWin, toLose };
 }
 
-export const current = (state) => RIDDLES[state.order[state.index]];
+export const current = (state) => (state.riddles || RIDDLES)[state.order[state.index]];
 
 // Returns the new state plus what happened: { state, correct, explain, over }
 // over is "win", "lose" or null while the riddles go on.
@@ -126,7 +129,7 @@ export function answer(state, choice) {
 	const correct = choice === riddle.answer;
 	const right = state.right + (correct ? 1 : 0);
 	const wrong = state.wrong + (correct ? 0 : 1);
-	const over = right >= TO_WIN ? "win" : wrong >= TO_LOSE ? "lose" : null;
+	const over = right >= (state.toWin ?? TO_WIN) ? "win" : wrong >= (state.toLose ?? TO_LOSE) ? "lose" : null;
 	return { state: { ...state, index: state.index + 1, right, wrong, over }, correct, explain: riddle.explain, over };
 }
 

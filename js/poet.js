@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { toon, noOutline, setPaint } from "./toon.js";
 import { getEngine, sting, kora } from "./audio.js";
-import { startQuiz, current, answer, shuffledChoices, PER_GAME, TO_WIN } from "./riddles.js";
+import { startQuiz, current, answer, shuffledChoices } from "./riddles.js";
 
 // k, t, b: the Arabic root of "to write", the alphabet wolofal borrowed. They read from right to left.
 const LETTERS = ["ك", "ت", "ب"];
@@ -225,9 +225,11 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 
 	// ---------- Flow ----------
 
-	function start(r, p, toward) {
+	let rules = {};
+	function start(r, p, toward, settings = {}) {
 		region = r;
 		player = p;
+		rules = settings;
 		engine = getEngine();
 		f.copy(toward).setY(0).normalize();
 		right.set(f.z, 0, -f.x);
@@ -264,7 +266,7 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 		alkebu.group.position.copy(player.pos);
 		alkebu.group.rotation.y = player.facing;
 
-		quiz = startQuiz(last);
+		quiz = startQuiz(last, Math.random, rules);
 		finale = 0;
 		clock = 0;
 		drawTally();
@@ -283,7 +285,7 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 			t.mat.color.set("#8a5a2e");
 			t.el.classList.remove("right", "wrong");
 		});
-		$(".level b").textContent = `Souvenir ${quiz.index + 1} sur ${PER_GAME}`;
+		$(".level b").textContent = `Souvenir ${quiz.index + 1} sur ${quiz.perGame}`;
 		$(".question").textContent = riddle.question;
 		$(".tip").hidden = false;
 		say("");
@@ -538,7 +540,7 @@ export function createPoetChallenge({ alkebu, camera, onWin, onLose, onQuit }) {
 		sting(engine, true);
 		for (let i = 0; i < 3; i++) lit[i] = 1;
 		for (const s of flyers) s.visible = false;
-		quiz = { ...quiz, right: TO_WIN, over: "win" };
+		quiz = { ...quiz, right: quiz.toWin, over: "win" };
 		result = { over: "win" };
 		drawTally();
 		next();

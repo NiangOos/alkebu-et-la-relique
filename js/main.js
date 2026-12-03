@@ -13,7 +13,7 @@ import { createStrategy } from "./strategy.js";
 import { createPoetChallenge } from "./poet.js";
 import { createPirogueChallenge } from "./pirogue.js";
 import { createTapestryChallenge } from "./tapestry.js";
-import { INTRO as POET_INTRO, WIN as POET_WIN, LOSE as POET_LOSE } from "./riddles.js";
+import { episode, episodesOf, checkEpisodes } from "./episodes.js";
 import { createBackdrops } from "./backdrop.js";
 import { getEngine } from "./audio.js";
 import { setPaint } from "./toon.js";
@@ -693,106 +693,26 @@ function showPrompt(text) {
 
 // ---------- Dialogs ----------
 
-const POET_FIGURE = "Le poète du wolofal";
-const LINES = {
-	saintlouis: [
-		["Alkebu", "Une statue... On dirait qu'elle me regarde."],
-		["Le griot de la relique", "Elle dort depuis longtemps. C'est Ndaté Yalla Mbodj, la dernière grande reine du Waalo."],
-		["Le griot de la relique", "Elle a tenu tête aux troupes venues prendre son royaume. Son histoire s'est endormie avec elle."],
-		["Le griot de la relique", "Joue le sabar. Tant que tu gardes le rythme, la musique vit et la pierre se réchauffe."],
-		["Alkebu", "Je suis prête."],
-	],
-	louga: [
-		["Alkebu", "Un cavalier de pierre... et son cheval."],
-		["Le griot de la relique", "C'est Lat Dior, damel du Cayor, sur Malaw, son cheval. Ils ne se quittaient jamais."],
-		["Le griot de la relique", "Lat Dior s'est opposé au chemin de fer qui devait traverser son royaume."],
-		["Le griot de la relique", "Aide Malaw à rejoindre son cavalier. Les soldats regardent droit devant eux : passe sur leurs côtés ou derrière eux."],
-		["Le griot de la relique", "Et méfie-toi du train. Il faut choisir le bon moment."],
-	],
-	diourbel: [
-		["Alkebu", "Un homme de pierre, une tablette contre lui... et un grand tableau vide derrière."],
-		["Le griot de la relique", "C'est un poète du Baol. Ses mots dorment dans la pierre, et ses lettres se sont effacées."],
-		["Le griot de la relique", "Marche jusqu'à la tablette de la bonne réponse."],
-		["Le griot de la relique", "Chaque bonne réponse lui rend une lettre."],
-		// Unnamed until his letters come back: the name is the reward
-		...POET_INTRO.map(([, line]) => [POET_FIGURE, line]),
-	],
-	thies: [
-		["Alkebu", "Un homme de pierre avec un livre... et un grand métier à tisser à côté de lui."],
-		["Le griot de la relique", "Nous sommes à Thiès, au cœur du Diander. Cet homme, c'est Léopold Sédar Senghor, poète et premier président du Sénégal."],
-		["La lissière de Thiès", "Bienvenue à la manufacture, petite. Ici, on tisse des tapisseries d'après les tableaux de nos peintres."],
-		["La lissière de Thiès", "Mais regarde : la tapisserie a été découpée en neuf carrés, tout mélangés, et le dernier a disparu."],
-		["La lissière de Thiès", "Suis le carton du peintre. Fais glisser les carrés dans la case vide, jusqu'à ce que chacun retrouve sa place."],
-		["Alkebu", "Carré après carré. J'y vais."],
-	],
-	dakar: [
-		["Alkebu", "La mer ! Et ce pêcheur de pierre qui regarde le large..."],
-		["Le griot de la relique", "C'est un pêcheur lébou. Les Lébous vivent sur cette presqu'île depuis des siècles, de Yoff à Rufisque."],
-		["Le griot de la relique", "Sa pirogue est restée au large. Pour la ramener, il faut passer la barre : là où les vagues se brisent avant la plage."],
-		["Le griot de la relique", "Change de voie pour éviter les rochers, attrape les poissons, et saute par-dessus les vagues de la barre."],
-		["Alkebu", "Je vais la ramener."],
-	],
-};
-const STORY_DAKAR = [
-	["Le pêcheur lébou", "Ma pirogue ! Tu as passé la barre comme une vraie fille de Yoff."],
-	["Le pêcheur lébou", "Nous, les Lébous, sommes les premiers habitants de cette presqu'île. Nos villages s'appellent Yoff, Ngor, Ouakam, Hann..."],
-	["Le pêcheur lébou", "À la fin du dix-huitième siècle, nos anciens se sont libérés du Cayor et ont gouverné eux-mêmes leur pays, avec Dial Diop."],
-	["Le pêcheur lébou", "Chaque pirogue est peinte à la main, avec ses couleurs, son nom et ses porte-bonheur. Chacune raconte une famille."],
-	["Le pêcheur lébou", "Aujourd'hui encore, la pêche nourrit le Sénégal. Prends soin de la mer, Alkebu : elle nous fait vivre."],
-	["Alkebu", "Merci. Je n'oublierai pas la barre de Yoff."],
-];
-const STORY_THIES = [
-	["Léopold Sédar Senghor", "Merci, Alkebu. La tapisserie est entière, et je retrouve mes couleurs."],
-	["Léopold Sédar Senghor", "Je suis Léopold Sédar Senghor, né à Joal en 1906. Poète, j'ai chanté la négritude, puis j'ai été le premier président du Sénégal, de 1960 à 1980."],
-	["Léopold Sédar Senghor", "Je voulais que nos artistes aient toute leur place. C'est pour cela qu'est née ici, à Thiès, une manufacture de tapisserie."],
-	["La lissière de Thiès", "C'était en 1966. Les premiers lissiers étaient de jeunes peintres de Dakar, partis apprendre le métier aux Gobelins, à Paris."],
-	["La lissière de Thiès", "On tisse à la main, fil après fil, en suivant le carton d'un artiste. Une seule tapisserie peut demander des mois de travail."],
-	["La lissière de Thiès", "La manufacture fête ses soixante ans, et on y apprend toujours le métier. Nos tapisseries voyagent dans le monde entier."],
-	["Alkebu", "Fil après fil... Merci. J'entends la mer, maintenant."],
-];
-const DONE_LINES = {
-	saintlouis: [["Ndaté Yalla Mbodj", "Le rythme est en toi maintenant. Le Cayor t'attend."]],
-	louga: [["Lat Dior", "Malaw et moi veillons sur le Cayor. Merci, Alkebu."]],
-	diourbel: [[POET_WIN[0][0], "Mes lettres brillent de nouveau. Va, et écris ta propre histoire."]],
-	thies: [["La lissière de Thiès", "Le métier attend la prochaine tapisserie. Reviens nous voir, petite."]],
-	dakar: [["Le pêcheur lébou", "La mer est calme aujourd'hui. Merci encore, Alkebu."]],
-};
-let poetTried = false;
-// Coming back after quitting a challenge: only the griot's instructions again, not the whole story
+// What the figures say comes from the episodes (js/episodes.js)
+for (const problem of checkEpisodes(REGIONS.map((r) => r.id))) console.error(problem);
+// The episodes won: a kingdom wakes once all of its own are
+const epDone = new Set();
+// The next episode to play in a kingdom, null once all are won (or for a kingdom with none yet)
+const nextEpisode = (id) => episodesOf(id).find((e) => !epDone.has(e.id)) || null;
+// Coming back after quitting or losing a challenge: only the griot's instructions again, not the whole story
 const tried = new Set();
-const RETRY = { saintlouis: [3], louga: [3, 4], thies: [4], dakar: [3] };
-function quitChallenge() {
-	const id = nextActive();
-	if (id) tried.add(id);
-	world.setActive(id);
-	setMode("play");
-	takeOverCamera();
+function linesFor(r) {
+	const id = r.def.id;
+	if (done.has(id)) return episodesOf(id).at(-1)?.after || [["Le griot de la relique", "Cette histoire est réveillée."]];
+	const ep = nextEpisode(id);
+	if (!ep)
+		return [
+			["Le griot de la relique", `${r.def.figure}. ${r.def.teaser}`],
+			["Le griot de la relique", "Cette histoire s'ouvrira plus tard dans la relique."],
+		];
+	if (tried.has(ep.id) && ep.retry?.length) return ep.retry.map((l) => (typeof l === "number" ? ep.intro[l] : l));
+	return ep.intro;
 }
-const STORY_LOUGA = [
-	["Lat Dior", "Malaw ! Mon fidèle compagnon. Merci, petite."],
-	["Lat Dior", "Je suis Lat Dior Ngoné Latyr Diop, damel du Cayor. Au dix-neuvième siècle, j'ai défendu mon royaume."],
-	["Lat Dior", "Quand le chemin de fer a voulu traverser nos terres sans notre accord, je m'y suis opposé jusqu'au bout."],
-	["Lat Dior", "Je suis tombé à Dékheulé, ici, au cœur du Cayor, en 1886. Malaw est resté dans toutes les mémoires."],
-	["Lat Dior", "Aujourd'hui, des écoles, des rues et un stade portent mon nom. Choisir son chemin, c'est aussi ça, être libre."],
-	["Alkebu", "Je comprends pourquoi la relique m'a amenée ici."],
-];
-// Her story once the sabar has woken her, and what it says about today
-const STORY = [
-	["Ndaté Yalla Mbodj", "Merci, petite. Ton sabar m'a rendu ma voix."],
-	["Ndaté Yalla Mbodj", "Je suis Ndaté Yalla Mbodj, linguère du Waalo. Au dix-neuvième siècle, j'ai gouverné ce royaume au bord du fleuve."],
-	["Ndaté Yalla Mbodj", "Quand les troupes coloniales sont venues prendre nos terres, j'ai refusé de céder. Je n'ai pas baissé la tête."],
-	["Ndaté Yalla Mbodj", "Aujourd'hui, à Saint-Louis et partout au Sénégal, des femmes dirigent, créent et décident. Elles portent la même force."],
-	["Ndaté Yalla Mbodj", "Garde ce rythme, Alkebu. Il t'ouvrira la route du Cayor."],
-	["Alkebu", "Le Cayor... Je crois que la relique m'appelle là-bas."],
-];
-const linesFor = (r) =>
-	done.has(r.def.id) ? DONE_LINES[r.def.id] || [["Le griot de la relique", "Cette histoire est réveillée."]] :
-	r.def.id === "diourbel" && poetTried ? [[POET_FIGURE, "Te revoilà, petite. Écoute bien."]] :
-	tried.has(r.def.id) && RETRY[r.def.id] ? RETRY[r.def.id].map((i) => LINES[r.def.id][i]) :
-	LINES[r.def.id] || [
-		["Le griot de la relique", `${r.def.figure}. ${r.def.teaser}`],
-		["Le griot de la relique", "Cette histoire s'ouvrira plus tard dans la relique."],
-	];
 
 const dialogEl = $("dialog");
 let dialog = null;
@@ -868,177 +788,155 @@ function advance() {
 	setMode("play");
 	takeOverCamera();
 	if (onEnd) return onEnd();
-	if (region.def.id === "saintlouis" && !done.has("saintlouis")) startSabar(region);
-	if (region.def.id === "louga" && !done.has("louga")) startStrategy(region);
-	if (region.def.id === "diourbel" && !done.has("diourbel")) startPoet(region);
-	if (region.def.id === "thies" && !done.has("thies")) startTapestry(region);
-	if (region.def.id === "dakar" && !done.has("dakar")) startPirogue(region);
+	// The griot has explained the challenge: it begins
+	if (!done.has(region.def.id) && nextEpisode(region.def.id)) startEpisode(region);
 }
 
-// ---------- The Saint-Louis sabar ----------
+// ---------- The challenges ----------
+// Each engine plays the episodes written for it (js/episodes.js). What every episode shares is done here once:
+// starting it, the figure's story once it is won, the banner, and the road on to the next kingdom.
 
-const challenge = createSabarChallenge({
-	alkebu,
-	onWin(stats) {
-		orbit.yaw = player.facing + Math.PI;
-		orbit.pitch = 0.22;
-		openDialog(world.regions.get("saintlouis"), STORY, () => {
-			completeActive(world.regions.get("saintlouis"));
-			toast("Le Waalo est réveillé", `${stats.perfect} parfaits sur ${stats.total} frappes`);
-			// The relic sends the car rapide to take her on to Louga
-			setTimeout(() => mode === "play" && travel(world.regions.get("louga")), 2200);
-		}, challenge.cameraTarget);
-	},
-	onQuit: quitChallenge,
-});
-
-// ---------- The Louga board ----------
-
-const strategy = createStrategy({
-	canWait: DEV_SITE,
-	alkebu,
-	camera,
-	onWin() {
-		const louga = world.regions.get("louga");
-		// She steps off the edge of the board to stand near Lat Dior for his story
-		const near = player.pos.clone().sub(louga.spot).setY(0).normalize().multiplyScalar(3.2).add(louga.spot);
-		if (world.walkable(near.x, near.z)) player.pos.copy(near);
-		openDialog(louga, STORY_LOUGA, () => {
-			completeActive(louga);
-			toast("Le Cayor est réveillé", "Le Baol s'ouvre");
-			// The car rapide comes back for the road to Diourbel
-			setTimeout(() => mode === "play" && travel(world.regions.get("diourbel")), 2200);
-		});
-	},
-	onQuit: quitChallenge,
-});
-
-// ---------- The Diourbel riddles ----------
-
-// The way the challenge is laid out: from the statue towards the clearest landing spot
-const poetDir = new THREE.Vector3();
-const poet = createPoetChallenge({
-	alkebu,
-	camera,
-	onWin(stats) {
-		const r = world.regions.get("diourbel");
-		// She walks up to the poet for his story
-		const near = r.spot.clone().addScaledVector(poetDir, 3.4);
-		if (world.walkable(near.x, near.z)) player.pos.copy(near);
-		openDialog(r, POET_WIN, () => {
+let playing = null;
+function episodeWon(stats = {}) {
+	const ep = playing;
+	if (!ep) return;
+	playing = null;
+	const r = world.regions.get(ep.kingdom);
+	const how = STAGES[ep.engine];
+	how.beforeStory?.(r);
+	openDialog(r, ep.won, () => {
+		epDone.add(ep.id);
+		const detail = ep.reward?.(stats) || "";
+		if (nextEpisode(ep.kingdom)) {
+			// More to play in this kingdom: it stays asleep, the next episode waits at the same statue
+			persist();
+			world.setActive(nextActive());
+			toast(ep.title, detail);
+		} else {
 			completeActive(r);
-			toast("Le Baol est réveillé", stats.wrong ? `Trois lettres, ${stats.wrong} erreur${stats.wrong > 1 ? "s" : ""}` : "Sans une seule erreur");
-			// The car rapide takes her on to Thiès
-			setTimeout(() => mode === "play" && travel(world.regions.get("thies")), 2200);
-		});
-	},
-	onLose() {
-		const r = world.regions.get("diourbel");
-		poetTried = true;
-		openDialog(r, POET_LOSE.map(([, line]) => [POET_FIGURE, line]), () => world.setActive(nextActive()));
-	},
-	onQuit() {
-		poetTried = true;
-		world.setActive(nextActive());
-		setMode("play");
-		takeOverCamera();
-	},
-});
-
-function startPoet(region) {
-	showPrompt(null);
-	const a = arrival(region);
-	// The island keeps a long open run for this scene and its camera: it faces that way
-	if (region.sceneDir) poetDir.copy(region.sceneDir);
-	else poetDir.set(a.x - region.spot.x, 0, a.z - region.spot.z).normalize();
-	setMode("puzzle");
-	world.setActive(null);
-	poet.start(region, player, poetDir);
-	// The painting stands well behind the poet's board
-	backdrops.raise(region.def.id, player.pos, 10.5);
+			toast(`${cap(r.def.the)} est réveillé`, detail);
+			goOn(ep.next);
+		}
+	}, how.stage?.());
+}
+// Where the story goes once an episode is won: the car rapide to the next kingdom, or the end of the demo
+function goOn(next) {
+	if (next === "library") {
+		setTimeout(() => mode === "play" && toast("Fin de la démo", `Les ${ORDER.length} œuvres t'attendent à la bibliothèque`), 3000);
+		// The finale: the wall of paintings won opens by itself, every frame lit
+		setTimeout(() => mode === "play" && library.enter(), 6200);
+	} else if (world.regions.has(next)) setTimeout(() => mode === "play" && travel(world.regions.get(next)), 2200);
+}
+function episodeLost() {
+	const ep = playing;
+	if (!ep) return;
+	playing = null;
+	tried.add(ep.id);
+	if (ep.lost?.length) openDialog(world.regions.get(ep.kingdom), ep.lost, () => world.setActive(nextActive()));
+	else quitChallenge();
+}
+function quitChallenge() {
+	if (playing) tried.add(playing.id);
+	playing = null;
+	world.setActive(nextActive());
+	setMode("play");
+	takeOverCamera();
 }
 
-// ---------- The Thiès tapestry ----------
-
+const challenge = createSabarChallenge({ alkebu, onWin: episodeWon, onQuit: quitChallenge });
+const strategy = createStrategy({ canWait: DEV_SITE, alkebu, camera, onWin: episodeWon, onQuit: quitChallenge });
+const poet = createPoetChallenge({ alkebu, camera, onWin: episodeWon, onLose: episodeLost, onQuit: quitChallenge });
 const tapestry = createTapestryChallenge({
 	alkebu,
 	camera,
 	pointer: input.pointer,
 	showSolution: DEV_SITE,
 	onTempo: (rate) => soundtrack.tempo("weave", rate),
-	onWin(stats) {
-		const r = world.regions.get("thies");
-		openDialog(r, STORY_THIES, () => {
-			completeActive(r);
-			toast("Le Diander est réveillé", stats.moves <= stats.best ? `${stats.moves} coups, sans un faux pas` : `${stats.moves} coups (le moins possible : ${stats.best})`);
-			// The car rapide takes her on to the sea
-			setTimeout(() => mode === "play" && travel(world.regions.get("dakar")), 2200);
-		});
-	},
+	onWin: episodeWon,
 	onQuit: quitChallenge,
 });
+const pirogue = createPirogueChallenge({ alkebu, camera, clouds: world.clouds, onWin: episodeWon, onQuit: quitChallenge });
 
-function startTapestry(region) {
-	showPrompt(null);
+// The way the riddles are laid out: from the statue towards the clearest landing spot
+const poetDir = new THREE.Vector3();
+// Which side of the statue a scene opens toward: the island's open run for it, else where she lands
+function sceneToward(region, out = new THREE.Vector3()) {
 	const a = arrival(region);
-	const toward = new THREE.Vector3(a.x - region.spot.x, 0, a.z - region.spot.z);
-	// The island keeps an open run for the loom and its camera: the scene faces that way
-	if (region.sceneDir) toward.copy(region.sceneDir);
+	out.set(a.x - region.spot.x, 0, a.z - region.spot.z);
+	if (region.sceneDir) out.copy(region.sceneDir);
 	// No free landing spot (a locked island in a debug run): face where she comes from
-	if (toward.lengthSq() < 0.01) toward.set(player.pos.x - region.spot.x, 0, player.pos.z - region.spot.z);
-	if (toward.lengthSq() < 0.01) toward.set(0, 0, 1);
-	toward.normalize();
-	setMode("weave");
-	world.setActive(null);
-	tapestry.start(region, player, toward);
-	backdrops.raise(region.def.id, player.pos, 9.5);
+	if (out.lengthSq() < 0.01) out.set(player.pos.x - region.spot.x, 0, player.pos.z - region.spot.z);
+	if (out.lengthSq() < 0.01) out.set(0, 0, 1);
+	return out.normalize();
 }
-
-// ---------- The Dakar surf bar ----------
-
-const pirogue = createPirogueChallenge({
-	alkebu,
-	camera,
-	clouds: world.clouds,
-	onWin(stats) {
-		const r = world.regions.get("dakar");
-		openDialog(r, STORY_DAKAR, () => {
-			completeActive(r);
-			toast("Le pays lébou est réveillé", `${stats.fish} poisson${stats.fish > 1 ? "s" : ""} sur ${stats.total}, ${stats.hits ? `${stats.hits} choc${stats.hits > 1 ? "s" : ""}` : "sans un choc"}`);
-			setTimeout(() => mode === "play" && toast("Fin de la démo", `Les ${ORDER.length} œuvres t'attendent à la bibliothèque`), 3000);
-			// The finale: the wall of paintings won opens by itself, every frame lit
-			setTimeout(() => mode === "play" && library.enter(), 6200);
-		});
+// How each engine sets its scene, and where she stands for the story once it is won
+const STAGES = {
+	sabar: {
+		mode: "music",
+		start(region, ep) {
+			challenge.start(region, player, ep.settings);
+			backdrops.raise(region.def.id, challenge.viewPoint(), ep.backdrop);
+			alkebu.group.position.copy(player.pos);
+			alkebu.group.rotation.set(0, player.facing, 0);
+		},
+		beforeStory() {
+			orbit.yaw = player.facing + Math.PI;
+			orbit.pitch = 0.22;
+		},
+		stage: () => challenge.cameraTarget,
 	},
-	onQuit: quitChallenge,
-});
-
-function startPirogue(region) {
+	board: {
+		mode: "strategy",
+		start(region, ep) {
+			strategy.start(region, player, ep.settings);
+			// Far enough to stand behind the biggest board
+			backdrops.raise(region.def.id, player.pos, ep.backdrop);
+		},
+		// She steps off the edge of the board to stand near the figure for the story
+		beforeStory(r) {
+			const near = player.pos.clone().sub(r.spot).setY(0).normalize().multiplyScalar(3.2).add(r.spot);
+			if (world.walkable(near.x, near.z)) player.pos.copy(near);
+		},
+	},
+	riddles: {
+		mode: "puzzle",
+		start(region, ep) {
+			sceneToward(region, poetDir);
+			poet.start(region, player, poetDir, ep.settings);
+			// The painting stands well behind the poet's board
+			backdrops.raise(region.def.id, player.pos, ep.backdrop);
+		},
+		// She walks up to the poet for his story
+		beforeStory(r) {
+			const near = r.spot.clone().addScaledVector(poetDir, 3.4);
+			if (world.walkable(near.x, near.z)) player.pos.copy(near);
+		},
+	},
+	loom: {
+		mode: "weave",
+		start(region, ep) {
+			tapestry.start(region, player, sceneToward(region), ep.settings);
+			backdrops.raise(region.def.id, player.pos, ep.backdrop);
+		},
+	},
+	pirogue: {
+		mode: "skill",
+		// The flat stands out at sea, west of the beach where the run ends
+		backdropFrom: (region) => ({ x: region.spot.x - 10, z: region.spot.z }),
+		start(region, ep) {
+			backdrops.raise(region.def.id, this.backdropFrom(region), ep.backdrop);
+			pirogue.start(region, player, ep.settings);
+		},
+	},
+};
+function startEpisode(region, ep = nextEpisode(region.def.id)) {
+	if (!ep) return;
+	playing = ep;
 	showPrompt(null);
-	setMode("skill");
-	world.setActive(null);
-	backdrops.raise(region.def.id, { x: region.spot.x - 10, z: region.spot.z }, 7);
-	pirogue.start(region, player);
-}
-
-function startStrategy(region) {
-	showPrompt(null);
-	setMode("strategy");
-	world.setActive(null);
-	strategy.start(region, player);
-	// Far enough to stand behind the biggest board
-	backdrops.raise(region.def.id, player.pos, 11);
-}
-
-function startSabar(region) {
-	showPrompt(null);
-	setMode("music");
+	setMode(STAGES[ep.engine].mode);
 	// The light column would wash out the statue's colours
 	world.setActive(null);
-	challenge.start(region, player);
-	backdrops.raise(region.def.id, challenge.viewPoint());
-	alkebu.group.position.copy(player.pos);
-	alkebu.group.rotation.set(0, player.facing, 0);
+	STAGES[ep.engine].start(region, ep);
 }
 
 // A challenge won (or, on /dev, P): the kingdom wakes, the next one opens, the game is saved
@@ -1046,6 +944,7 @@ function completeActive(r = world.active) {
 	if (!r) return;
 	const fresh = !done.has(r.def.id);
 	done.add(r.def.id);
+	for (const e of episodesOf(r.def.id)) epDone.add(e.id);
 	if (fresh) library.unlock(r.def.id);
 	persist();
 	const next = ORDER[ORDER.indexOf(r.def.id) + 1];
@@ -1061,6 +960,7 @@ function jumpTo(region) {
 	ORDER.forEach((id, k) => {
 		if (k < i) done.add(id);
 		else done.delete(id);
+		for (const e of episodesOf(id)) k < i ? epDone.add(e.id) : epDone.delete(e.id);
 		if (k <= i) world.setOpen(id, true);
 	});
 	world.setActive(nextActive());
@@ -1073,7 +973,7 @@ function jumpTo(region) {
 
 const saveCode = $("save-code");
 function persist() {
-	const state = { done: ORDER.filter((id) => done.has(id)), seen: library.seen, best: saved.best };
+	const state = { done: ORDER.filter((id) => done.has(id)), episodes: [...epDone], seen: library.seen, best: saved.best };
 	writeSave(state);
 	drawSaveCode(state);
 }
@@ -1082,25 +982,29 @@ function drawSaveCode(state = { done: [...done], seen: library.seen }) {
 	saveCode.querySelector("b").textContent = progressCode(state);
 }
 // The statues' last stages and the painted flats, as a challenge leaves them, at once
-const RAISE = { saintlouis: 9, louga: 11, diourbel: 10.5, thies: 9.5, dakar: 7 };
 function wakeInstantly(id) {
 	const r = world.regions.get(id);
+	const last = episodesOf(id).at(-1);
 	done.add(id);
+	for (const e of episodesOf(id)) epDone.add(e.id);
 	world.setOpen(id, true);
 	for (const m of r.statue.userData.stages.flat()) setPaint(m, 1);
 	for (const e of r.statue.userData.eyes || []) e.scale.y = 1;
-	const from = id === "dakar" ? { x: r.spot.x - 10, z: r.spot.z } : arrival(r);
-	backdrops.raise(id, from, RAISE[id] ?? 9, true);
+	const from = STAGES[last?.engine]?.backdropFrom?.(r) || arrival(r);
+	backdrops.raise(id, from, last?.backdrop ?? 9, true);
 	const next = ORDER[ORDER.indexOf(id) + 1];
 	if (next) world.setOpen(next, true);
 }
 function restoreSave() {
+	// Episodes won in a kingdom still asleep (one with several episodes)
+	for (const id of saved.episodes) epDone.add(id);
 	for (const id of ORDER) if (saved.done.includes(id)) wakeInstantly(id);
 	world.setActive(nextActive());
 	drawPips();
 	drawSaveCode();
 }
-const resuming = () => saved.done.some((id) => ORDER.includes(id));
+// A game under way: a kingdom woken, or an episode won in the first one
+const resuming = () => saved.done.some((id) => ORDER.includes(id)) || saved.episodes.some((id) => episode(id));
 
 // ---------- Map overview ----------
 
@@ -1630,4 +1534,4 @@ requestAnimationFrame((now) => {
 });
 
 // Handy from the console while building
-window.alkebu = { soundtrack, library, openDialog: (id) => openDialog(world.regions.get(id)), faceOf: (id) => faceOf(world.regions.get(id)), renderer, scene, world, player, arrival: (id) => arrival(world.regions.get(id)), orbit, camera, model: alkebu, startSabar: (id) => startSabar(world.regions.get(id)), startPoet: () => startPoet(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startPirogue(world.regions.get("dakar")), tapestry, startTapestry: () => startTapestry(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
+window.alkebu = { soundtrack, library, openDialog: (id) => openDialog(world.regions.get(id)), faceOf: (id) => faceOf(world.regions.get(id)), renderer, scene, world, player, arrival: (id) => arrival(world.regions.get(id)), orbit, camera, model: alkebu, startEpisode: (id) => startEpisode(world.regions.get(id)), epDone, startSabar: (id = "saintlouis") => startEpisode(world.regions.get(id)), startPoet: () => startEpisode(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startEpisode(world.regions.get("dakar")), tapestry, startTapestry: () => startEpisode(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };

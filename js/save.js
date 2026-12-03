@@ -1,5 +1,6 @@
 // The player's progress, kept in the browser, and a short code to carry it to another device.
-// What is kept: the kingdoms woken, the library pages already read, and the best result of each challenge.
+// What is kept: the kingdoms woken, the episodes won (js/episodes.js), the library pages already read,
+// and the best result of each challenge.
 // Nothing about the player (no name, no account): the code only says which kingdoms are woken and which pages read.
 //
 // The code is the progress itself, not a key to a server: 10 letters, e.g. "3KQ7M-3XPAB".
@@ -14,7 +15,7 @@ const VERSION = 1;
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const IDS = REGIONS.map((r) => r.id);
 
-const empty = () => ({ done: [], seen: [], best: {} });
+const empty = () => ({ done: [], episodes: [], seen: [], best: {} });
 
 export function loadSave() {
 	try {
@@ -22,6 +23,8 @@ export function loadSave() {
 		if (!raw || raw.v !== VERSION) return empty();
 		return {
 			done: (raw.done || []).filter((id) => IDS.includes(id)),
+			// Unknown ids are kept: they may be episodes of a newer version of the game
+			episodes: (raw.episodes || []).filter((id) => typeof id === "string"),
 			seen: (raw.seen || []).filter((id) => IDS.includes(id)),
 			best: raw.best && typeof raw.best === "object" ? raw.best : {},
 		};
@@ -32,7 +35,7 @@ export function loadSave() {
 
 export function writeSave(state) {
 	try {
-		localStorage.setItem(KEY, JSON.stringify({ v: VERSION, done: [...state.done], seen: [...state.seen], best: state.best || {}, at: Date.now() }));
+		localStorage.setItem(KEY, JSON.stringify({ v: VERSION, done: [...state.done], episodes: [...(state.episodes || [])], seen: [...state.seen], best: state.best || {}, at: Date.now() }));
 		return true;
 	} catch {
 		// Private browsing or storage full: the game goes on, only without remembering
@@ -89,5 +92,6 @@ export function readCode(text) {
 	const done = number(body.slice(1, 1 + PER_MASK)), seen = number(body.slice(1 + PER_MASK));
 	if (!Number.isFinite(done) || !Number.isFinite(seen) || done >= 2 ** IDS.length || seen >= 2 ** IDS.length) return null;
 	const doneIds = unmask(done);
-	return { done: doneIds, seen: unmask(seen).filter((id) => doneIds.includes(id)), best: {} };
+	// The code holds the kingdoms only: their episodes count as won when the game starts
+	return { done: doneIds, episodes: [], seen: unmask(seen).filter((id) => doneIds.includes(id)), best: {} };
 }

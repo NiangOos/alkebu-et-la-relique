@@ -251,6 +251,8 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 	let wait = 0;
 	let unroll = 0;
 	let fish = 0;
+	// How many fish the episode asks for (js/episodes.js), the game's own by default
+	let needed = FISH_NEEDED;
 	let hits = 0;
 	let finale = 0;
 	let phase = "";
@@ -427,7 +429,7 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 		phase = p;
 		score.setLevel({ ready: 0, rocks: 1, bar: 2, beach: 3 }[p]);
 		const [title, tip] = {
-			ready: ["Au large", `Ramène au moins ${FISH_NEEDED} poissons d'or sur la plage de Yoff.`],
+			ready: ["Au large", `Ramène au moins ${needed} poissons d'or sur la plage de Yoff.`],
 			rocks: ["Les rochers", "Glisse à gauche ou à droite (← →) pour changer de voie. Attrape les poissons d'or."],
 			bar: ["La barre", "Les vagues barrent toute la mer : glisse vers le haut (↑) pour sauter par-dessus."],
 			beach: ["La plage", "La barre est passée. Ramène la pirogue sur le sable !"],
@@ -437,8 +439,8 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 	}
 
 	function drawStats() {
-		$(".fish b").textContent = `${fish} / ${FISH_NEEDED}`;
-		$(".fish").classList.toggle("enough", fish >= FISH_NEEDED);
+		$(".fish b").textContent = `${fish} / ${needed}`;
+		$(".fish").classList.toggle("enough", fish >= needed);
 		$(".spills b").textContent = String(hits);
 	}
 
@@ -451,9 +453,10 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 
 	// ---------- Flow ----------
 
-	function start(r, p) {
+	function start(r, p, settings = {}) {
 		region = r;
 		player = p;
+		needed = settings.fish || FISH_NEEDED;
 		engine = getEngine();
 		score.start();
 		// The run ends at the tip of the peninsula, facing the open Atlantic to the west
@@ -551,8 +554,8 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 		boat.jumpY = 0;
 		sting(engine, false);
 		score.fail();
-		const missing = FISH_NEEDED - fish;
-		say(`Il manque ${missing} poisson${missing > 1 ? "s" : ""} ! Le pêcheur en veut au moins ${FISH_NEEDED}. On repart au large…`, "bad");
+		const missing = needed - fish;
+		say(`Il manque ${missing} poisson${missing > 1 ? "s" : ""} ! Le pêcheur en veut au moins ${needed}. On repart au large…`, "bad");
 	}
 
 	function finish() {
@@ -729,7 +732,7 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 				say("La barre est passée !", "good");
 			}
 			if (boat.s >= LANE - 1.6) {
-				if (fish >= FISH_NEEDED) finish();
+				if (fish >= needed) finish();
 				else short();
 			}
 		} else if (mode === "short") {
@@ -786,7 +789,7 @@ export function createPirogueChallenge({ alkebu, camera, clouds, onWin, onQuit }
 		paintStage(0);
 		paintStage(1);
 		boat.s = LANE - 1.6;
-		fish = Math.max(fish, FISH_NEEDED);
+		fish = Math.max(fish, needed);
 		drawStats();
 		finish();
 	}
