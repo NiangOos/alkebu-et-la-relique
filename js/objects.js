@@ -29,7 +29,7 @@ export const OBJECTS = [
 		era: "Le sabar de Ndaté Yalla, XIXe siècle",
 		where: "Il attend entre les cases du village.",
 		about: "Le sabar est un grand tambour wolof, taillé dans un seul tronc et couvert d'une peau de chèvre tendue par des chevilles. On le joue avec une main et une baguette. Il rythme les fêtes, les mariages, les luttes, et chaque rythme a son sens.",
-		use: "Son rythme te guide : une flèche bat comme le tambour et montre l'éclat de mémoire le plus proche.",
+		use: "Son rythme te guide : une flèche bat comme le tambour et montre où l'histoire continue. Au défi du sabar, il pardonne deux fausses notes de plus.",
 		icon: ICONS.sabar,
 	},
 	{
@@ -40,7 +40,7 @@ export const OBJECTS = [
 		era: "Depuis des siècles, et encore aujourd'hui",
 		where: "Quelqu'un l'a laissée au bord du fleuve.",
 		about: "La calebasse est le fruit d'une plante grimpante. Une fois sec, on le coupe et on le vide : il devient un bol, une louche ou un récipient pour l'eau, le lait ou le couscous. On en fait aussi des instruments, comme la kora.",
-		use: "Plus tard, elle aidera dans un défi au bord du fleuve.",
+		use: "Au comptoir du fleuve, elle sert de mesure : avec elle, tu vois ce que vaut chaque marchandise sur la balance.",
 		icon: ICONS.calebasse,
 	},
 	{
@@ -51,7 +51,7 @@ export const OBJECTS = [
 		era: "Depuis des siècles, et encore aujourd'hui",
 		where: "Il sèche à l'ouest, loin du village.",
 		about: "Le tisserand tisse de longues bandes étroites sur un métier à pédales, puis on les coud côte à côte pour faire un pagne. Les couleurs et les motifs disent d'où il vient et pour quelle occasion on le porte.",
-		use: "Plus tard, il habillera Alkebu d'une tenue du Waalo.",
+		use: "Alkebu le porte noué à la taille, à la manière du Waalo.",
 		icon: ICONS.pagne,
 	},
 ];

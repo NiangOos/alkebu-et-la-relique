@@ -35,6 +35,29 @@
 			<p class="zone-bag-keys"><kbd>I</kbd> ou <kbd>E</kbd> pour fermer</p>
 		</div>
 	</section>
+	<div class="dialog" id="dialog" role="dialog" aria-live="polite">
+		<img class="face" alt="">
+		<div class="speaker"></div>
+		<p class="line"></p>
+		<div class="next">Entrée</div>
+	</div>
+	<section class="zone-challenge" id="challenge" role="dialog" aria-modal="true" aria-labelledby="challenge-title" hidden>
+		<div class="zc-card">
+			<header><small class="zc-year"></small><h2 id="challenge-title"></h2><button type="button" class="zc-close" data-key="Escape" aria-label="Quitter le défi">×</button></header>
+			<div class="zc-body"></div>
+		</div>
+	</section>
+	<section class="zone-end" id="end" role="dialog" aria-modal="true" aria-labelledby="end-title" hidden>
+		<div>
+			<small>Royaume pilote · fin de la zone</small>
+			<h1 id="end-title">Le Waalo est réveillé</h1>
+			<p>Les trois éclats de mémoire ont rendu à la relique sa part du Waalo.</p>
+			<ol class="zone-end-list" id="end-list"></ol>
+			<p id="end-objects"></p>
+			<p class="zone-end-next">Prochain royaume : le Cayor, bientôt.</p>
+			<div class="zone-end-buttons"><button type="button" id="end-stay">Continuer à explorer</button><button type="button" id="end-again" class="ghost">Rejouer la zone</button></div>
+		</div>
+	</section>
 	<div class="touch-ui" id="touch">
 		<div class="stick" id="stick" aria-label="Marcher"><i></i></div>
 	</div>
@@ -44,12 +67,12 @@
 
 	<section class="zone-start" id="start">
 		<div>
-			<small>Zone de test · phase 0 de la roadmap</small>
+			<small>Royaume pilote · phase 1 de la roadmap</small>
 			<h1>Le Waalo endormi</h1>
-			<p>Une grande zone fermée, grise et silencieuse, sauf le vent. Trouve les trois éclats de mémoire sous leurs colonnes de lumière, rapporte-les à la relique au centre et libère-la : la couleur et la vie reviennent. Trois objets du Waalo se cachent aussi dans la zone.</p>
+			<p>L'Oubli a tout recouvert de gris. Ton grand-père te confie la relique fêlée : vis trois moments de l'histoire du Waalo, de 1659 à 1855, pour en rapporter les éclats de mémoire, puis libère la relique. Trois objets du Waalo se cachent aussi dans la zone.</p>
 			<p class="zone-q">Qualité : <a href="?q=low">basse</a> · <a href="?q=mid">moyenne</a> · <a href="?q=high">haute</a></p>
 			<button type="button" id="go">Entrer dans la zone</button>
-			<p class="zone-keys">ZQSD ou flèches pour marcher, Maj pour courir, glisser pour regarder, E pour prendre un objet ou libérer la relique une fois entière, I pour ouvrir le sac, R pour tout remettre en gris (éclats compris)</p>
+			<p class="zone-keys">ZQSD ou flèches pour marcher, Maj pour courir, glisser pour regarder, E pour parler, prendre ou libérer, I pour ouvrir le sac, Échap pour quitter un défi, R pour tout remettre en gris (éclats et objets compris)</p>
 		</div>
 	</section>
 

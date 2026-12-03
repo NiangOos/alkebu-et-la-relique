@@ -149,3 +149,116 @@ body.touchscreen .zone-bag-keys { display: none; }
 }
 @keyframes guide-beat { 0% { transform: scale(1.35); } 40% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .zone-guide i::before { animation: none; } }
+
+/* A line with no speaker: the narrator says where and when we are */
+.dialog.narrator .speaker { display: none; }
+.dialog.narrator .line { font-style: italic; color: #f1dfb8; }
+
+/* The challenges of the episodes (js/zone-challenges.js), on a panel over the zone */
+.zone-challenge {
+	position: fixed;
+	inset: 0;
+	z-index: 7;
+	display: grid;
+	place-items: center;
+	padding: 16px;
+	background: rgba(14, 10, 8, 0.45);
+}
+.zone-challenge[hidden] { display: none; }
+.zc-card {
+	width: min(640px, 100%);
+	max-height: calc(100dvh - 32px);
+	overflow: auto;
+	padding: 16px 20px 20px;
+	border-radius: 18px;
+	border: 2px solid var(--gold);
+	background: rgba(36, 23, 14, 0.96);
+	color: #fbf1dc;
+	box-shadow: 0 10px 0 rgba(0, 0, 0, 0.3);
+	font: 400 15px/1.4 "DM Sans", system-ui, sans-serif;
+}
+.zc-card header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.zc-card h2 { flex: 1; margin: 0; font: 400 24px/1.1 "Lilita One", sans-serif; color: var(--gold-hi); }
+.zc-year { padding: 2px 8px; border-radius: 6px; background: var(--gold); color: var(--ink); font-weight: 700; }
+.zc-close { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--gold); background: transparent; color: var(--gold-hi); font-size: 22px; line-height: 1; cursor: pointer; }
+.zc-step { margin: 0 0 10px; text-align: center; font-weight: 700; color: #f1dfb8; min-height: 1.4em; }
+.zc-card kbd { display: inline-block; min-width: 1.6em; margin-right: 4px; padding: 0 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); font: 700 12px/1.6 "DM Sans", sans-serif; text-align: center; }
+.zc-card button { font: inherit; color: inherit; cursor: pointer; }
+
+/* 1659: the balance */
+.zc-scale { display: block; width: min(360px, 100%); margin: 0 auto; }
+.zc-beam, .zc-pan-l, .zc-pan-r { transition: transform 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.zc-beam { transform-origin: 200px 60px; }
+.zc-pan-l { transform-origin: 60px 60px; }
+.zc-pan-r { transform-origin: 340px 60px; }
+.zc-balance.level .zc-step { color: #7fe08f; }
+.zc-pans { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 12px; }
+.zc-pans > div { min-height: 92px; padding: 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
+.zc-pans small { display: block; margin-bottom: 6px; opacity: 0.75; font-size: 12px; }
+.zc-pans > div > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.zc-pans em { opacity: 0.6; font-size: 13px; }
+.zc-good { position: relative; display: inline-flex; flex-direction: column; align-items: center; width: 64px; padding: 4px; border-radius: 10px; border: 0; background: rgba(255, 255, 255, 0.08); }
+.zc-good svg { width: 36px; height: 36px; }
+.zc-good i { font-style: normal; font-size: 11px; text-align: center; line-height: 1.15; }
+button.zc-good:hover { background: rgba(200, 50, 42, 0.35); }
+.zc-worth { margin-top: 2px; padding: 0 6px; border-radius: 10px; background: #f3dca0; color: var(--ink); font-size: 11px; line-height: 18px; white-space: nowrap; }
+.zc-stock { display: flex; justify-content: center; gap: 10px; }
+.zc-stock button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 120px; padding: 8px; border-radius: 12px; border: 2px solid rgba(233, 183, 48, 0.6); background: rgba(233, 183, 48, 0.12); }
+.zc-stock button:hover { background: rgba(233, 183, 48, 0.25); }
+.zc-stock svg { width: 44px; height: 44px; }
+.zc-stock span { font-size: 13px; font-weight: 700; }
+
+/* 1820: the gates of Nder */
+.zc-gates canvas { display: block; width: 100%; max-width: 520px; margin: 0 auto; border-radius: 12px; touch-action: none; cursor: pointer; }
+.zc-gate-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+.zc-gate-keys button { padding: 6px 10px; border-radius: 10px; border: 2px solid rgba(233, 183, 48, 0.6); background: rgba(233, 183, 48, 0.12); font-size: 13px; }
+
+/* 1855: the sabar, call and answer */
+.zc-lives { display: flex; justify-content: center; gap: 6px; margin-bottom: 10px; }
+.zc-lives i { width: 14px; height: 14px; border-radius: 50%; background: var(--gold-hi); box-shadow: 0 0 0 3px rgba(233, 183, 48, 0.25); }
+.zc-lives i.lost { background: rgba(255, 255, 255, 0.15); box-shadow: none; }
+.zc-seq { display: flex; justify-content: center; gap: 8px; min-height: 22px; margin-bottom: 14px; }
+.zc-seq i { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--c); opacity: 0.55; }
+.zc-seq i.done { background: var(--c); opacity: 1; }
+.zc-rhythm.listening .zc-seq i { border-style: dashed; }
+.zc-pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.zc-pads button { aspect-ratio: 1; display: grid; place-content: center; gap: 4px; border-radius: 50%; border: 4px solid var(--c); background: radial-gradient(circle at 50% 40%, #f6e7c4, #d8bb86); color: var(--ink); font-weight: 700; touch-action: manipulation; }
+.zc-pads button kbd { margin: 0 auto; background: var(--c); color: #fff; }
+.zc-rhythm.listening .zc-pads button { cursor: default; filter: saturate(0.7); }
+.zc-pads button.hit { animation: pad-hit 0.3s ease-out; }
+.zc-pads button.miss { animation: pad-miss 0.4s ease-out; }
+@keyframes pad-hit { 0% { transform: scale(0.9); box-shadow: 0 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); } 100% { transform: none; box-shadow: 0 0 0 0 transparent; } }
+@keyframes pad-miss { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+/* The end of the zone */
+.zone-end {
+	position: fixed;
+	inset: 0;
+	z-index: 8;
+	display: grid;
+	place-items: center;
+	padding: 24px;
+	background: radial-gradient(ellipse at 50% 40%, rgba(60, 35, 15, 0.82), rgba(30, 18, 10, 0.94));
+	color: #fbf1dc;
+	text-align: center;
+}
+.zone-end[hidden] { display: none; }
+.zone-end > div { max-width: 520px; }
+.zone-end small { font: 600 12px "DM Sans", sans-serif; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.75; }
+.zone-end h1 { margin: 6px 0 10px; font: 400 clamp(30px, 6vw, 46px) / 1 "Lilita One", sans-serif; color: var(--gold-hi); }
+.zone-end p { margin: 8px 0; font: 400 16px/1.5 "DM Sans", sans-serif; }
+.zone-end-list { margin: 14px auto; padding: 0; list-style: none; text-align: left; display: grid; gap: 8px; max-width: 380px; }
+.zone-end-list li { padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); font: 400 15px/1.35 "DM Sans", sans-serif; }
+.zone-end-list b { margin-right: 6px; color: var(--gold-hi); }
+.zone-end-list small { display: block; margin-top: 2px; letter-spacing: 0; text-transform: none; font-size: 13px; }
+.zone-end-next { font-weight: 700; }
+.zone-end-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+.zone-end button { padding: 12px 22px; border-radius: 999px; border: 2px solid #ffd86b; background: #2a1a11; color: #ffd86b; font: 400 18px "Lilita One", sans-serif; cursor: pointer; }
+.zone-end button.ghost { background: transparent; color: #fbf1dc; border-color: rgba(255, 255, 255, 0.4); }
+@media (max-width: 560px) {
+	.zc-stock button { width: auto; flex: 1; }
+	.zc-card h2 { font-size: 20px; }
+}
+/* The sabar's panel sits low: the queen's statue warms up above it */
+.zone-challenge[data-kind="rhythm"] { align-items: end; background: transparent; }
+.zone-challenge[data-kind="rhythm"] .zc-card { margin-bottom: max(8px, env(safe-area-inset-bottom)); }

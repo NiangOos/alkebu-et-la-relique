@@ -19,6 +19,9 @@ import { createSoundtrack } from "./score.js";
 import { SPECIES, palmLeafTexture } from "./zone-trees.js";
 import { flyShard } from "./shards.js";
 import { objectsOf, cap } from "./objects.js";
+import { buildKing, buildQueen, KING, QUEEN, mergeByMaterial } from "./figures.js";
+import { EPISODES as STORY, OPENING, ENDING, GRANDPA_HINTS, FACES } from "./zone-story.js";
+import { createChallenge } from "./zone-challenges.js";
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
@@ -517,15 +520,12 @@ for (let i = 0; i < 9; i++) {
 scene.add(instances(new THREE.CylinderGeometry(2.1, 2.2, 2.3, 12).translate(0, 1.15, 0), zoneMat("#b9865a"), huts));
 scene.add(instances(new THREE.ConeGeometry(2.9, 2.4, 12).translate(0, 3.4, 0), zoneMat("#c9a24f"), huts));
 
-// ---------- The éclats de mémoire ----------
-// The Waalo's piece of the relic is broken in three, one éclat per episode of the kingdom (roadmap, phase 1).
-// Until the episodes are played here, each éclat waits where its episode will happen; winning it there will give it.
-// The two new episodes' names are drafts, for the review committee to read again
-const SHARDS = [
-	{ id: "waalo-sabar", name: "Le rythme du sabar", x: VILLAGE.x + 17, z: VILLAGE.y + 15 },
-	{ id: "waalo-comptoir", name: "Le comptoir du fleuve", x: 60, z: riverZ(60) - 10 },
-	{ id: "waalo-nder", name: "La mémoire de Nder", x: 72, z: -68 },
-];
+// ---------- The episodes, their places and their éclats de mémoire ----------
+// The Waalo's piece of the relic is broken in three, one éclat per episode of the kingdom (js/zone-story.js).
+// Each episode happens at its place and is told by its figure; the column of light stands over the next one to live.
+// Winning its challenge gives its éclat, which flies to the relic.
+const placeOf = (at) => ({ x: at.x, z: at.bank !== undefined ? riverZ(at.x) + at.bank : at.z });
+const SHARDS = STORY.map((ep) => ({ id: ep.id, name: ep.shard, ep, ...placeOf(ep.at) }));
 const SHARD_KEY = "alkebu-zone-shards";
 const got = new Set();
 try {
@@ -536,8 +536,145 @@ const keepShards = () => {
 		localStorage.setItem(SHARD_KEY, JSON.stringify([...got]));
 	} catch {}
 };
+// The next episode to live: they come in the order of history
+const current = () => SHARDS.find((sh) => !got.has(sh.id)) || null;
+// What the story has shown already: the grandfather's opening, the ending
+const STORY_KEY = "alkebu-zone-story";
+const story = { opened: false, ended: false };
+try {
+	Object.assign(story, JSON.parse(localStorage.getItem(STORY_KEY) || "{}"));
+} catch {}
+const keepStory = () => {
+	try {
+		localStorage.setItem(STORY_KEY, JSON.stringify(story));
+	} catch {}
+};
+
+// The people of the story, in colour in the grey: the Oubli has not taken them, they are memory.
+// Their shapes are the game's carved figures (js/figures.js), dressed for each one; the guardian of Nder holds no pipe.
+const LOOKS = {
+	grandpa: { build: "king", colours: { ...KING, robe: "#6b4a2e", trim: "#e9b730", hat: "#f4efe4", sash: "#e9b730", beard: "#e4ded2", leather: "#3b2414" } },
+	griot: { build: "king", colours: { ...KING, robe: "#9a3324", trim: "#e9b730", hat: "#2a2320", sash: "#f1e6cc" } },
+	envoy: { build: "king", colours: { ...KING, robe: "#f0e4c8", trim: "#2e5aa8", hat: "#2e5aa8", sash: "#e9b730", beard: "#2a2320" } },
+	guardian: { build: "queen", colours: { ...QUEEN, robe: "#6b4226", trim: "#c9a24f", wrap: "#8a2f2a", gold: "#c9a24f" }, hide: ["pipe", "bowl"] },
+};
+const nothing = noOutline(new THREE.MeshBasicMaterial({ visible: false }));
+// Life size next to Alkebu: the carved figures are statues, a little taller than life
+const PERSON = 0.82;
+function person(look, x, z, faceTo = { x: 0, z: 0 }) {
+	const { build, colours, hide = [] } = LOOKS[look];
+	const mats = new Map();
+	const mat = (part) => {
+		if (hide.includes(part)) return nothing;
+		if (!mats.has(part)) mats.set(part, toon(colours[part] || "#8a6a4a"));
+		return mats.get(part);
+	};
+	const g = build === "queen" ? buildQueen(mat) : buildKing(mat);
+	mergeByMaterial(g);
+	g.scale.setScalar(PERSON);
+	g.position.set(x, height(x, z), z);
+	g.rotation.y = Math.atan2(faceTo.x - x, faceTo.z - z);
+	scene.add(g);
+	occupied.push({ x, z, r: 2.5 });
+	block(x, z, 0.55);
+	return g;
+}
+// Turns a figure toward a point, as she comes to talk
+const faceToward = (g, x, z) => (g.rotation.y = Math.atan2(x - g.position.x, z - g.position.z));
+
+// The grandfather waits by the relic, where the story begins and ends
+const GRANDPA_AT = { x: -5.5, z: 4.5 };
+const grandpa = person("grandpa", GRANDPA_AT.x, GRANDPA_AT.z, { x: -9, z: 10 });
+for (const sh of SHARDS) sh.figure = person(sh.ep.figure.look, sh.x, sh.z);
+
+// Ndaté Yalla, in stone on her plinth beside the griot, until the sabar brings her back: each rhythm warms her colours
+const STONE = new THREE.Color("#a59d92");
+const queenMats = new Map();
+const queen = buildQueen((part) => {
+	if (!queenMats.has(part)) {
+		const m = toon("#a59d92");
+		m.userData.open = new THREE.Color(QUEEN[part] || "#a59d92");
+		queenMats.set(part, m);
+	}
+	return queenMats.get(part);
+});
+mergeByMaterial(queen, queen.userData.eyes);
+let warmth = 0;
+function warmQueen(t) {
+	warmth = t;
+	for (const m of queenMats.values()) m.color.copy(STONE).lerp(m.userData.open, t);
+}
 {
-	// A soft halo, and a thin beam of light that shows from afar where each one waits in the grey
+	const sh = SHARDS.find((s) => s.ep.challenge === "rhythm");
+	const x = sh.x + 2.6, z = sh.z + 1.6, y = height(x, z);
+	const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1, 0.5, 12), zoneMat("#7d766d"));
+	plinth.position.set(x, y + 0.25, z);
+	plinth.castShadow = plinth.receiveShadow = true;
+	queen.position.set(x, y + 0.5, z);
+	queen.scale.setScalar(0.95);
+	queen.rotation.y = Math.atan2(-x, -z);
+	scene.add(plinth, queen);
+	occupied.push({ x, z, r: 2.5 });
+	block(x, z, 1.1);
+	sh.statue = queen;
+	warmQueen(got.has(sh.id) ? 1 : 0);
+}
+
+// The places: the merchant's boat and bales on the bank in 1659, and Nder behind its palisade in 1820
+{
+	const sh = SHARDS.find((s) => s.ep.challenge === "balance");
+	const wood = zoneMat("#7a4a24"), dark = zoneMat("#4a2d19"), cloth = zoneMat("#efe6d2", { side: THREE.DoubleSide });
+	const bank = (dx, dz, mesh, y = 0) => {
+		const x = sh.x + dx, z = sh.z + dz;
+		mesh.position.set(x, height(x, z) + y, z);
+		mesh.castShadow = mesh.receiveShadow = true;
+		scene.add(mesh);
+		occupied.push({ x, z, r: 1.6 });
+		block(x, z, 0.8);
+		return mesh;
+	};
+	bank(3, 1.5, new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 1.2), wood), 0.45).rotation.y = 0.3;
+	bank(4.2, -0.6, new THREE.Mesh(new THREE.BoxGeometry(1, 0.8, 1), wood), 0.4).rotation.y = -0.2;
+	bank(-2.6, 2, new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.3, 10).rotateZ(Math.PI / 2), zoneMat("#b07a45")), 0.45);
+	bank(-3.4, 0.4, new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.2, 10).rotateZ(Math.PI / 2), zoneMat("#d9a64a")), 0.4).rotation.y = 0.5;
+	// The merchant's boat, moored in the river
+	const boat = new THREE.Group();
+	const hull = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.7, 7, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI), dark);
+	hull.scale.set(1, 0.8, 1);
+	const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6, 6).translate(0, 3, 0), wood);
+	const sail = new THREE.Mesh(new THREE.PlaneGeometry(3, 3.4).translate(0, 3.4, 0), cloth);
+	sail.rotation.y = Math.PI / 2;
+	boat.add(hull, mast, sail);
+	boat.position.set(sh.x + 1, -0.95, riverZ(sh.x + 1));
+	boat.rotation.y = 0.15;
+	scene.add(boat);
+}
+{
+	const sh = SHARDS.find((s) => s.ep.challenge === "gates");
+	// The town stands behind its guardian, its gate facing her
+	const cx = sh.x + 7, cz = sh.z - 7, ring = 9;
+	const gap = Math.atan2(sh.z - cz, sh.x - cx);
+	const stakes = [];
+	for (let i = 0; i < 64; i++) {
+		const a = (i / 64) * Math.PI * 2;
+		if (Math.abs(Math.atan2(Math.sin(a - gap), Math.cos(a - gap))) < 0.22) continue;
+		const x = cx + Math.cos(a) * ring, z = cz + Math.sin(a) * ring;
+		stakes.push({ x, z, y: height(x, z), rot: a, s: 0.9 + (i % 3) * 0.08 });
+		block(x, z, 0.35);
+	}
+	scene.add(instances(new THREE.CylinderGeometry(0.13, 0.17, 2.4, 6).translate(0, 1.2, 0), zoneMat("#6b4a2e"), stakes));
+	occupied.push({ x: cx, z: cz, r: ring + 3 });
+	const homes = [[-3, 2], [2.5, 3], [0, -3.5]].map(([dx, dz], i) => {
+		const x = cx + dx, z = cz + dz;
+		block(x, z, 2);
+		return { x, z, y: height(x, z), rot: i, s: 0.85 };
+	});
+	scene.add(instances(new THREE.CylinderGeometry(2.1, 2.2, 2.3, 12).translate(0, 1.15, 0), zoneMat("#b9865a"), homes));
+	scene.add(instances(new THREE.ConeGeometry(2.9, 2.4, 12).translate(0, 3.4, 0), zoneMat("#c9a24f"), homes));
+}
+
+{
+	// Over the next episode: an éclat floating above its figure, a soft halo, and a thin beam of light seen from afar
 	const c = document.createElement("canvas");
 	c.width = c.height = 64;
 	const g = c.getContext("2d");
@@ -556,21 +693,24 @@ const keepShards = () => {
 		const group = new THREE.Group();
 		const crystal = new THREE.Mesh(crystalGeo, crystalMat);
 		const glow = new THREE.Sprite(halo);
-		glow.scale.setScalar(2.6);
+		glow.scale.setScalar(2.1);
 		const beam = new THREE.Mesh(beamGeo, beamMat);
-		beam.position.y = -1.3;
+		beam.position.y = -3.4;
 		group.add(crystal, glow, beam);
-		group.position.set(sh.x, height(sh.x, sh.z) + 1.3, sh.z);
-		group.visible = !got.has(sh.id);
+		group.position.set(sh.x, height(sh.x, sh.z) + 3.4, sh.z);
 		scene.add(group);
 		sh.group = group;
 		sh.crystal = crystal;
-		occupied.push({ x: sh.x, z: sh.z, r: 3 });
 	}
 }
+function drawMarkers() {
+	const next = story.opened ? current() : null;
+	for (const sh of SHARDS) sh.group.visible = sh === next;
+}
+drawMarkers();
 // The relic's diamonds, top left: one per éclat
 const shardsHud = $("shards");
-shardsHud.innerHTML = `<span class="zone-shards-name">Relique du Waalo</span>` + SHARDS.map((sh) => `<span class="pip" data-id="${sh.id}" title="${sh.name}"></span>`).join("");
+shardsHud.innerHTML = `<span class="zone-shards-name">Relique du Waalo</span>` + SHARDS.map((sh) => `<span class="pip" data-id="${sh.id}" title="${sh.ep.year} · ${sh.name}"></span>`).join("");
 function drawShards() {
 	SHARDS.forEach((sh, i) => {
 		shardsHud.querySelector(`[data-id="${sh.id}"]`).className = "pip" + (got.has(sh.id) ? " done" : " open");
@@ -582,10 +722,10 @@ drawShards();
 const missing = () => SHARDS.length - got.size;
 const missingText = () => `Il manque ${missing()} éclat${missing() > 1 ? "s" : ""} de mémoire`;
 function take(sh, show = true) {
-	if (got.has(sh.id)) return;
+	if (!sh || got.has(sh.id)) return;
 	got.add(sh.id);
 	keepShards();
-	sh.group.visible = false;
+	drawMarkers();
 	if (engine) chime(engine, engine.ctx.currentTime, 1);
 	if (!show) return drawShards();
 	flyShard({
@@ -593,7 +733,7 @@ function take(sh, show = true) {
 		target: shardsHud.querySelector(`[data-id="${sh.id}"]`),
 		landed: () => {
 			drawShards();
-			toast(missing() ? `${missingText()} : suis les colonnes de lumière` : "La relique est entière : va la libérer !");
+			toast(missing() ? `${missingText()} : suis la colonne de lumière` : "La relique est entière : rapporte-la à grand-père !");
 		},
 	});
 }
@@ -880,8 +1020,10 @@ scene.add(alkebu.group);
 const input = createInput(renderer.domElement);
 input.attachStick($("stick"));
 for (const el of document.querySelectorAll("[data-key]")) el.addEventListener("click", () => input.press(el.dataset.key));
-const player = { pos: new THREE.Vector3(-30, 0, -20), facing: 0.8, move: 0 };
-const orbit = { yaw: 0.8 + Math.PI, pitch: 0.42, dist: 11 };
+// She starts beside her grandfather, by the relic
+const START = { x: -9, z: 10 };
+const player = { pos: new THREE.Vector3(START.x, 0, START.z), facing: Math.atan2(GRANDPA_AT.x - START.x, GRANDPA_AT.z - START.z), move: 0 };
+const orbit = { yaw: player.facing + Math.PI + 0.3, pitch: 0.36, dist: 9 };
 const move = new THREE.Vector3();
 function walk(dt) {
 	const { x, y, run, amount } = input.axis();
@@ -900,6 +1042,9 @@ function walk(dt) {
 		d = Math.atan2(Math.sin(d), Math.cos(d));
 		player.facing += d * Math.min(1, dt * 12);
 	}
+}
+// Where she stands, every frame: also while she talks or plays, when she does not walk
+function place() {
 	player.pos.y = height(player.pos.x, player.pos.z);
 	alkebu.group.position.copy(player.pos);
 	alkebu.group.rotation.set(0, player.facing, 0);
@@ -936,6 +1081,9 @@ function prompt(text, action = true) {
 	el.classList.toggle("no-key", !action);
 }
 
+// Where the pagne sits on her (metres from her feet)
+const PAGNE = { y: 0.81, h: 0.44, top: 0.27, bottom: 0.45, z: 0.03 };
+
 // ---------- The bag ----------
 const bagBtn = $("bag-btn"), bagEl = $("bag");
 let bagOpen = false;
@@ -962,20 +1110,46 @@ function takeObject(o) {
 	keepObjects();
 	o.group.visible = false;
 	if (engine) chime(engine, engine.ctx.currentTime, 0.8);
+	dress();
 	showBag(true, o);
 }
-// The sabar's rhythm points to the nearest éclat still missing: an arrow that beats like the drum
+// The pagne, once found: she wears it knotted at the waist, in the Waalo's indigo strips
+const pagneWrap = (() => {
+	const c = document.createElement("canvas");
+	c.width = 128;
+	c.height = 32;
+	const g = c.getContext("2d");
+	g.fillStyle = "#f4ead2";
+	g.fillRect(0, 0, 128, 32);
+	g.fillStyle = "#2c4f8f";
+	for (let i = 0; i < 16; i++) g.fillRect(i * 8, i % 2 ? 0 : 16, 8, 16);
+	g.fillStyle = "#c8322a";
+	g.fillRect(0, 29, 128, 3);
+	const t = new THREE.CanvasTexture(c);
+	t.colorSpace = THREE.SRGBColorSpace;
+	t.wrapS = THREE.RepeatWrapping;
+	t.repeat.x = 2;
+	const m = new THREE.Mesh(new THREE.CylinderGeometry(PAGNE.top, PAGNE.bottom, PAGNE.h, 20, 1, true), toon("#ffffff", { map: t, side: THREE.DoubleSide }));
+	m.position.set(0, PAGNE.y, PAGNE.z);
+	m.castShadow = true;
+	m.visible = false;
+	alkebu.group.add(m);
+	return m;
+})();
+function dress() {
+	pagneWrap.visible = owned.has("waalo-pagne");
+}
+dress();
+// The sabar's rhythm points to where the story goes on: the next episode, or the relic once whole.
+// An arrow that beats like the drum
 const guideEl = $("guide");
 function guide() {
-	const on = owned.has("waalo-sabar") && missing() > 0 && !bagOpen && !freed && !freeing && started;
+	const busy = bagOpen || talk || playing || !endEl.hidden || !story.opened;
+	const on = owned.has("waalo-sabar") && !freed && !freeing && started && !busy;
 	guideEl.classList.toggle("on", on);
 	if (!on) return;
-	let best = null, bestD = Infinity;
-	for (const sh of SHARDS) {
-		if (got.has(sh.id)) continue;
-		const d = Math.hypot(sh.x - player.pos.x, sh.z - player.pos.z);
-		if (d < bestD) (best = sh), (bestD = d);
-	}
+	const best = current() || { x: 0, z: 0 };
+	const bestD = Math.hypot(best.x - player.pos.x, best.z - player.pos.z);
 	// In the camera's frame: ahead is up on the screen
 	const dx = best.x - player.pos.x, dz = best.z - player.pos.z;
 	const fx = -Math.sin(orbit.yaw), fz = -Math.cos(orbit.yaw);
@@ -983,6 +1157,169 @@ function guide() {
 	guideEl.style.setProperty("--a", `${a.toFixed(3)}rad`);
 	guideEl.querySelector("span").textContent = `${Math.round(bestD)} m`;
 }
+
+// ---------- Talking ----------
+// The dialogue box of the game (css/style.css): a speaker, a line, a painted face for those who have one.
+// E, Enter, Space or a touch on the box goes on; a line stays at least a moment, so mashing a key skips nothing.
+const dialogEl = $("dialog");
+dialogEl.addEventListener("click", () => input.press("Enter"));
+if (touch) dialogEl.querySelector(".next").textContent = "Touche pour continuer";
+for (const src of Object.values(FACES)) new Image().src = src;
+let talk = null;
+let lineAt = 0;
+// `at`: the figure she talks to (she turns to it, it turns to her)
+function say(lines, onEnd = null, at = null) {
+	if (!lines?.length) return onEnd?.();
+	talk = { lines, i: 0, onEnd };
+	if (at) {
+		player.facing = Math.atan2(at.position.x - player.pos.x, at.position.z - player.pos.z);
+		alkebu.group.rotation.set(0, player.facing, 0);
+		// The queen turns to her once awake, not while she is stone
+		if (at !== queen || warmth === 1) faceToward(at, player.pos.x, player.pos.z);
+		// The camera comes round behind her, a little to the side, so both of them show
+		orbit.yaw = Math.atan2(player.pos.x - at.position.x, player.pos.z - at.position.z) + 0.55;
+		orbit.pitch = Math.min(orbit.pitch, 0.4);
+		alkebu.lookAt(new THREE.Vector3(at.position.x, at.position.y + 2, at.position.z));
+	}
+	prompt(null);
+	showLine();
+	dialogEl.classList.add("on");
+}
+function showLine() {
+	lineAt = performance.now();
+	const [who, text] = talk.lines[talk.i];
+	const face = dialogEl.querySelector(".face");
+	const src = FACES[who];
+	dialogEl.classList.toggle("has-face", !!src);
+	if (src && !face.src.endsWith(src)) {
+		face.src = src;
+		face.classList.remove("pop");
+		void face.offsetWidth;
+		face.classList.add("pop");
+	}
+	// A line with no speaker is the narrator's: where and when we are
+	dialogEl.classList.toggle("narrator", !who);
+	dialogEl.querySelector(".speaker").textContent = who || "";
+	dialogEl.querySelector(".line").textContent = text;
+	dialogEl.classList.toggle("alkebu", who === "Alkebu");
+}
+function advanceTalk() {
+	if (performance.now() - lineAt < 350) return;
+	talk.i++;
+	if (talk.i < talk.lines.length) return showLine();
+	dialogEl.classList.remove("on");
+	alkebu.lookAt(null);
+	const { onEnd } = talk;
+	talk = null;
+	onEnd?.();
+}
+// "Parler à l'envoyé", "Parler au griot": French joins à and le
+function talkTo(name) {
+	const [first, ...rest] = name.split(" ");
+	const tail = rest.join(" ");
+	if (first === "Le") return `Parler au ${tail}`;
+	if (first === "Les") return `Parler aux ${tail}`;
+	if (/^L'/.test(name)) return `Parler à l'${name.slice(2)}`;
+	return `Parler à ${first.charAt(0).toLowerCase() + first.slice(1)}${tail ? " " + tail : ""}`;
+}
+function begin() {
+	if (story.opened) return;
+	say(OPENING, () => {
+		story.opened = true;
+		keepStory();
+		drawMarkers();
+		toast("Suis la colonne de lumière");
+	}, grandpa);
+}
+function talkToGrandpa() {
+	if (!story.opened) return begin();
+	if (freed) return say(GRANDPA_HINTS.freed, null, grandpa);
+	const next = current();
+	say(next ? GRANDPA_HINTS.next(next.ep) : GRANDPA_HINTS.whole, null, grandpa);
+}
+
+// ---------- The episodes ----------
+// Talking to the figure of the next episode tells its story, then its challenge opens on a panel (js/zone-challenges.js).
+// Won: the figure tells what came of it, and its éclat flies to the relic. Lost: a word, and it starts again.
+// Escape leaves it: she can come back and try again.
+const panel = $("challenge");
+let playing = null;
+function talkToFigure(sh) {
+	const { ep } = sh;
+	const who = sh.statue && got.has(sh.id) ? sh.statue : sh.figure;
+	if (got.has(sh.id)) return say(ep.after, null, who);
+	if (!story.opened || current() !== sh) return say(ep.early, null, who);
+	const lines = [...ep.intro];
+	if (ep.bonus && owned.has(ep.bonus.object)) lines.splice(lines.length - 1, 0, ep.bonus.line);
+	say(lines, () => play(sh), who);
+}
+function play(sh) {
+	const { ep } = sh;
+	panel.querySelector(".zc-year").textContent = ep.year;
+	panel.querySelector("h2").textContent = ep.title;
+	panel.hidden = false;
+	panel.dataset.kind = ep.challenge;
+	// The column of light would stand in the way of what she watches
+	sh.group.visible = false;
+	prompt(null);
+	const ch = createChallenge(ep.challenge, {
+		root: panel.querySelector(".zc-body"),
+		engine,
+		bonus: !!(ep.bonus && owned.has(ep.bonus.object)),
+		onProgress: (t) => sh.statue && warmQueen(t * 0.6),
+		onWin: () => {
+			stopPlaying();
+			sh.group.visible = false;
+			if (sh.statue) warmQueen(1);
+			if (engine) sting(engine, true);
+			say(ep.won, () => take(sh), sh.statue || sh.figure);
+		},
+		onLose: () => {
+			stopPlaying();
+			say(ep.lost.length ? ep.lost : [[ep.figure.name, "On recommence ?"]], () => play(sh), sh.figure);
+		},
+	});
+	playing = { sh, ch };
+}
+function stopPlaying() {
+	if (!playing) return;
+	playing.ch.stop();
+	panel.hidden = true;
+	playing = null;
+	drawMarkers();
+}
+function quitPlaying() {
+	const { sh } = playing;
+	stopPlaying();
+	if (sh.statue) warmQueen(0);
+	const again = talkTo(sh.ep.figure.name);
+	toast(`Reviens quand tu veux : ${again.charAt(0).toLowerCase() + again.slice(1)} pour reprendre`);
+}
+
+// ---------- The end of the zone ----------
+// Once the colour is back, the grandfather says what she has done, then a card sums it up
+const endEl = $("end");
+function showEnd() {
+	story.ended = true;
+	keepStory();
+	$("end-list").innerHTML = SHARDS.map((sh) => `<li><b>${sh.ep.year}</b> ${sh.ep.title}<small>Éclat : ${sh.name}</small></li>`).join("");
+	$("end-objects").textContent = owned.size === OBJECTS.length ? "Tu as trouvé les trois objets du Waalo." : `Objets trouvés : ${owned.size} sur ${OBJECTS.length}. Les autres t'attendent encore quelque part dans la zone.`;
+	endEl.hidden = false;
+	prompt(null);
+}
+function closeEnd() {
+	endEl.hidden = true;
+}
+$("end-stay").addEventListener("click", closeEnd);
+$("end-again").addEventListener("click", () => {
+	closeEnd();
+	regrey();
+	story.opened = false;
+	keepStory();
+	player.pos.set(START.x, 0, START.z);
+	drawMarkers();
+	begin();
+});
 
 // ---------- Freeing the relic ----------
 
@@ -1007,12 +1344,17 @@ function regrey() {
 	freed = false;
 	got.clear();
 	keepShards();
-	for (const sh of SHARDS) sh.group.visible = true;
+	story.ended = false;
+	keepStory();
+	drawMarkers();
 	drawShards();
+	warmQueen(0);
+	stopPlaying();
 	owned.clear();
 	keepObjects();
 	for (const o of OBJECTS) o.group.visible = true;
 	drawBag();
+	dress();
 	wave.value = 0;
 	front.value = 0;
 	soundtrack?.mode("map");
@@ -1045,24 +1387,47 @@ function frame() {
 	const dt = Math.min(0.05, clock.getDelta());
 	windTime.value += dt;
 	const inp = input.frame();
-	if (started && bagOpen) {
+	const goOn = ["KeyE", "Enter", "Space"].some((k) => inp.pressed.has(k));
+	if (!started) {
+		// The start card is up
+	} else if (talk) {
+		if (goOn) advanceTalk();
+	} else if (playing) {
+		// The challenge has its own keys; Escape (or the ×) leaves it
+		if (inp.pressed.has("Escape")) quitPlaying();
+	} else if (!endEl.hidden) {
+		if (goOn || inp.pressed.has("Escape")) closeEnd();
+	} else if (bagOpen) {
 		// The bag is open: she waits, the same keys close it
 		if (["KeyI", "KeyE", "Enter", "Escape", "Space"].some((k) => inp.pressed.has(k))) showBag(false);
-	} else if (started) {
+	} else {
 		walk(dt);
 		if (inp.pressed.has("KeyR")) regrey();
 		if (inp.pressed.has("KeyI")) showBag(true);
 		const act = inp.pressed.has("KeyE") || inp.pressed.has("Enter");
 		const near = Math.hypot(player.pos.x, player.pos.z) < 5;
 		const found = OBJECTS.find((o) => !owned.has(o.id) && Math.hypot(player.pos.x - o.x, player.pos.z - o.z) < 2.2);
+		// Who stands near enough to talk to: the figure of an episode (or the queen beside hers), the grandfather
+		const by = (g, r = 3) => Math.hypot(player.pos.x - g.position.x, player.pos.z - g.position.z) < r;
+		const who = SHARDS.find((sh) => by(sh.figure) || (sh.statue && by(sh.statue, 3.4)));
+		const nearGrandpa = by(grandpa, 2.8);
 		if (found) {
 			prompt(`Prendre ${found.name}`);
 			if (act) takeObject(found);
-		} else if (!freed && !freeing) prompt(near ? (missing() ? missingText() : "Libérer la relique") : null, !missing());
-		if (!found && near && !freed && !missing() && act) free_();
-		// An éclat is taken by walking into it
-		for (const sh of SHARDS) if (!got.has(sh.id) && Math.hypot(player.pos.x - sh.x, player.pos.z - sh.z) < 1.8) take(sh);
+		} else if (who) {
+			const queenAwake = who.statue && got.has(who.id);
+			prompt(queenAwake ? "Parler à Ndaté Yalla" : talkTo(who.ep.figure.name));
+			if (act) talkToFigure(who);
+		} else if (nearGrandpa) {
+			prompt("Parler à grand-père");
+			if (act) talkToGrandpa();
+		} else if (!freed && !freeing) {
+			prompt(near ? (missing() ? missingText() : "Libérer la relique") : null, !missing());
+			if (near && !missing() && act) free_();
+		} else prompt(null);
 	}
+	if (talk || playing || bagOpen) player.move = 0;
+	place();
 	alkebu.update(dt, player.move);
 	follow(dt, inp);
 	for (const sh of SHARDS) {
@@ -1090,6 +1455,8 @@ function frame() {
 			freed = true;
 			front.value = 0;
 			air?.set(0.35, 3);
+			// The grandfather has watched the colour come back: he speaks, then the card ends the zone
+			if (!story.ended) say(ENDING, showEnd, grandpa);
 		}
 	}
 	const alive = Math.min(1, wave.value / (R + 40));
@@ -1145,6 +1512,7 @@ addEventListener("resize", () => {
 function enter() {
 	$("start").hidden = true;
 	started = true;
+	begin();
 	// ?muet: no sound at all (test windows)
 	if (params.has("muet")) return;
 	engine = getEngine();
@@ -1154,18 +1522,30 @@ function enter() {
 }
 $("go").addEventListener("click", enter);
 if (params.has("auto")) $("start").hidden = true;
-camPos.set(player.pos.x + 8, 6, player.pos.z + 8);
+if (started) begin();
+camPos.set(player.pos.x + Math.sin(orbit.yaw) * 9, 5, player.pos.z + Math.cos(orbit.yaw) * 9);
 
 // For checks from the console and the test scripts
 window.zone = {
 	peek: () => ({ fps: +fps.toFixed(1), ms: +ms.toFixed(2), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, wave: +wave.value.toFixed(1), freed, quality: qName, counts }),
 	free: () => {
+		story.opened = true;
 		for (const sh of SHARDS) take(sh, false);
 		player.pos.set(2, 0, 2);
 		free_();
 	},
+	// The story: where it stands, going on with a line, playing or winning an episode as if she had
+	story: () => ({ ...story, next: current()?.id || null, talking: talk ? talk.lines[talk.i] : null, playing: playing?.sh.id || null, end: !endEl.hidden }),
+	next: () => talk && ((lineAt = 0), advanceTalk()),
+	skipTalk: () => {
+		while (talk) (lineAt = 0), advanceTalk();
+	},
+	talkTo: (id) => (id === "grandpa" ? talkToGrandpa() : talkToFigure(SHARDS.find((sh) => sh.id === id))),
+	play: (id) => play(SHARDS.find((sh) => sh.id === id)),
+	win: () => playing && playing.ch.win?.(),
 	// The éclats: where they are, which are found, and taking one as if she walked into it
 	shards: () => SHARDS.map(({ id, name, x, z }) => ({ id, name, x, z, got: got.has(id) })),
+	grandpa: () => ({ x: grandpa.position.x, z: grandpa.position.z }),
 	// The objects: where they lie, which are in the bag; taking one as if she pressed E beside it
 	objects: () => OBJECTS.map(({ id, name, x, z }) => ({ id, name, x, z, owned: owned.has(id) })),
 	takeObject: (id) => takeObject(OBJECTS.find((o) => o.id === id)),
