@@ -40,7 +40,7 @@ export const OBJECTS = [
 		era: "Depuis des siècles, et encore aujourd'hui",
 		where: "Quelqu'un l'a laissée au bord du fleuve.",
 		about: "La calebasse est le fruit d'une plante grimpante. Une fois sec, on le coupe et on le vide : il devient un bol, une louche ou un récipient pour l'eau, le lait ou le couscous. On en fait aussi des instruments, comme la kora.",
-		use: "Quand tu cours après l'homme des eaux, elle garde les poissons d'or : chacun te donne deux fois plus de temps.",
+		use: "À la fête du Brak, les chanteuses en font un tambour et tiennent le rythme avec toi : chaque fausse note te coûte moitié moins.",
 		icon: ICONS.calebasse,
 	},
 	{

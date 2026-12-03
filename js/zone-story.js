@@ -10,9 +10,8 @@
 //   at        where it happens in the zone, in metres from the relic: { x, z }, or { x, bank } for a spot
 //             `bank` metres from the river's middle (negative: on the relic's side)
 //   figure    who tells it: name (shown over the dialogue), look (a key of FIGURES in js/zone.js), face (a portrait, optional)
-//   challenge what plays it: "chase" (in the zone itself, js/zone-chase.js), or a panel (js/zone-challenges.js):
+//   challenge what plays it: "fete" (in the zone itself, js/zone-fete.js), or a panel (js/zone-challenges.js):
 //             "gates" or "rhythm"
-//   risen     for the chase: what is said once the man of the waters has risen, before running after him
 //   bonus     the object (js/objects.js) that helps in it, and the line said when she carries it
 //   intro     what is said before the challenge: [speaker, line] pairs
 //   lost      what is said when the challenge is lost, before trying again
@@ -21,7 +20,8 @@
 //   early     what the figure says while an earlier episode is still to be lived
 //
 // The texts are drafts, for the review committee and the historian to read again before they ship:
-// above all the legend of Ndiadiane Ndiaye (told as a legend) and the Talaatay Nder in 1820, told to children with care.
+// above all how the Seb ak Baor chose the Brak, the name of the lead drum (nder), and the Talaatay Nder in 1820,
+// told to children with care.
 
 export const GRANDPA = "Grand-père";
 
@@ -32,7 +32,7 @@ export const OPENING = [
 	[GRANDPA, "Mais l'Oubli s'est levé. Il a tout recouvert de gris : les couleurs, les chants, les histoires."],
 	[GRANDPA, "Ici, c'est le Waalo, le royaume du fleuve. Sa part de la relique s'est brisée en trois éclats de mémoire."],
 	[GRANDPA, "Chaque éclat dort dans un moment de son histoire. Va vivre ces moments, dans l'ordre, et rapporte-moi les éclats."],
-	[GRANDPA, "Suis la colonne de lumière, tu la verras de partout : elle te mène au premier, au bord du fleuve, il y a très, très longtemps."],
+	[GRANDPA, "Suis la colonne de lumière, tu la verras de partout : elle te mène au premier, au village, il y a près de trois cents ans."],
 	["Alkebu", "J'y vais, grand-père. Je te ramènerai les trois éclats."],
 ];
 
@@ -45,35 +45,33 @@ export const GRANDPA_HINTS = {
 
 export const EPISODES = [
 	{
-		id: "waalo-ndiadiane",
-		year: "Il y a très longtemps",
-		when: "il y a très longtemps",
-		title: "L'homme sorti des eaux",
-		shard: "Le partage des eaux",
-		at: { x: 60, bank: -11 },
-		figure: { name: "Un pêcheur du fleuve", look: "fisher" },
-		challenge: "chase",
-		bonus: { object: "waalo-calebasse", line: ["Un pêcheur du fleuve", "Tu as une calebasse ? Ramasse les poissons d'or sur la rive en courant : dedans, chacun te donnera deux fois plus de temps."] },
+		id: "waalo-brak",
+		year: "XVIIIe siècle",
+		when: "au XVIIIe siècle",
+		title: "Le grand sabar du Brak",
+		shard: "La fête du Brak",
+		// At the edge of the village square, where the feast stands frozen (js/zone.js lays the feast out around it)
+		at: { x: -59.3, z: -38.9 },
+		figure: { name: "Le maître tambour", look: "drummer" },
+		challenge: "fete",
+		bonus: { object: "waalo-calebasse", line: ["Le maître tambour", "Tu as une calebasse ? Les chanteuses en feront un tambour et tiendront le rythme avec toi : chaque fausse note te coûtera moitié moins."] },
 		intro: [
-			[null, "Le Waalo, il y a très longtemps. Une légende que les griots racontent encore."],
-			["Un pêcheur du fleuve", "Regarde-les ! Depuis ce matin, les pêcheurs se disputent la pêche du jour. Chacun dit que le plus gros poisson est à lui."],
-			["Alkebu", "Ils vont finir par se battre…"],
-			["Un pêcheur du fleuve", "Attends… L'eau bouge. Quelque chose sort du fleuve !"],
+			[null, "Le Waalo, au XVIIIe siècle. Le conseil des grands électeurs, le Seb ak Baor, vient de choisir un nouveau Brak."],
+			["Le maître tambour", "Aujourd'hui, tout le village devait danser pour le nouveau roi. Mais regarde : l'Oubli a tout figé, en plein élan."],
+			["Alkebu", "Les danseuses, les tambours, les gens… Ils sont gris, comme des statues."],
+			["Le maître tambour", "Moi, je ne suis plus qu'un souvenir : mes mains ne frappent plus. Prends mon tambour, le nder, celui qui mène tous les autres."],
+			["Le maître tambour", "Frappe quand les notes touchent les ronds. Chaque coup juste leur rendra la couleur, et ils reprendront la fête avec toi. Les notes d'or font sauter les danseuses."],
+			["Alkebu", "Je joue pour le Brak !"],
 		],
-		// Once he has risen from the water, before the chase
-		risen: [
-			[null, "Un homme sort de l'eau. Sans un mot, il partage le poisson en parts égales, une pour chacun. La dispute s'arrête net."],
-			["Un pêcheur du fleuve", "Il replonge ! Personne ne sait qui il est. Suis-le le long du fleuve : là où l'eau s'allume, il va reparaître. Cours !"],
-		],
-		lost: [["Un pêcheur du fleuve", "Il a disparu sous l'eau… Ne te décourage pas : il remonte toujours au même endroit. On recommence !"]],
+		lost: [["Le maître tambour", "L'Oubli a repris la fête… Ce n'est rien : les tambours t'attendent. On reprend depuis le début !"]],
 		won: [
-			["L'homme des eaux", "Tu cours vite, petite. Personne n'avait jamais réussi à me suivre."],
-			["Un pêcheur du fleuve", "Le Brak, le roi du Waalo, est arrivé en courant. En le voyant, il s'est écrié : « Ndiadiane ! », comme on dit « Incroyable ! »."],
-			["Ndiadiane Ndiaye", "Le nom m'est resté : Ndiadiane Ndiaye. Plus tard, j'ai réuni les pays wolof en un grand royaume, le Djolof."],
-			["Ndiadiane Ndiaye", "Souviens-toi de ce jour : un chef, c'est d'abord quelqu'un qui partage avec justice."],
-			["Un pêcheur du fleuve", "C'est une légende, Alkebu, mais on la raconte depuis des siècles. Prends cet éclat : le suivant t'attend à Nder, en 1820."],
+			["Le Brak", "Quelle fête ! Jamais un nder n'avait parlé comme ça."],
+			["Le Brak", "Je suis le Brak, le roi du Waalo. Mais je n'ai pas pris le pouvoir seul : le conseil des Seb ak Baor m'a choisi, et je dois l'écouter."],
+			["Le maître tambour", "Au Waalo, un conseil de grands électeurs choisissait le roi parmi les familles royales. Le peuple avait sa voix."],
+			["Le Brak", "Garde cet éclat, petite : c'est le rythme de tout un peuple."],
+			["Le maître tambour", "Le suivant t'attend à Nder, la capitale, en 1820. Un jour bien plus sombre… Garde ce rythme dans ton cœur."],
 		],
-		after: [["Un pêcheur du fleuve", "Maintenant, on partage la pêche en parts égales. Comme l'homme des eaux nous l'a appris."]],
+		after: [["Le maître tambour", "Tu entends ? Le village danse encore. Grâce à toi, la fête du Brak n'est plus oubliée."]],
 		early: [],
 	},
 	{
@@ -102,7 +100,7 @@ export const EPISODES = [
 			["Une gardienne de Nder", "La petite Ndaté Yalla a grandi. Elle est devenue reine. Va la retrouver au village : nous sommes en 1855."],
 		],
 		after: [["Une gardienne de Nder", "On se souvient des femmes de Nder. Garde leur courage avec toi."]],
-		early: [["Une gardienne de Nder", "Pas encore, petite. L'histoire du Waalo se vit dans l'ordre : va d'abord au bord du fleuve."]],
+		early: [["Une gardienne de Nder", "Pas encore, petite. L'histoire du Waalo se vit dans l'ordre : va d'abord au village, à la fête du Brak."]],
 	},
 	{
 		id: "waalo-sabar",
@@ -137,7 +135,7 @@ export const EPISODES = [
 export const ENDING = [
 	[GRANDPA, "Tu as réussi, Alkebu. Regarde : le Waalo a retrouvé ses couleurs."],
 	["Alkebu", "Les oiseaux, les gens du village… Tout revient !"],
-	[GRANDPA, "L'homme sorti des eaux, les femmes de Nder, la reine Ndaté Yalla : leur mémoire vit de nouveau, parce que tu l'as portée."],
+	[GRANDPA, "La fête du Brak, les femmes de Nder, la reine Ndaté Yalla : leur mémoire vit de nouveau, parce que tu l'as portée."],
 	[GRANDPA, "Mais la relique a d'autres morceaux, dans d'autres royaumes. L'Oubli recouvre encore le Cayor…"],
 	["Alkebu", "Alors on continue. Je suis prête."],
 ];

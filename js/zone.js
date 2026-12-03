@@ -22,7 +22,7 @@ import { objectsOf, cap } from "./objects.js";
 import { buildKing, buildQueen, KING, QUEEN, mergeByMaterial } from "./figures.js";
 import { EPISODES as STORY, OPENING, ENDING, GRANDPA_HINTS, FACES } from "./zone-story.js";
 import { createChallenge } from "./zone-challenges.js";
-import { createChase } from "./zone-chase.js";
+import { createFeast, createFete, FINAL } from "./zone-fete.js";
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
@@ -88,8 +88,12 @@ const front = { value: 0 };
 const windTime = { value: 0 };
 // Where Alkebu stands: grass and bushes bend away from her
 const uPlayer = { value: new THREE.Vector3(1e5, 0, 0) };
+// A second circle of colour, around Alkebu's drum at the feast (js/zone-fete.js): x, z of its middle, its radius,
+// and how bright its golden edge glows
+const spot = { value: new THREE.Vector4(0, 0, 0, 0) };
 const LIFE_VERTEX = /* glsl */ `
 uniform float uWave;
+uniform vec4 uSpot;
 uniform float uSoft;
 uniform float windTime;
 uniform vec3 uPlayer;
@@ -110,10 +114,11 @@ const LIFE_BEGIN = /* glsl */ `
 	lifeBase = modelMatrix * lifeBase;
 	vLifePos = lifeBase.xyz;
 	float lifeV = 1.0 - smoothstep(uWave - uSoft, uWave, length(lifeBase.xz));
+	lifeV = max(lifeV, (1.0 - smoothstep(uSpot.z - 2.5, uSpot.z, length(lifeBase.xz - uSpot.xy))) * step(0.01, uSpot.z));
 	#ifdef ZONE_PICTURE
 	// A far tree turns green all at once, when the colour reaches its foot
 	vec4 treeFoot = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-	vTreeLife = step(length(treeFoot.xz), uWave - uSoft * 0.5);
+	vTreeLife = max(step(length(treeFoot.xz), uWave - uSoft * 0.5), step(length(treeFoot.xz - uSpot.xy), uSpot.z - 1.0));
 	#endif
 	#ifdef ZONE_CROWN
 	// Bare while grey: each clump of leaves shrinks to a third around its own centre
@@ -175,9 +180,12 @@ const LIFE_FRAGMENT = /* glsl */ `
 	{
 		float d = length(vLifePos.xz);
 		float lifeF = 1.0 - smoothstep(uWave - uSoft, uWave, d);
+		float ds = length(vLifePos.xz - uSpot.xy);
+		lifeF = max(lifeF, (1.0 - smoothstep(uSpot.z - 2.5, uSpot.z, ds)) * step(0.01, uSpot.z));
 		float l = dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11));
 		vec3 grey = mix(vec3(l), vec3(0.56, 0.58, 0.64) * l * 1.3, 0.4) * 0.82;
 		float edge = smoothstep(uSoft * 1.6, 0.0, abs(d - uWave)) * uFront;
+		edge += smoothstep(1.8, 0.0, abs(ds - uSpot.z)) * step(0.01, uSpot.z) * uSpot.w;
 		gl_FragColor.rgb = mix(grey, gl_FragColor.rgb, lifeF) + vec3(1.0, 0.8, 0.38) * edge * 0.28;
 	}
 `;
@@ -195,6 +203,7 @@ function lifeUniforms(shader) {
 	shader.uniforms.uFront = front;
 	shader.uniforms.windTime = windTime;
 	shader.uniforms.uPlayer = uPlayer;
+	shader.uniforms.uSpot = spot;
 }
 // A material that turns grey outside the wave; `wind` moves its vertices by their `sway`, `crown` shrinks its clumps.
 // `painted`: a lit, textured material (the vegetation) instead of the toon one (Alkebu's world of ink and flat light).
@@ -209,7 +218,7 @@ function zoneMat(color, { wind = false, crown = false, painted = false, picture 
 			.replace("#include <common>", `#include <common>\n${defines}${LIFE_VERTEX}`)
 			.replace("#include <begin_vertex>", `#include <begin_vertex>\n${LIFE_BEGIN}`);
 		shader.fragmentShader = shader.fragmentShader
-			.replace("#include <common>", `#include <common>\n${defines}uniform float uWave;\nuniform float uSoft;\nuniform float uFront;\nvarying vec3 vLifePos;\nvarying float vTreeLife;`)
+			.replace("#include <common>", `#include <common>\n${defines}uniform float uWave;\nuniform float uSoft;\nuniform float uFront;\nuniform vec4 uSpot;\nvarying vec3 vLifePos;\nvarying float vTreeLife;`)
 			.replace("#include <map_fragment>", PICTURE_MAP)
 			.replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${LIFE_FRAGMENT}`);
 	};
@@ -562,9 +571,7 @@ const keepStory = () => {
 const LOOKS = {
 	grandpa: { build: "king", colours: { ...KING, robe: "#6b4a2e", trim: "#e9b730", hat: "#f4efe4", sash: "#e9b730", beard: "#e4ded2", leather: "#3b2414" } },
 	griot: { build: "king", colours: { ...KING, robe: "#9a3324", trim: "#e9b730", hat: "#2a2320", sash: "#f1e6cc" } },
-	fisher: { build: "king", colours: { ...KING, robe: "#c9b28a", trim: "#6b4a2e", hat: "#2c4f8f", sash: "#f4ead2", beard: "#2a2320" } },
-	fisherA: { build: "king", colours: { ...KING, robe: "#8a5a3a", trim: "#c9a24f", hat: "#f4ead2", sash: "#c8322a" } },
-	fisherB: { build: "king", colours: { ...KING, robe: "#3f6a8a", trim: "#e9b730", hat: "#a8322a", sash: "#f4ead2" } },
+	drummer: { build: "king", colours: { ...KING, robe: "#f1e6cc", trim: "#c8322a", hat: "#c8322a", sash: "#2c4f8f", beard: "#e4ded2" } },
 	guardian: { build: "queen", colours: { ...QUEEN, robe: "#6b4226", trim: "#c9a24f", wrap: "#8a2f2a", gold: "#c9a24f" }, hide: ["pipe", "bowl"] },
 };
 const nothing = noOutline(new THREE.MeshBasicMaterial({ visible: false }));
@@ -629,61 +636,33 @@ function warmQueen(t) {
 	warmQueen(got.has(sh.id) ? 1 : 0);
 }
 
-// The places: the fishermen's camp on the bank, in the legend of the man of the waters, and Nder behind its palisade in 1820
-{
-	const sh = SHARDS.find((s) => s.ep.challenge === "chase");
-	const dark = zoneMat("#4a2d19");
-	const bank = (dx, dz, mesh, y = 0, r = 0.8) => {
-		const x = sh.x + dx, z = sh.z + dz;
-		mesh.position.set(x, height(x, z) + y, z);
-		mesh.castShadow = mesh.receiveShadow = true;
-		scene.add(mesh);
-		occupied.push({ x, z, r: r + 1 });
-		block(x, z, r);
-		return mesh;
-	};
-	// Two pirogues pulled up on the sand, a basket of the catch between the quarrelling fishermen
-	const pirogue = () => {
-		const m = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.45, 5.5, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI), dark);
-		m.scale.set(1, 0.7, 1);
-		return m;
-	};
-	bank(-5, 3.5, pirogue(), 0.5, 1.2).rotation.y = 0.4;
-	bank(6, 3.8, pirogue(), 0.5, 1.2).rotation.y = -0.3;
-	bank(0.5, 4.2, new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.5, 0.6, 12), zoneMat("#c9a24f")), 0.3, 0.7);
-	// The two sides of the quarrel, facing each other over the basket
-	const basket = { x: sh.x + 0.5, z: sh.z + 4.2 };
-	person("fisherA", sh.x - 1.6, sh.z + 5.6, basket);
-	person("fisherA", sh.x - 2.2, sh.z + 3.6, basket);
-	person("fisherB", sh.x + 2.8, sh.z + 5.2, basket);
-}
-// The man of the waters: a figure of light, who rises from the river (js/zone-chase.js)
-const waters = (() => {
-	const glow = toon("#ffe3a0", { emissive: "#ffb21f", emissiveIntensity: 0.85, transparent: true, opacity: 0 });
-	const g = buildKing(() => glow);
-	mergeByMaterial(g);
-	g.scale.setScalar(PERSON);
-	g.visible = false;
-	scene.add(g);
-	return g;
-})();
-// Where he comes up, from the fishermen's camp downstream along the river: in the water, a few metres from the bank
-const CHASE = [64, 40, 15, -10, -36, -62].map((x) => ({ x, z: riverZ(x) - 2.4 }));
-// No trees on the fishermen's camp, nor on the strip of bank she runs along: the palms stand back from it
-{
-	const camp = SHARDS.find((s) => s.ep.challenge === "chase");
-	occupied.push({ x: camp.x, z: camp.z, r: 14 });
-	for (let x = CHASE[0].x + 6; x >= CHASE.at(-1).x - 6; x -= 3) occupied.push({ x, z: riverZ(x) - 6.5, r: 3 });
-}
-function showWaters() {
-	// Once the legend is lived, he stays standing on the water where she caught up with him
-	const won = got.has(SHARDS.find((s) => s.ep.challenge === "chase").id);
-	const p = CHASE.at(-1);
-	if (!won) return;
-	waters.visible = true;
-	waters.position.set(p.x, -1.02, p.z);
-	waters.rotation.y = Math.atan2(-p.x, -p.z);
-	waters.traverse((o) => o.isMesh && (o.material.opacity = 1));
+// The places: the village square, where the Oubli froze the feast for the new Brak, and Nder behind its palisade in 1820.
+// The feast stands there from the start, every dancer and drummer grey in mid-gesture (js/zone-fete.js); the
+// drummers face the circle, their backs to the far side of the village, the way in open toward the relic.
+const FEAST_DIR = 0.92;
+const feast = createFeast({
+	scene,
+	mat: zoneMat,
+	height,
+	center: { x: VILLAGE.x, z: VILLAGE.y },
+	dir: FEAST_DIR,
+	count: { low: 12, mid: 18, high: 24 }[qName],
+	avoid: huts.map(({ x, z }) => ({ x, z, r: 3 })),
+	block,
+});
+const feastShard = SHARDS.find((s) => s.ep.challenge === "fete");
+// Once the feast is lived, it goes on: the colour stays around the drums and the village dances
+let feastLived = false;
+// While the feast is played, it is the feast that sets its colour
+let feastPlaying = false;
+function showFeast() {
+	if (got.has(feastShard.id) || feastLived) {
+		spot.value.set(feast.alkebuAt.x, feast.alkebuAt.z, FINAL, 0);
+		feast.settle();
+	} else if (!feastPlaying) {
+		spot.value.set(0, 0, 0, 0);
+		feast.reset();
+	}
 }
 {
 	const sh = SHARDS.find((s) => s.ep.challenge === "gates");
@@ -749,7 +728,7 @@ function showWaters() {
 function drawMarkers() {
 	const next = story.opened ? current() : null;
 	for (const sh of SHARDS) sh.group.visible = sh === next;
-	showWaters();
+	showFeast();
 }
 drawMarkers();
 // The relic's diamonds, top left: one per éclat
@@ -1188,13 +1167,11 @@ dress();
 // An arrow that beats like the drum
 const guideEl = $("guide");
 function guide() {
-	// While she runs after the man of the waters, it shows where he is, sabar or not
-	const chasing = playing?.inWorld && !talk && ["up", "wait"].includes(playing.ch.state);
 	const busy = bagOpen || talk || playing || !endEl.hidden || !story.opened;
-	const on = chasing || (owned.has("waalo-sabar") && !freed && !freeing && started && !busy);
+	const on = owned.has("waalo-sabar") && !freed && !freeing && started && !busy;
 	guideEl.classList.toggle("on", on);
 	if (!on) return;
-	const best = chasing ? playing.ch.target() : current() || { x: 0, z: 0 };
+	const best = current() || { x: 0, z: 0 };
 	const bestD = Math.hypot(best.x - player.pos.x, best.z - player.pos.z);
 	// In the camera's frame: ahead is up on the screen
 	const dx = best.x - player.pos.x, dz = best.z - player.pos.z;
@@ -1301,7 +1278,7 @@ function talkToFigure(sh) {
 }
 function play(sh) {
 	const { ep } = sh;
-	if (ep.challenge === "chase") return chase(sh);
+	if (ep.challenge === "fete") return fete(sh);
 	panel.querySelector(".zc-year").textContent = ep.year;
 	panel.querySelector("h2").textContent = ep.title;
 	panel.hidden = false;
@@ -1328,52 +1305,37 @@ function play(sh) {
 	});
 	playing = { sh, ch };
 }
-// The first episode is played in the zone itself: she runs along the river after the man of the waters
-function chase(sh) {
+// The first episode is played in the village itself: she takes the lead drum and brings the frozen feast back to life
+function fete(sh, again = false) {
 	const { ep } = sh;
 	sh.group.visible = false;
+	// The master drummer is a memory: he steps back and leaves her his place
+	sh.figure.visible = false;
 	prompt(null);
-	// The camera turns to the river, where he rises
-	const p = CHASE[0];
-	orbit.yaw = Math.atan2(player.pos.x - p.x, player.pos.z - p.z) + 0.35;
-	orbit.pitch = 0.3;
-	orbit.dist = Math.min(orbit.dist, 9);
-	player.facing = Math.atan2(p.x - player.pos.x, p.z - player.pos.z);
-	const ch = createChase({
-		scene,
-		player,
-		height,
-		riverZ,
-		man: waters,
-		legs: CHASE,
+	player.pos.copy(feast.alkebuAt).setY(0);
+	player.facing = feast.facing;
+	player.move = 0;
+	const ch = createFete({
+		feast,
+		spot,
+		alkebu,
 		engine,
+		hud: $("fete"),
 		bonus: !!(ep.bonus && owned.has(ep.bonus.object)),
-		hud: $("chase"),
-		onRisen: () =>
-			say(ep.risen, () => {
-				ch.run();
-				// The camera turns to where he will come up next: downstream, along the river
-				const to = CHASE[1];
-				orbit.yaw = Math.atan2(player.pos.x - to.x, player.pos.z - to.z);
-				orbit.pitch = 0.32;
-			}, waters),
-		onProgress: () => {},
-		onWin: () => {
+		again,
+		onWin: (stats) => {
+			feastLived = true;
 			stopPlaying();
-			sh.group.visible = false;
-			say(ep.won, () => take(sh), waters);
+			toast(`${stats.rank} : ${stats.perfect} parfaits, ${stats.good} biens, ${stats.miss} ratés`);
+			say(ep.won, () => take(sh), feast.brak);
 		},
 		onLose: () => {
 			stopPlaying();
-			say(ep.lost, () => {
-				// Back to the fishermen's camp, where he rises again
-				const at = unblockAt(sh.x - 1.5, sh.z - 2);
-				player.pos.set(at.x, 0, at.z);
-				chase(sh);
-			}, sh.figure);
+			say(ep.lost, () => fete(sh, true), sh.figure);
 		},
 	});
 	playing = { sh, ch, inWorld: true };
+	feastPlaying = true;
 }
 const unblockAt = (x, z) => {
 	const p = new THREE.Vector3(x, 0, z);
@@ -1383,6 +1345,8 @@ const unblockAt = (x, z) => {
 function stopPlaying() {
 	if (!playing) return;
 	playing.ch.stop();
+	feastPlaying = false;
+	if (playing.inWorld) playing.sh.figure.visible = true;
 	panel.hidden = true;
 	playing = null;
 	drawMarkers();
@@ -1449,7 +1413,9 @@ function regrey() {
 	drawShards();
 	warmQueen(0);
 	stopPlaying();
-	waters.visible = false;
+	feastLived = false;
+	spot.value.set(0, 0, 0, 0);
+	feast.reset();
 	owned.clear();
 	keepObjects();
 	for (const o of OBJECTS) o.group.visible = true;
@@ -1493,8 +1459,7 @@ function frame() {
 	} else if (talk) {
 		if (goOn) advanceTalk();
 	} else if (playing) {
-		// The challenge has its own keys; Escape (or the ×) leaves it. The chase is run in the zone: she walks
-		if (playing.inWorld && !["rise", "risen"].includes(playing.ch.state)) walk(dt);
+		// The challenge has its own keys; Escape (or the ×) leaves it
 		if (inp.pressed.has("Escape")) quitPlaying();
 	} else if (!endEl.hidden) {
 		if (goOn || inp.pressed.has("Escape")) closeEnd();
@@ -1527,11 +1492,24 @@ function frame() {
 			if (near && !missing() && act) free_();
 		} else prompt(null);
 	}
+	// The feast: played, or once lived, dancing on by itself (only while she is near enough to see it)
 	if (playing?.inWorld) playing.ch.update(dt);
-	if (talk || bagOpen || (playing && !playing.inWorld) || (playing?.inWorld && ["rise", "risen"].includes(playing.ch.state))) player.move = 0;
+	else if ((got.has(feastShard.id) || feastLived) && Math.hypot(player.pos.x - VILLAGE.x, player.pos.z - VILLAGE.y) < 90) {
+		feast.update(dt, { t: windTime.value * 1.6, radius: FINAL, section: 5, energy: 0.35 });
+	}
+	if (talk || bagOpen || playing) player.move = 0;
 	place();
 	alkebu.update(dt, player.move);
-	follow(dt, inp);
+	if (playing?.inWorld) {
+		// The feast has its own camera shots
+		const v = playing.ch.view(dt);
+		camPos.copy(v.pos);
+		camLook.copy(v.look);
+		camera.position.copy(camPos);
+		camera.lookAt(camLook);
+		// Back to following her from where that camera stands, once the feast ends
+		orbit.yaw = Math.atan2(camPos.x - player.pos.x, camPos.z - player.pos.z);
+	} else follow(dt, inp);
 	for (const sh of SHARDS) {
 		if (!sh.group.visible) continue;
 		sh.crystal.rotation.y += dt * 1.3;
@@ -1562,8 +1540,10 @@ function frame() {
 		}
 	}
 	const alive = Math.min(1, wave.value / (R + 40));
-	scene.background.copy(SKY_GREY).lerp(SKY_ALIVE, alive);
-	scene.fog.color.copy(FOG_GREY).lerp(FOG_ALIVE, alive);
+	// The feast warms the sky a little while it plays
+	const sky = Math.max(alive, (playing?.ch.glow || 0) * 0.35);
+	scene.background.copy(SKY_GREY).lerp(SKY_ALIVE, sky);
+	scene.fog.color.copy(FOG_GREY).lerp(FOG_ALIVE, sky);
 	hemi.intensity = 1.2 + 0.5 * alive;
 	sun.intensity = 1.4 + 1.2 * alive;
 	relic.userData.glass.color.set(freed || freeing ? "#ffd36a" : "#c9c4b8");
@@ -1645,9 +1625,10 @@ window.zone = {
 	talkTo: (id) => (id === "grandpa" ? talkToGrandpa() : talkToFigure(SHARDS.find((sh) => sh.id === id))),
 	play: (id) => play(SHARDS.find((sh) => sh.id === id)),
 	win: () => playing && playing.ch.win?.(),
-	// The chase: where she has to run to, and where it stands ("rise", "up", "wait", "down", "gone", "done")
-	chaseTarget: () => (playing?.inWorld ? playing.ch.target() : null),
-	chaseState: () => (playing?.inWorld ? playing.ch.state : null),
+	// The feast: where it stands; jumping to a section (1 to 4); playing every stroke perfectly by itself
+	fete: () => (playing?.inWorld ? playing.ch.peek() : null),
+	feteSkip: (section) => playing?.inWorld && playing.ch.skip(section),
+	feteAuto: (on = true) => playing?.inWorld && (playing.ch.auto = on),
 	// The éclats: where they are, which are found, and taking one as if she walked into it
 	shards: () => SHARDS.map(({ id, name, x, z }) => ({ id, name, x, z, got: got.has(id) })),
 	grandpa: () => ({ x: grandpa.position.x, z: grandpa.position.z }),

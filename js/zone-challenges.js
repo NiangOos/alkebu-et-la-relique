@@ -1,5 +1,5 @@
-// Two of the Waalo zone's challenges (zone.html), played on a panel over the zone (the first episode, the chase
-// after the man of the waters, is played in the zone itself: js/zone-chase.js):
+// Two of the Waalo zone's challenges (zone.html), played on a panel over the zone (the first episode, the great
+// sabar for the Brak, is played in the village itself: js/zone-fete.js):
 //   "gates"    1820, Nder: send the women to close the gates of the palisade before the riders' dust reaches them
 //   "rhythm"   1855, the sabar: the griot plays a rhythm, Alkebu plays it back
 // None asks to be quick with a hand: a child takes the time she needs, only Nder has a clock, and it is slow.
