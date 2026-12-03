@@ -2,6 +2,8 @@
 // Voices take an engine argument so they can also render into an OfflineAudioContext.
 
 let live = null;
+// ?muet in the address: the game makes no sound at all (for test windows); everything else runs as usual
+export const SILENT = typeof location !== "undefined" && new URLSearchParams(location.search).has("muet");
 
 // Created on the first touch: browsers refuse to start audio before a user gesture
 export function getEngine() {
@@ -25,7 +27,11 @@ export function createEngine(ctx) {
 	comp.ratio.value = 4;
 	comp.attack.value = 0.002;
 	comp.release.value = 0.2;
-	comp.connect(ctx.destination);
+	if (SILENT) {
+		const off = ctx.createGain();
+		off.gain.value = 0;
+		comp.connect(off).connect(ctx.destination);
+	} else comp.connect(ctx.destination);
 
 	// A small open-air courtyard so the instruments do not sound dry
 	const reverb = ctx.createConvolver();

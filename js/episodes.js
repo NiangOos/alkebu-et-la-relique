@@ -7,6 +7,7 @@
 //             played in the order they come in this list
 //   year      when the story happens, as told to the player
 //   title     its name, shown when a kingdom has more than one episode
+//   shard     the éclat de mémoire it gives once won, by its name. A kingdom's éclats rebuild its piece of the relic
 //   engine    which challenge plays it:
 //               "sabar"  the rhythm game (music.js)
 //               "board"  the board where Malaw slips past the soldiers (strategy.js)
@@ -41,6 +42,7 @@ export const EPISODES = [
 		kingdom: "saintlouis",
 		year: "XIXe siècle",
 		title: "Le sabar de la linguère",
+		shard: "Le rythme du sabar",
 		engine: "sabar",
 		settings: {},
 		backdrop: 9,
@@ -69,6 +71,7 @@ export const EPISODES = [
 		kingdom: "louga",
 		year: "1886",
 		title: "Malaw rejoint son cavalier",
+		shard: "Le pas de Malaw",
 		engine: "board",
 		settings: {},
 		backdrop: 11,
@@ -97,6 +100,7 @@ export const EPISODES = [
 		kingdom: "diourbel",
 		year: "XXe siècle",
 		title: "Les lettres du poète",
+		shard: "Les lettres du poète",
 		engine: "riddles",
 		settings: {},
 		backdrop: 10.5,
@@ -119,6 +123,7 @@ export const EPISODES = [
 		kingdom: "thies",
 		year: "1966",
 		title: "La tapisserie de Thiès",
+		shard: "Le fil de la tapisserie",
 		engine: "loom",
 		settings: {},
 		backdrop: 9.5,
@@ -149,6 +154,7 @@ export const EPISODES = [
 		kingdom: "dakar",
 		year: "aujourd'hui",
 		title: "La barre de Yoff",
+		shard: "L'écume de la barre",
 		engine: "pirogue",
 		settings: {},
 		backdrop: 7,
@@ -192,6 +198,7 @@ export function checkEpisodes(kingdoms) {
 		if (!ENGINES.includes(e.engine)) problems.push(`${where} : défi inconnu « ${e.engine} »`);
 		if (e.next && e.next !== "library" && !kingdoms.includes(e.next)) problems.push(`${where} : « next » inconnu « ${e.next} »`);
 		for (const key of ["intro", "won"]) if (!Array.isArray(e[key]) || !e[key].length) problems.push(`${where} : « ${key} » est vide`);
+		if (!e.shard) problems.push(`${where} : son éclat (« shard ») n'a pas de nom`);
 		for (const key of ["intro", "retry", "lost", "won", "after"]) {
 			for (const line of e[key] || []) {
 				if (typeof line === "number" ? !e.intro?.[line] : !(Array.isArray(line) && line.length === 2)) problems.push(`${where} : une ligne de « ${key} » est mal écrite`);

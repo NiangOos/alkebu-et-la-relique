@@ -17,6 +17,7 @@ import { toon, noOutline, rng } from "./toon.js";
 import { getEngine, wind as windBed, chirp, chime, sting } from "./audio.js";
 import { createSoundtrack } from "./score.js";
 import { SPECIES, palmLeafTexture } from "./zone-trees.js";
+import { flyShard } from "./shards.js";
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
@@ -481,10 +482,22 @@ const relic = new THREE.Group();
 	stone.position.y = 1;
 	const frame = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.3, 0.18), zoneMat("#4a2d19"));
 	frame.position.y = 2.6;
-	const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.95), noOutline(new THREE.MeshBasicMaterial({ color: "#ffd36a" })));
-	glass.position.set(0, 2.6, 0.1);
-	relic.add(stone, frame, glass);
-	relic.userData.glass = glass;
+	// The glass is broken in three: each éclat de mémoire found puts its piece back
+	const PIECES = [
+		[[-0.725, -0.475], [-0.1, -0.475], [0.15, 0.05], [-0.25, 0.475], [-0.725, 0.475]],
+		[[-0.1, -0.475], [0.725, -0.475], [0.725, 0.1], [0.15, 0.05]],
+		[[0.15, 0.05], [0.725, 0.1], [0.725, 0.475], [-0.25, 0.475]],
+	];
+	const glassMat = noOutline(new THREE.MeshBasicMaterial({ color: "#c9c4b8" }));
+	const pieces = PIECES.map((pts) => {
+		const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))), glassMat);
+		m.position.set(0, 2.6, 0.1);
+		m.visible = false;
+		return m;
+	});
+	relic.add(stone, frame, ...pieces);
+	relic.userData.glass = glassMat;
+	relic.userData.pieces = pieces;
 	relic.position.y = height(0, 0);
 	scene.add(relic);
 	occupied.push({ x: 0, z: 0, r: 3 });
@@ -502,6 +515,87 @@ for (let i = 0; i < 9; i++) {
 }
 scene.add(instances(new THREE.CylinderGeometry(2.1, 2.2, 2.3, 12).translate(0, 1.15, 0), zoneMat("#b9865a"), huts));
 scene.add(instances(new THREE.ConeGeometry(2.9, 2.4, 12).translate(0, 3.4, 0), zoneMat("#c9a24f"), huts));
+
+// ---------- The éclats de mémoire ----------
+// The Waalo's piece of the relic is broken in three, one éclat per episode of the kingdom (roadmap, phase 1).
+// Until the episodes are played here, each éclat waits where its episode will happen; winning it there will give it.
+// The two new episodes' names are drafts, for the review committee to read again
+const SHARDS = [
+	{ id: "waalo-sabar", name: "Le rythme du sabar", x: VILLAGE.x + 17, z: VILLAGE.y + 15 },
+	{ id: "waalo-comptoir", name: "Le comptoir du fleuve", x: 60, z: riverZ(60) - 10 },
+	{ id: "waalo-nder", name: "La mémoire de Nder", x: 72, z: -68 },
+];
+const SHARD_KEY = "alkebu-zone-shards";
+const got = new Set();
+try {
+	for (const id of JSON.parse(localStorage.getItem(SHARD_KEY) || "[]")) if (SHARDS.some((s) => s.id === id)) got.add(id);
+} catch {}
+const keepShards = () => {
+	try {
+		localStorage.setItem(SHARD_KEY, JSON.stringify([...got]));
+	} catch {}
+};
+{
+	// A soft halo, and a thin beam of light that shows from afar where each one waits in the grey
+	const c = document.createElement("canvas");
+	c.width = c.height = 64;
+	const g = c.getContext("2d");
+	const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+	grad.addColorStop(0, "rgba(255, 236, 160, 1)");
+	grad.addColorStop(0.35, "rgba(255, 210, 90, 0.45)");
+	grad.addColorStop(1, "rgba(255, 200, 80, 0)");
+	g.fillStyle = grad;
+	g.fillRect(0, 0, 64, 64);
+	const halo = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false });
+	const crystalGeo = new THREE.OctahedronGeometry(0.42, 0).scale(1, 1.7, 1);
+	const crystalMat = new THREE.MeshBasicMaterial({ color: "#ffd86b" });
+	const beamGeo = new THREE.CylinderGeometry(0.1, 0.32, 40, 8, 1, true).translate(0, 20, 0);
+	const beamMat = noOutline(new THREE.MeshBasicMaterial({ color: "#ffd36a", transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+	for (const sh of SHARDS) {
+		const group = new THREE.Group();
+		const crystal = new THREE.Mesh(crystalGeo, crystalMat);
+		const glow = new THREE.Sprite(halo);
+		glow.scale.setScalar(2.6);
+		const beam = new THREE.Mesh(beamGeo, beamMat);
+		beam.position.y = -1.3;
+		group.add(crystal, glow, beam);
+		group.position.set(sh.x, height(sh.x, sh.z) + 1.3, sh.z);
+		group.visible = !got.has(sh.id);
+		scene.add(group);
+		sh.group = group;
+		sh.crystal = crystal;
+		occupied.push({ x: sh.x, z: sh.z, r: 3 });
+	}
+}
+// The relic's diamonds, top left: one per éclat
+const shardsHud = $("shards");
+shardsHud.innerHTML = `<span class="zone-shards-name">Relique du Waalo</span>` + SHARDS.map((sh) => `<span class="pip" data-id="${sh.id}" title="${sh.name}"></span>`).join("");
+function drawShards() {
+	SHARDS.forEach((sh, i) => {
+		shardsHud.querySelector(`[data-id="${sh.id}"]`).className = "pip" + (got.has(sh.id) ? " done" : " open");
+		relic.userData.pieces[i].visible = got.has(sh.id);
+	});
+	shardsHud.setAttribute("aria-label", `Relique du Waalo : ${got.size} éclat${got.size > 1 ? "s" : ""} de mémoire sur ${SHARDS.length}`);
+}
+drawShards();
+const missing = () => SHARDS.length - got.size;
+const missingText = () => `Il manque ${missing()} éclat${missing() > 1 ? "s" : ""} de mémoire`;
+function take(sh, show = true) {
+	if (got.has(sh.id)) return;
+	got.add(sh.id);
+	keepShards();
+	sh.group.visible = false;
+	if (engine) chime(engine, engine.ctx.currentTime, 1);
+	if (!show) return drawShards();
+	flyShard({
+		name: sh.name,
+		target: shardsHud.querySelector(`[data-id="${sh.id}"]`),
+		landed: () => {
+			drawShards();
+			toast(missing() ? `${missingText()} : suis les colonnes de lumière` : "La relique est entière : va la libérer !");
+		},
+	});
+}
 
 // The trees, the bushes and the grass.
 // Each species comes in three shapes grown by code (js/zone-trees.js). Around Alkebu the trees are drawn in full:
@@ -749,10 +843,12 @@ function toast(text) {
 	clearTimeout(toastTimer);
 	toastTimer = setTimeout(() => el.classList.remove("on"), 2400);
 }
-function prompt(text) {
+// `action`: false when there is nothing to press yet (the relic still missing pieces): the key is not shown
+function prompt(text, action = true) {
 	const el = $("prompt");
 	if (text) el.querySelector("span").textContent = text;
 	el.classList.toggle("on", !!text);
+	el.classList.toggle("no-key", !action);
 }
 
 // ---------- Freeing the relic ----------
@@ -776,6 +872,10 @@ function free_() {
 function regrey() {
 	freeing = 0;
 	freed = false;
+	got.clear();
+	keepShards();
+	for (const sh of SHARDS) sh.group.visible = true;
+	drawShards();
 	wave.value = 0;
 	front.value = 0;
 	soundtrack?.mode("map");
@@ -794,7 +894,7 @@ function drawPerf(dt) {
 	ms = (acc / frames) * 1000;
 	const info = renderer.info.render;
 	const total = Object.values(counts).reduce((a, b) => a + b, 0);
-	$("perf").innerHTML = `<b>${fps.toFixed(0)} i/s</b>  ${ms.toFixed(1)} ms (pire ${(worst * 1000).toFixed(0)})\nappels ${info.calls} · ${(info.triangles / 1000).toFixed(0)} k triangles\nqualité ${qName} · ${renderer.getPixelRatio()}× · ${innerWidth}×${innerHeight}\n${total} plantes et arbres\nzone ${R * 2} m · ${freed ? "libérée" : freeing ? "la couleur revient…" : "grise"}`;
+	$("perf").innerHTML = `<b>${fps.toFixed(0)} i/s</b>  ${ms.toFixed(1)} ms (pire ${(worst * 1000).toFixed(0)})\nappels ${info.calls} · ${(info.triangles / 1000).toFixed(0)} k triangles\nqualité ${qName} · ${renderer.getPixelRatio()}× · ${innerWidth}×${innerHeight}\n${total} plantes et arbres\nzone ${R * 2} m · ${freed ? "libérée" : freeing ? "la couleur revient…" : "grise"} · éclats ${got.size}/${SHARDS.length}`;
 	frames = 0;
 	acc = 0;
 	worst = 0;
@@ -812,11 +912,18 @@ function frame() {
 		walk(dt);
 		if (inp.pressed.has("KeyR")) regrey();
 		const near = Math.hypot(player.pos.x, player.pos.z) < 5;
-		if (!freed && !freeing) prompt(near ? "Libérer la relique" : null);
-		if (near && !freed && (inp.pressed.has("KeyE") || inp.pressed.has("Enter"))) free_();
+		if (!freed && !freeing) prompt(near ? (missing() ? missingText() : "Libérer la relique") : null, !missing());
+		if (near && !freed && !missing() && (inp.pressed.has("KeyE") || inp.pressed.has("Enter"))) free_();
+		// An éclat is taken by walking into it
+		for (const sh of SHARDS) if (!got.has(sh.id) && Math.hypot(player.pos.x - sh.x, player.pos.z - sh.z) < 1.8) take(sh);
 	}
 	alkebu.update(dt, player.move);
 	follow(dt, inp);
+	for (const sh of SHARDS) {
+		if (!sh.group.visible) continue;
+		sh.crystal.rotation.y += dt * 1.3;
+		sh.crystal.position.y = Math.sin(windTime.value * 2 + sh.x) * 0.15;
+	}
 
 	// The wave of colour spreads from the relic, the music comes in behind it
 	if (freeing) {
@@ -836,7 +943,7 @@ function frame() {
 	scene.fog.color.copy(FOG_GREY).lerp(FOG_ALIVE, alive);
 	hemi.intensity = 1.2 + 0.5 * alive;
 	sun.intensity = 1.4 + 1.2 * alive;
-	relic.userData.glass.material.color.set(freed || freeing ? "#ffd36a" : "#c9c4b8");
+	relic.userData.glass.color.set(freed || freeing ? "#ffd36a" : "#c9c4b8");
 	if (engine && alive > 0.3 && Math.random() < dt * 0.6) chirp(engine, engine.ctx.currentTime, 0.7);
 
 	// People and birds appear where the colour has reached
@@ -899,9 +1006,13 @@ camPos.set(player.pos.x + 8, 6, player.pos.z + 8);
 window.zone = {
 	peek: () => ({ fps: +fps.toFixed(1), ms: +ms.toFixed(2), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, wave: +wave.value.toFixed(1), freed, quality: qName, counts }),
 	free: () => {
+		for (const sh of SHARDS) take(sh, false);
 		player.pos.set(2, 0, 2);
 		free_();
 	},
+	// The éclats: where they are, which are found, and taking one as if she walked into it
+	shards: () => SHARDS.map(({ id, name, x, z }) => ({ id, name, x, z, got: got.has(id) })),
+	take: (id) => take(SHARDS.find((sh) => sh.id === id)),
 	regrey,
 	player,
 	orbit,

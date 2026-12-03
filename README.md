@@ -58,11 +58,13 @@ Sur /dev :
 
 Prototype de la phase 0 de la roadmap, à part du jeu : une seule grande zone de mission fermée (320 m de large), le Waalo endormi. Elle sert à vérifier qu'une zone bien plus grande, pleine de vrais arbres, tient dans le navigateur d'un téléphone.
 
-- Au départ tout est gris, les arbres sont nus, on n'entend que le vent. Près de la relique, au centre, E (ou le bouton) la libère : une vague de couleur part de la relique, les feuilles repoussent, les habitants et les oiseaux apparaissent, la musique entre. R remet tout en gris.
+- Au départ tout est gris, les arbres sont nus, on n'entend que le vent. Le verre de la relique, au centre, est brisé en trois : trois éclats de mémoire attendent dans la zone, chacun sous une colonne de lumière (près du village, au bord du fleuve, à l'est). Alkebu en prend un en marchant dessus : il s'envole vers les losanges en haut à gauche et son morceau revient dans la relique. La progression reste dans le navigateur.
+- Une fois la relique entière, E (ou le bouton) la libère : une vague de couleur part de la relique, les feuilles repoussent, les habitants et les oiseaux apparaissent, la musique entre. R remet tout en gris, éclats compris.
+- Pour l'instant chaque éclat se ramasse ; dans la phase 1, il viendra de l'épisode joué à cet endroit (le sabar, le comptoir du fleuve en 1659, Nder en 1820). Les noms des deux nouveaux éclats sont des brouillons à faire relire.
 - Les arbres sont générés par code, style « réaliste peint » : acacias en parasol, baobabs et buissons poussés par [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT, copié dans `js/vendor/ez-tree/`), rôniers construits à la main dans `js/zone-trees.js`. Écorce et feuilles texturées, lumière douce, pas de trait d'encre sur la végétation (Alkebu garde le sien). Le sol a le grain d'une vraie photo de terre.
 - Chaque espèce a trois formes. Autour d'Alkebu les arbres sont dessinés en entier (écorce, feuilles, vent, ombres) ; plus loin, chaque arbre devient une image de lui-même sur deux cartes croisées (quatre triangles), dessinée une fois au chargement, feuillue et nue. Le tri proche / loin se refait tous les 3 m. L'herbe est découpée en carrés de 80 m et seulement dessinée autour d'Alkebu. Le gris et la couleur sont un seul effet de shader, sans deuxième version du décor.
 - Alkebu bute contre les troncs, les cases et la pierre de la relique, et glisse le long. L'herbe et les buissons s'écartent autour d'elle quand elle les traverse (dans le shader, sans calcul en plus).
-- `?muet` : aucun son, pour les fenêtres de test. `?auto` saute la carte de départ (et ne lance pas le son non plus).
+- `?muet` : aucun son, pour les fenêtres de test (le jeu lui-même le comprend aussi : `/?muet`, `/dev?muet`). `?auto` saute la carte de départ (et ne lance pas le son non plus).
 - Ordres de grandeur, zone libérée : `low` environ 130 k triangles et 55 appels de dessin, `mid` 430 k et 85, `high` 1,1 M et 85.
 - `?q=low`, `?q=mid` ou `?q=high` règlent la densité, les ombres et la résolution (par défaut : `mid` sur téléphone, `high` sur ordinateur). Le panneau en haut à droite donne les images par seconde, les appels de dessin et les triangles.
 - Sur un téléphone du même réseau Wi-Fi : l'adresse « network » que donne `serve.py`, suivie de `/zone.html?q=low`.
@@ -101,6 +103,7 @@ Un royaume peut avoir plusieurs épisodes : ils se jouent dans l'ordre de la lis
 | Fichier | Rôle |
 | --- | --- |
 | `js/main.js` | Boucle du jeu, modes, caméra, dialogues, enchaînement des épisodes et des régions |
+| `js/shards.js` | Les éclats de mémoire à l'écran : l'éclat gagné et son nom, qui s'envolent vers leur losange (jeu et zone de test) |
 | `js/episodes.js` | Les épisodes, décrits seulement par des données : royaume, époque, défi, réglages du défi, répliques, récompense, suite |
 | `js/save.js` | La partie gardée dans le navigateur (royaumes réveillés, épisodes gagnés, pages lues) et le code pour la reprendre sur un autre appareil |
 | `js/world.js` | Les 14 îles, le ciel, le décor (baobabs, palmiers, acacias, cases, roseaux du Waalo, champs d'arachide du Baol, herbe), les statues |

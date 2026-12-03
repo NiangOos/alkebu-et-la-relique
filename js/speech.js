@@ -1,10 +1,11 @@
 // Plays the recorded voice of a line, for the dialogs and the car rapide bubble.
 // One element is reused for every clip, so iOS keeps the permission the first tap gave it.
-import { getEngine } from "./audio.js";
+import { getEngine, SILENT } from "./audio.js";
 import { VOICES } from "./voices.js";
 
 const el = new Audio();
 el.preload = "auto";
+el.muted = SILENT;
 let onDone = null;
 
 export const voiceSrc = (text) => VOICES[text] && `assets/voice/${VOICES[text]}.mp3`;

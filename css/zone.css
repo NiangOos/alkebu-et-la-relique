@@ -44,3 +44,19 @@
 	font: 400 20px "Lilita One", sans-serif;
 	cursor: pointer;
 }
+
+/* The relic's diamonds, top left: one per éclat de mémoire found */
+.zone-shards {
+	position: fixed;
+	top: calc(12px + env(safe-area-inset-top));
+	left: calc(12px + env(safe-area-inset-left));
+	z-index: 5;
+	align-items: center;
+	pointer-events: none;
+}
+.zone-shards-name { margin-right: 4px; color: #fbf1dc; font: 700 13px "DM Sans", system-ui, sans-serif; white-space: nowrap; }
+/* Near the relic while it still misses pieces: a message, nothing to press */
+.prompt.no-key kbd { display: none; }
+.prompt.no-key { pointer-events: none; }
+/* A phone held upright: the read-out takes the top right, the relic keeps only its diamonds */
+@media (max-width: 560px) { .zone-shards-name { display: none; } }

@@ -14,8 +14,9 @@ import { createPoetChallenge } from "./poet.js";
 import { createPirogueChallenge } from "./pirogue.js";
 import { createTapestryChallenge } from "./tapestry.js";
 import { episode, episodesOf, checkEpisodes } from "./episodes.js";
+import { flyShard } from "./shards.js";
 import { createBackdrops } from "./backdrop.js";
-import { getEngine } from "./audio.js";
+import { getEngine, SILENT } from "./audio.js";
 import { setPaint } from "./toon.js";
 import { speak, hush, prefetch } from "./speech.js";
 import { startSharing } from "./share.js";
@@ -127,6 +128,8 @@ for (const id of ORDER) {
 // ---------- Progress ----------
 
 const done = new Set();
+// The episodes won: each one gives an éclat de mémoire, and a kingdom wakes once all of its own are
+const epDone = new Set();
 // The saved game: the kingdoms woken and the pages read on an earlier visit (restored once the world is built)
 const saved = loadSave();
 // Developer option, on /dev only: from the map, jump straight to any region whose challenge is built.
@@ -206,13 +209,41 @@ const pips = $("pips");
 // In the order of the journey, so the ones woken fill up from the left; the kingdoms outside the demo after them
 const PIP_ORDER = [...ORDER.map((id) => REGIONS.find((r) => r.id === id)), ...REGIONS.filter((r) => !ORDER.includes(r.id))];
 pips.innerHTML = PIP_ORDER.map((r) => `<span class="pip" data-id="${r.id}" title="${r.name}"></span>`).join("");
+// The éclats de mémoire: one per episode won. A kingdom's éclats rebuild its piece of the relic,
+// the diamond for it in the top bar fills as they come, and its name on the map counts them
+function shardsOf(id) {
+	const eps = episodesOf(id);
+	return { got: eps.filter((e) => epDone.has(e.id)).length, total: eps.length };
+}
+const shardText = ({ got, total }) => `${got} éclat${got > 1 ? "s" : ""} de mémoire sur ${total}`;
+const shardRow = ({ got, total }) => `<ins>${"◆".repeat(got)}</ins>${"◇".repeat(total - got)}`;
 function drawPips() {
+	let got = 0, total = 0;
 	for (const el of pips.children) {
 		const r = world.regions.get(el.dataset.id);
-		el.className = "pip" + (r.open ? " open" : "") + (done.has(r.def.id) ? " done" : "") + (world.active === r ? " active" : "");
+		const s = shardsOf(r.def.id);
+		got += s.got;
+		total += s.total;
+		const part = s.got > 0 && !done.has(r.def.id);
+		el.className = "pip" + (r.open ? " open" : "") + (done.has(r.def.id) ? " done" : "") + (part ? " part" : "") + (world.active === r ? " active" : "");
+		el.style.setProperty("--fill", s.total ? (s.got / s.total).toFixed(3) : 0);
+		el.title = s.total ? `${r.def.name} : ${shardText(s)}` : r.def.name;
+		let row = r.el.querySelector(".shards");
+		if (s.total && !row) {
+			row = document.createElement("em");
+			row.className = "shards";
+			r.el.querySelector("span").append(row);
+		}
+		if (row) {
+			row.innerHTML = shardRow(s);
+			row.title = shardText(s);
+		}
 	}
+	pips.setAttribute("aria-label", `La relique : ${got} éclat${got > 1 ? "s" : ""} de mémoire sur ${total}`);
 	library.refresh();
 }
+// An episode won: its éclat shows with its name, then flies to its kingdom's diamond (js/shards.js)
+const flyShardOf = (ep) => flyShard({ name: ep.shard || ep.title, target: pips.querySelector(`[data-id="${ep.kingdom}"]`) });
 drawPips();
 
 // ---------- Player and camera ----------
@@ -695,8 +726,6 @@ function showPrompt(text) {
 
 // What the figures say comes from the episodes (js/episodes.js)
 for (const problem of checkEpisodes(REGIONS.map((r) => r.id))) console.error(problem);
-// The episodes won: a kingdom wakes once all of its own are
-const epDone = new Set();
 // The next episode to play in a kingdom, null once all are won (or for a kingdom with none yet)
 const nextEpisode = (id) => episodesOf(id).find((e) => !epDone.has(e.id)) || null;
 // Coming back after quitting or losing a challenge: only the griot's instructions again, not the whole story
@@ -806,11 +835,13 @@ function episodeWon(stats = {}) {
 	how.beforeStory?.(r);
 	openDialog(r, ep.won, () => {
 		epDone.add(ep.id);
+		flyShardOf(ep);
 		const detail = ep.reward?.(stats) || "";
 		if (nextEpisode(ep.kingdom)) {
 			// More to play in this kingdom: it stays asleep, the next episode waits at the same statue
 			persist();
 			world.setActive(nextActive());
+			drawPips();
 			toast(ep.title, detail);
 		} else {
 			completeActive(r);
@@ -1026,7 +1057,7 @@ function setHover(region) {
 		<h3>${d.name}</h3>
 		<div class="figure">${d.figure}</div>
 		<p>${d.teaser}</p>
-		<div class="status ${status[0]}">${status[1]}</div>`;
+		<div class="status ${status[0]}">${status[1]}</div>${shardsOf(d.id).total ? `<div class="shards">${shardRow(shardsOf(d.id))} <span>${shardText(shardsOf(d.id))}</span></div>` : ""}`;
 	card.classList.add("on");
 }
 
@@ -1449,6 +1480,7 @@ function playIntro() {
 		if (!introOver) introCovered = true;
 	}, 1000);
 	if (!introVideo.src) introVideo.src = "assets/intro.mp4";
+	introVideo.muted ||= SILENT;
 	introVideo.play().catch(() => {
 		// A browser that refuses sound outside a tap still plays the film silently
 		introVideo.muted = true;
@@ -1474,6 +1506,7 @@ function endIntro() {
 }
 function welcome() {
 	const line = new Audio("assets/welcome-wolof.mp3");
+	line.muted = SILENT;
 	const bus = getEngine().bus.gain;
 	const t = getEngine().ctx.currentTime;
 	// The game's own sounds step back while he speaks
@@ -1534,4 +1567,4 @@ requestAnimationFrame((now) => {
 });
 
 // Handy from the console while building
-window.alkebu = { soundtrack, library, openDialog: (id) => openDialog(world.regions.get(id)), faceOf: (id) => faceOf(world.regions.get(id)), renderer, scene, world, player, arrival: (id) => arrival(world.regions.get(id)), orbit, camera, model: alkebu, startEpisode: (id) => startEpisode(world.regions.get(id)), epDone, startSabar: (id = "saintlouis") => startEpisode(world.regions.get(id)), startPoet: () => startEpisode(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startEpisode(world.regions.get("dakar")), tapestry, startTapestry: () => startEpisode(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
+window.alkebu = { soundtrack, library, openDialog: (id) => openDialog(world.regions.get(id)), faceOf: (id) => faceOf(world.regions.get(id)), renderer, scene, world, player, arrival: (id) => arrival(world.regions.get(id)), orbit, camera, model: alkebu, startEpisode: (id) => startEpisode(world.regions.get(id)), epDone, shardsOf, flyShardOf, startSabar: (id = "saintlouis") => startEpisode(world.regions.get(id)), startPoet: () => startEpisode(world.regions.get("diourbel")), completeActive, challenge, strategy, poet, pirogue, startPirogue: () => startEpisode(world.regions.get("dakar")), tapestry, startTapestry: () => startEpisode(world.regions.get("thies")), backdrops, travel: (id) => travel(world.regions.get(id)), setMode };
