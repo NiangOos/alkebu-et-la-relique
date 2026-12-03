@@ -126,30 +126,44 @@ const LIFE_BEGIN = /* glsl */ `
 	vec3 push = vec3(0.45 + sin(windTime * 1.7 + ph) * 0.75, 0.0, cos(windTime * 1.3 + ph * 0.8) * 0.5);
 	transformed += push * sway * gust;
 	#ifdef ZONE_CROWN
-	float flutter = sin(windTime * 5.0 + dot(lifeBase.xyz, vec3(2.3, 1.7, 3.1)));
-	transformed += vec3(0.0, flutter * 0.04, flutter * 0.03) * sway * gust;
+	// Each leaf card flutters as one piece, out of step with its neighbours
+	float flutter = sin(windTime * 4.3 + ph + dot(clump, vec3(2.3, 1.7, 3.1)));
+	transformed += vec3(flutter * 0.012, flutter * 0.02, flutter * 0.015) * gust;
 	#endif
 	#endif
-		#ifdef ZONE_BEND
-		{
-			// Brushed aside: the whole plant leans away from her, from its foot, the more the closer she is.
-			// A blade of grass leans straight; a bush bends, its base stays put and its top gives way.
-			// The push is worked out in the world, then brought back into the plant's own turned and scaled frame
-			vec4 plantFoot = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-			float up = clamp(lifeBase.y - plantFoot.y, 0.0, 1.6);
-			vec2 away = plantFoot.xz - uPlayer.xz;
-			float d = length(away);
-			float touch = (1.0 - smoothstep(0.3, ZONE_BEND, d)) * step(abs(uPlayer.y - plantFoot.y), 2.5);
-			#ifdef ZONE_BEND_SOFT
-			float give = up * up * 0.2;
-			#else
-			float give = up * 0.75;
-			#endif
-			vec3 lean = vec3(away.x / max(d, 0.001), -0.25, away.y / max(d, 0.001)) * touch * give;
-			mat3 im = mat3(instanceMatrix);
-			transformed += transpose(im) * lean / dot(im[0], im[0]);
-		}
+	#ifdef ZONE_BEND
+	{
+		// Brushed aside. The push is worked out in the world, then brought back into the plant's own turned and
+		// scaled frame. Whatever the plant, its base stays put and only what stands higher gives way
+		vec4 plantFoot = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+		float near = step(abs(uPlayer.y - plantFoot.y), 2.5);
+		float up = clamp(lifeBase.y - plantFoot.y, 0.0, 1.6);
+		vec3 lean = vec3(0.0);
+		#ifdef ZONE_BEND_SOFT
+		// A bush: the twigs touching her body are pushed out of it, so the bush parts around her and closes behind.
+		// Each twig moves on its own, as far as she pushes it, never past her: nothing flips when she crosses the foot
+		float stiff = smoothstep(0.1, 1.1, up);
+		vec2 fromBody = lifeBase.xz - uPlayer.xz;
+		float db = length(fromBody);
+		float inside = max(0.0, 1.0 - db / ZONE_BEND);
+		// (a soft push over the whole reach, and inside her body's width every twig is moved to its edge)
+		lean.xz = fromBody / max(db, 0.001) * (inside * inside * 0.45 + max(0.0, 0.55 - db)) * stiff;
+		// and the whole bush gives a little, away from her, only while she is at its edge (zero at its foot)
+		vec2 fromFoot = plantFoot.xz - uPlayer.xz;
+		float df = length(fromFoot);
+		float edge = smoothstep(0.0, 0.8, df) * (1.0 - smoothstep(0.8, ZONE_BEND + 0.8, df));
+		lean += vec3(fromFoot.x / max(df, 0.001), -0.1, fromFoot.y / max(df, 0.001)) * edge * 0.1 * up * up;
+		#else
+		// A blade of grass leans straight away from her (on its foot it is under her shoe and stays down)
+		vec2 away = plantFoot.xz - uPlayer.xz;
+		float d = length(away);
+		float touch = 1.0 - smoothstep(0.3, ZONE_BEND, d);
+		lean = vec3(away.x / max(d, 0.001) * smoothstep(0.0, 0.25, d), -0.3, away.y / max(d, 0.001) * smoothstep(0.0, 0.25, d)) * touch * up * 0.75;
 		#endif
+		mat3 im = mat3(instanceMatrix);
+		transformed += transpose(im) * lean * near / dot(im[0], im[0]);
+	}
+	#endif
 `;
 const LIFE_FRAGMENT = /* glsl */ `
 	{
@@ -635,7 +649,7 @@ function sortGroves(at) {
 grove("baobab", Q.baobab, 11, { r: 5 });
 grove("acacia", Q.acacia, 12, { r: 3.5 });
 grove("palm", Q.palm, 13, { r: 2.4, river: true, inRiver: 7 });
-grove("bush", Q.bush, 14, { r: 1, plaza: 14, path: 2 }, { near: Q.near * 0.7, shadow: false, bend: 1.6, solid: false });
+grove("bush", Q.bush, 14, { r: 1, plaza: 14, path: 2 }, { near: Q.near * 0.7, shadow: false, bend: 1.0, solid: false });
 {
 	const tufts = scatter(Q.grass, 15, { r: 0, plaza: 6, path: 1.4, inRiver: 5, keep: false });
 	counts.herbe = tufts.length;

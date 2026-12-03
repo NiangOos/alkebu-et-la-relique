@@ -11,7 +11,7 @@ import TreeOptions from "./vendor/ez-tree/options.js";
 // ---------- From ez-tree's tree to plain geometry ----------
 
 // Scales the tree to `height` metres (its foot at 0) and adds the wind and the leaf-card centres
-function finish(trunk, leaves, height, { swayFrom = 0.35, swayMax = 0.25, cards = 4, squash = null } = {}) {
+function finish(trunk, leaves, height, { swayFrom = 0.35, swayMax = 0.25, cards = 4, squash = null, curve = false } = {}) {
 	trunk.computeBoundingBox();
 	let box = trunk.boundingBox;
 	// An umbrella crown: above `squash.from` of the height, everything is pressed down by `squash.k`
@@ -29,11 +29,15 @@ function finish(trunk, leaves, height, { swayFrom = 0.35, swayMax = 0.25, cards 
 		g.translate(0, -box.min.y, 0);
 		g.scale(k, k, k);
 	}
-	// Sway grows with height above a fraction of the tree: the trunk stands, the crown moves
+	// Sway grows with height above a fraction of the tree: the trunk stands, the crown moves.
+	// `curve`: it grows with the square of the height instead, the base stiff and the tips supple (bushes)
 	const sway = (g) => {
 		const p = g.attributes.position;
 		const s = new Float32Array(p.count);
-		for (let i = 0; i < p.count; i++) s[i] = Math.max(0, p.getY(i) / height - swayFrom) * swayMax;
+		for (let i = 0; i < p.count; i++) {
+			const t = Math.max(0, p.getY(i) / height - swayFrom) / (1 - swayFrom);
+			s[i] = (curve ? t * t : t * (1 - swayFrom)) * swayMax;
+		}
 		g.setAttribute("sway", new THREE.BufferAttribute(s, 1));
 	};
 	sway(trunk);
@@ -247,7 +251,7 @@ export const SPECIES = {
 	acacia: { variants: (n) => Array.from({ length: n }, (_, i) => grow(ACACIA, 11 + i * 7, 7 + i * 0.8, { squash: { from: 0.6, k: 0.45 } })), bark: "oak", leaves: "ash", barkTint: "#8a7a6a", leafTint: "#e4e89c" },
 	baobab: { variants: (n) => Array.from({ length: n }, (_, i) => grow(BAOBAB, 5 + i * 13, 15 + i * 2)), bark: "willow", leaves: "aspen", barkTint: "#c9b8a8", leafTint: "#c4d08a" },
 	palm: { variants: (n) => Array.from({ length: n }, (_, i) => palm(3 + i, 12 + i * 1.5)), bark: "willow", leaves: "palm", barkTint: "#a89a88", leafTint: "#ffffff" },
-	bush: { variants: (n) => Array.from({ length: n }, (_, i) => grow(BUSH, 21 + i * 5, 1.4 + i * 0.3)), bark: "oak", leaves: "ash", barkTint: "#6f5f50", leafTint: "#b9c98a" },
+	bush: { variants: (n) => Array.from({ length: n }, (_, i) => grow(BUSH, 21 + i * 5, 0.95 + i * 0.2, { swayFrom: 0.05, swayMax: 0.07, curve: true })), bark: "oak", leaves: "ash", barkTint: "#6f5f50", leafTint: "#b9c98a" },
 };
 
 export const triangles = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
